@@ -426,6 +426,15 @@ app.post("/:id/status", async (c) => {
   const contentType = c.req.header("content-type") || "";
 
   let result;
+  // Check if this is a schedule request
+  const body = await c.req.json().catch(() => ({})) as {
+    text?: string;
+    backgroundColor?: string;
+    font?: number;
+    scheduledFor?: string;
+  };
+  const isScheduled = body?.scheduledFor ? true : false;
+
   if (contentType.includes("multipart/form-data")) {
     const form = await c.req.formData();
     const file = form.get("file");
@@ -438,12 +447,54 @@ app.post("/:id/status", async (c) => {
       caption,
       media: { data: bytes, mimeType: file.type || "image/jpeg", fileName: file.name || "status.jpg" },
     });
+
+    if (isScheduled && result.ok && body.scheduledFor) {
+      const db = c.var.db;
+      const workspace = c.var.workspace;
+      const now = new Date();
+      const scheduledAt = new Date(body.scheduledFor);
+
+      if (Number.isNaN(scheduledAt.getTime())) throw badRequest("Invalid scheduled time", "invalid_scheduled_for");
+      if (scheduledAt.getTime() < now.getTime() - 30_000) {
+        throw badRequest("Choose a time in the future to schedule this status.", "scheduled_in_past");
+      }
+
+      // Insert as a scheduled status message
+      const scheduledId = await db
+        .insert(schema.scheduledMessages)
+        .values({
+          workspaceId: workspace.id,
+          accountId: account.id,
+          toPhone: null,
+          body: body.text ?? "",
+          mediaAssetId: null,
+          mediaKind: kind,
+          mediaMime: file.type || "image/jpeg",
+          mediaFilename: file.name || "status.jpg",
+          mediaSize: file.size ?? null,
+          mediaKey: null,
+          scheduledFor: scheduledAt,
+          timezone: workspace.timezone || "UTC",
+          status: "scheduled",
+          idempotencyKey: `status-${account.id}-${Date.now()}`,
+          source: "dashboard",
+          createdBy: c.var.user.id,
+        })
+        .returning({ id: schema.scheduledMessages.id });
+
+      await db.insert(schema.messageJobs).values({
+        scheduledMessageId: scheduledId.id,
+        workspaceId: workspace.id,
+        accountId: account.id,
+        status: "pending",
+        attempts: 0,
+        maxAttempts: JOB_MAX_ATTEMPTS,
+        nextAttemptAt: scheduledAt,
+      });
+
+      return c.json({ ok: true, messageId: result.waMessageId ?? null, scheduled: scheduledId.id });
+    }
   } else {
-    const body = await c.req.json().catch(() => ({})) as {
-      text?: string;
-      backgroundColor?: string;
-      font?: number;
-    };
     const text = String(body.text || "").trim();
     if (!text) throw badRequest("Write your status text first.", "empty_status");
     result = await gateway(c).sendStatus(account.gatewayTenantId, {
@@ -452,6 +503,53 @@ app.post("/:id/status", async (c) => {
       backgroundColor: typeof body.backgroundColor === "string" ? body.backgroundColor : undefined,
       font: typeof body.font === "number" ? body.font : undefined,
     });
+
+    if (isScheduled && result.ok && body.scheduledFor) {
+      const db = c.var.db;
+      const workspace = c.var.workspace;
+      const now = new Date();
+      const scheduledAt = new Date(body.scheduledFor);
+
+      if (Number.isNaN(scheduledAt.getTime())) throw badRequest("Invalid scheduled time", "invalid_scheduled_for");
+      if (scheduledAt.getTime() < now.getTime() - 30_000) {
+        throw badRequest("Choose a time in the future to schedule this status.", "scheduled_in_past");
+      }
+
+      // Insert as a scheduled status message
+      const scheduledId = await db
+        .insert(schema.scheduledMessages)
+        .values({
+          workspaceId: workspace.id,
+          accountId: account.id,
+          toPhone: null,
+          body: text,
+          mediaAssetId: null,
+          mediaKind: "text",
+          mediaMime: "text/plain",
+          mediaFilename: "status.txt",
+          mediaSize: null,
+          mediaKey: null,
+          scheduledFor: scheduledAt,
+          timezone: workspace.timezone || "UTC",
+          status: "scheduled",
+          idempotencyKey: `status-${account.id}-${Date.now()}`,
+          source: "dashboard",
+          createdBy: c.var.user.id,
+        })
+        .returning({ id: schema.scheduledMessages.id });
+
+      await db.insert(schema.messageJobs).values({
+        scheduledMessageId: scheduledId.id,
+        workspaceId: workspace.id,
+        accountId: account.id,
+        status: "pending",
+        attempts: 0,
+        maxAttempts: JOB_MAX_ATTEMPTS,
+        nextAttemptAt: scheduledAt,
+      });
+
+      return c.json({ ok: true, messageId: result.waMessageId ?? null, scheduled: scheduledId.id });
+    }
   }
 
   if (!result.ok) {

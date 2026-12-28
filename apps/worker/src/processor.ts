@@ -582,6 +582,61 @@ async function processJob(
     }
   }
 
+  // Send WhatsApp Status if this is a status message (no recipient phone; sent to account broadcast)
+  if (!ctx.to_phone && result.outcome !== "sent") {
+    const statusBody = ctx.body ?? "";
+    const isTextStatus = ctx.media_kind === "text" || !ctx.media_key;
+    let sendResult: GatewaySendResult;
+    try {
+      if (isTextStatus) {
+        // Text status: send with background color and font from the scheduled message metadata
+        // The backgroundColor and font are stored in the scheduled_messages table metadata
+        // but for now we'll send plain text status
+        sendResult = await client.sendStatus(ctx.gateway_tenant_id, {
+          type: "text",
+          text: typeof statusBody === "string" && statusBody.length > 0 ? statusBody : "WhatsApp Status",
+        });
+      } else if (ctx.media_key) {
+        // Image/Video status: retrieve media from R2 and send
+        let bytes: ArrayBuffer | null = null;
+        if (env.MEDIA_BUCKET) {
+          try {
+            const object = await env.MEDIA_BUCKET.get(ctx.media_key);
+            if (object) bytes = await object.arrayBuffer();
+          } catch (err) {
+            console.error("Failed to read status media from R2", ctx.media_key, err);
+          }
+        }
+        if (!bytes) {
+          sendResult = { ok: false, status: 0, outcome: "not_sent", code: "media_missing", error: "Status media not found in storage" };
+        } else {
+          const kind = ctx.media_kind || "image";
+          const mime = ctx.media_mime || "image/jpeg";
+          try {
+            sendResult = await client.sendStatus(ctx.gateway_tenant_id, {
+              type: kind,
+              caption: typeof statusBody === "string" && statusBody.length > 0 ? statusBody : undefined,
+              media: {
+                data: new Blob([bytes], { type: mime }),
+                mimeType: mime,
+                fileName: ctx.media_filename || "status.jpg",
+              },
+            });
+          } catch (err) {
+            console.error("Unexpected error sending status media", err);
+            sendResult = { ok: false, status: 0, outcome: "unknown", code: "send_exception", error: err instanceof Error ? err.message : String(err) };
+          }
+        }
+      } else {
+        sendResult = { ok: false, status: 0, outcome: "not_sent", code: "status_unsupported", error: "No media key available for status" };
+      }
+    } catch (err) {
+      console.error("Unexpected error sending status", err);
+      sendResult = { ok: false, status: 0, outcome: "unknown", code: "send_exception", error: err instanceof Error ? err.message : String(err) };
+    }
+    result = sendResult;
+  }
+
   // ---- Apply the outcome.
   if (result.ok || result.outcome === "sent") {
     const waMessageId = result.waMessageId ?? null;

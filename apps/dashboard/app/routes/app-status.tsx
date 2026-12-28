@@ -39,6 +39,7 @@ export default function StatusPage() {
   const [loadError, setLoadError] = React.useState<string | null>(null);
 
   const [mode, setMode] = React.useState<"text" | "image">("text");
+  const [scheduled, setScheduled] = React.useState(false);
   const [text, setText] = React.useState("");
   const [bgColor, setBgColor] = React.useState(BG_COLORS[1].hex);
   const [fontId, setFontId] = React.useState(0);
@@ -47,6 +48,7 @@ export default function StatusPage() {
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [caption, setCaption] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
+  const [scheduledFor, setScheduledFor] = React.useState<Date | null>(null);
 
   React.useEffect(() => {
     api<{ accounts: Account[] }>("/accounts")
@@ -83,23 +85,51 @@ export default function StatusPage() {
     setSubmitting(true);
     try {
       if (mode === "text") {
-        await api(`/accounts/${encodeURIComponent(accountId)}/status`, {
-          method: "POST",
-          body: { text: text.trim(), backgroundColor: bgColor, font: fontId },
-        });
-        setText("");
+        if (scheduled && scheduledFor) {
+          await api(`/accounts/${encodeURIComponent(accountId)}/status/schedule`, {
+            method: "POST",
+            body: { text: text.trim(), backgroundColor: bgColor, font: fontId, scheduledFor: scheduledFor.toISOString() },
+          });
+          setText("");
+          setScheduledFor(null);
+          setScheduled(false);
+          toast.success("WhatsApp status scheduled.");
+        } else {
+          await api(`/accounts/${encodeURIComponent(accountId)}/status`, {
+            method: "POST",
+            body: { text: text.trim(), backgroundColor: bgColor, font: fontId },
+          });
+          setText("");
+          toast.success("WhatsApp status posted.");
+        }
       } else if (file) {
-        const form = new FormData();
-        form.set("file", file);
-        if (caption.trim()) form.set("caption", caption.trim());
-        await api(`/accounts/${encodeURIComponent(accountId)}/status`, {
-          method: "POST",
-          body: form,
-        });
-        onPickFile(null);
-        setCaption("");
+        if (scheduled && scheduledFor) {
+          const form = new FormData();
+          form.set("file", file);
+          if (caption.trim()) form.set("caption", caption.trim());
+          form.set("scheduledFor", scheduledFor.toISOString());
+          await api(`/accounts/${encodeURIComponent(accountId)}/status/schedule`, {
+            method: "POST",
+            body: form,
+          });
+          onPickFile(null);
+          setCaption("");
+          setScheduledFor(null);
+          setScheduled(false);
+          toast.success("WhatsApp status scheduled.");
+        } else {
+          const form = new FormData();
+          form.set("file", file);
+          if (caption.trim()) form.set("caption", caption.trim());
+          await api(`/accounts/${encodeURIComponent(accountId)}/status`, {
+            method: "POST",
+            body: form,
+          });
+          onPickFile(null);
+          setCaption("");
+          toast.success("WhatsApp status posted.");
+        }
       }
-      toast.success("WhatsApp status posted.");
     } catch (err) {
       toast.error(errorMessage(err, "Couldn't post your WhatsApp status."));
     } finally {
@@ -149,6 +179,38 @@ export default function StatusPage() {
                 </option>
               ))}
             </Select>
+          </Field>
+
+          <Field label="Schedule" optional>
+            <div className="flex items-center gap-2">
+              <Select
+                id="status-schedule"
+                value={scheduled ? "1" : "0"}
+                onChange={(e) => setScheduled(e.target.value === "1")}
+                className="rounded-lg border w-24"
+              >
+                <option value="0">Post now</option>
+                <option value="1">Schedule</option>
+              </Select>
+              {scheduled && (
+                <div className="relative">
+                  <input
+                    type="datetime-local"
+                    onChange={(e) => setScheduledFor(new Date(e.target.value))}
+                    className="absolute left-0 top-1/2 -translate-y-1/2 rounded-lg border w-40 px-3 py-1 text-sm"
+                    disabled={!scheduled}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setScheduledFor(null)}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md bg-red-500 text-white text-xs px-2 py-1 hover:bg-red-400"
+                    aria-label="Clear schedule"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+            </div>
           </Field>
 
           <div className="inline-flex rounded-xl bg-white/[0.06] p-1" role="tablist" aria-label="Status type">
@@ -280,8 +342,8 @@ export default function StatusPage() {
           )}
 
           <div className="flex items-center justify-end border-t border-line-soft pt-4">
-            <Button type="submit" loading={submitting}>
-              <Send className="size-3.5" /> Post status
+            <Button type="submit" loading={submitting} disabled={scheduled && !scheduledFor}>
+              {scheduled && scheduledFor ? <CheckCircle className="size-3.5" /> Schedule} : {mode === "text" ? <Send className="size-3.5" /> Post status : mode === "image" ? <Upload className="size-3.5" /> Post status : ""}</Send>
             </Button>
           </div>
         </Card>
