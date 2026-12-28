@@ -1,0 +1,615 @@
+import * as React from "react";
+import { Link, useSearchParams } from "react-router";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  CalendarClock,
+  Check,
+  CreditCard,
+  Info,
+  ReceiptText,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { api, errorMessage } from "~/lib/api";
+import type { BillingResponse, PaymentRow, Plan } from "~/lib/types";
+import { useWorkspace } from "~/lib/workspace";
+import { formatDateShort, formatFullDateTime, money, planIntervalLabel } from "~/lib/format";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  ConfirmDialog,
+  EmptyState,
+  PageHeader,
+  Skeleton,
+  buttonClasses,
+} from "~/components/ui";
+import { LoadError, UsageMeter } from "~/components/app-bits";
+import { PlanCard } from "~/components/marketing";
+import { useToast } from "~/components/Toast";
+import { cn } from "~/lib/utils";
+
+export function meta() {
+  return [{ title: "Billing & plan — Fastpace" }];
+}
+
+interface VerifyBanner {
+  tone: "success" | "danger" | "info";
+  title: string;
+  message: string;
+}
+
+export default function BillingPage() {
+  const { me, refresh } = useWorkspace();
+  const toast = useToast();
+  const tz = me.workspace.timezone || "Africa/Lagos";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const reference = searchParams.get("reference") || searchParams.get("trxref") || "";
+
+  const [billing, setBilling] = React.useState<BillingResponse | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const [verifyBanner, setVerifyBanner] = React.useState<VerifyBanner | null>(null);
+  const [verifying, setVerifying] = React.useState(false);
+  const [checkingOut, setCheckingOut] = React.useState<string | null>(null);
+  const [downgradeTarget, setDowngradeTarget] = React.useState<Plan | null>(null);
+  const [cancelOpen, setCancelOpen] = React.useState(false);
+  const [canceling, setCanceling] = React.useState(false);
+  const billingRef = React.useRef<BillingResponse | null>(null);
+  billingRef.current = billing;
+  const verifiedRef = React.useRef<string | null>(null);
+
+  const load = React.useCallback(async (mode: "initial" | "silent" | "manual") => {
+    if (mode === "initial") {
+      setLoading(true);
+      setError(null);
+    }
+    if (mode === "manual") setRefreshing(true);
+    try {
+      const res = await api<BillingResponse>("/billing");
+      setBilling(res);
+      setError(null);
+    } catch (err) {
+      if (mode !== "silent") setError(errorMessage(err, "Couldn't load your billing details."));
+    } finally {
+      if (mode === "initial") setLoading(false);
+      if (mode === "manual") setRefreshing(false);
+    }
+  }, []);
+
+  // Load billing once (when there is no Paystack reference to verify first).
+  React.useEffect(() => {
+    if (reference) return;
+    if (billingRef.current) return;
+    void load("initial");
+  }, [reference, load]);
+
+  // Verify a Paystack payment when Paystack redirects back here.
+  React.useEffect(() => {
+    if (!reference) return;
+    if (verifiedRef.current === reference) return;
+    verifiedRef.current = reference;
+    let cancelled = false;
+    setVerifying(true);
+    setVerifyBanner(null);
+    (async () => {
+      try {
+        const res = await api<{ status: string; activated: boolean; billing: BillingResponse }>("/billing/verify", {
+          method: "POST",
+          body: { reference },
+        });
+        if (cancelled) return;
+        setBilling(res.billing);
+        setError(null);
+        if (res.status === "success") {
+          const planName = res.billing.plan.name;
+          const until = res.billing.subscription?.currentPeriodEnd
+            ? ` Your plan is active until ${formatDateShort(res.billing.subscription.currentPeriodEnd)}.`
+            : "";
+          setVerifyBanner({
+            tone: "success",
+            title: res.activated ? `Payment confirmed — you're on ${planName}` : "Payment already confirmed",
+            message: res.activated ? `Thanks! ${planName} is active now.${until}` : `${planName} is active on this workspace.`,
+          });
+          toast.success(res.activated ? `Welcome to ${planName}!` : "Payment already confirmed.");
+          void refresh();
+        } else if (["failed", "reversed", "abandoned"].includes(res.status)) {
+          setVerifyBanner({
+            tone: "danger",
+            title: "That payment didn't go through",
+            message: `Paystack reported the payment as “${res.status}”. You haven't been moved to a new plan — you can try again whenever you're ready.`,
+          });
+        } else {
+          setVerifyBanner({
+            tone: "info",
+            title: "Payment is still pending",
+            message: `Paystack hasn't confirmed this payment yet (status: ${res.status}). Refresh this page in a moment, or check your Paystack email.`,
+          });
+        }
+      } catch (err) {
+        if (cancelled) return;
+        setVerifyBanner({
+          tone: "danger",
+          title: "We couldn't verify that payment",
+          message: `${errorMessage(err, "Something went wrong while confirming your payment.")} If you were charged, contact support with reference ${reference}.`,
+        });
+      } finally {
+        if (!cancelled) {
+          setVerifying(false);
+          setLoading(false);
+          const next = new URLSearchParams();
+          setSearchParams(next, { replace: true });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [reference, refresh, setSearchParams]);
+
+  async function startCheckout(plan: Plan) {
+    if (plan.priceMinor === 0) {
+      setDowngradeTarget(plan);
+      return;
+    }
+    setCheckingOut(plan.code);
+    try {
+      const res = await api<{ authorizationUrl?: string; reference?: string; free?: boolean; planCode?: string }>("/billing/checkout", {
+        method: "POST",
+        body: { planCode: plan.code },
+      });
+      if (res.free) {
+        toast.success("You're on the Starter plan now.");
+        await load("silent");
+        void refresh();
+        return;
+      }
+      if (res.authorizationUrl) {
+        window.location.assign(res.authorizationUrl);
+        return;
+      }
+      toast.error("Paystack didn't return a checkout link. Please try again.");
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't start checkout. Please try again."));
+    } finally {
+      setCheckingOut(null);
+    }
+  }
+
+  async function confirmDowngrade() {
+    if (!downgradeTarget) return;
+    setCheckingOut(downgradeTarget.code);
+    try {
+      await api<{ free: boolean; planCode: string }>("/billing/checkout", {
+        method: "POST",
+        body: { planCode: downgradeTarget.code },
+      });
+      toast.success("You're on the Starter plan now.");
+      setDowngradeTarget(null);
+      await load("silent");
+      void refresh();
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't switch to the Starter plan."));
+    } finally {
+      setCheckingOut(null);
+    }
+  }
+
+  async function cancelRenewal() {
+    setCanceling(true);
+    try {
+      await api<{ subscription: { cancelAtPeriodEnd: boolean; currentPeriodEnd: string | null } }>("/billing/cancel", { method: "POST" });
+      setCancelOpen(false);
+      toast.success("Renewal canceled. You keep your plan until the end of the period.");
+      await load("silent");
+      void refresh();
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't cancel the renewal. Please try again."));
+    } finally {
+      setCanceling(false);
+    }
+  }
+
+  if (loading && !billing) {
+    return (
+      <div className="space-y-6">
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-9 w-72" />
+          <Skeleton className="h-4 w-96 max-w-full" />
+        </div>
+        <Skeleton className="h-[200px]" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-[260px]" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !billing) {
+    return <LoadError message={error} onRetry={() => void load("initial")} />;
+  }
+  if (!billing) return null;
+
+  const plan = billing.plan;
+  const sub = billing.subscription;
+  const isFree = plan.priceMinor === 0 || plan.code === "free";
+  const currentPlanRow = billing.plans.find((p) => p.code === plan.code);
+  const planNames = new Map(billing.plans.map((p) => [p.code, p.name]));
+  const periodEnd = sub?.currentPeriodEnd ?? null;
+  const sortedPlans = [...billing.plans].sort((a, b) => a.priceMinor - b.priceMinor);
+  const hasPaidPlans = sortedPlans.some((p) => p.priceMinor > 0);
+
+  return (
+    <div className="space-y-7">
+      <PageHeader
+        eyebrow="Billing & plan"
+        title="Your plan and billing"
+        description="See what you're on, how much you've used this month, and switch plans whenever you need. Prices are in US dollars."
+        actions={
+          <Button variant="secondary" onClick={() => void load("manual")} loading={refreshing}>
+            {!refreshing ? <RefreshCw className="size-4" /> : null}
+            Refresh
+          </Button>
+        }
+      />
+
+      {verifying ? (
+        <Alert tone="info" title="Confirming your payment with Paystack…">
+          Hold on a moment — we&apos;re verifying reference <span className="font-mono text-[12px]">{reference}</span> and activating your plan.
+        </Alert>
+      ) : null}
+
+      {verifyBanner ? (
+        <Alert
+          tone={verifyBanner.tone}
+          title={verifyBanner.title}
+          action={
+            <button
+              type="button"
+              onClick={() => setVerifyBanner(null)}
+              className="text-[12.5px] font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
+            >
+              Dismiss
+            </button>
+          }
+        >
+          {verifyBanner.message}
+        </Alert>
+      ) : null}
+
+      {!billing.paystackConfigured && hasPaidPlans ? (
+        <Alert tone="warn" title="Payments aren't switched on for this deployment yet" action={null}>
+          Card and bank transfer checkout needs <span className="font-mono text-[12px]">PAYSTACK_SECRET_KEY</span> on the API worker. You can still use the
+          free Starter plan and upgrade as soon as payments are enabled.
+        </Alert>
+      ) : null}
+
+      {/* Current plan */}
+      <Card className="overflow-hidden">
+        <div className="relative flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-start gap-4">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-deep">
+              <CreditCard className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-[25px] font-semibold leading-none tracking-[-0.02em] text-ink">{plan.name}</h2>
+                <Badge tone="brand">Current plan</Badge>
+                {plan.code !== "free" && sub && !sub.cancelAtPeriodEnd ? (
+                  <Badge tone="green">{sub.recurring ? "Auto-renews" : "Active"}</Badge>
+                ) : null}
+                {sub?.cancelAtPeriodEnd ? <Badge tone="amber">Cancels at period end</Badge> : null}
+              </div>
+              <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+                {currentPlanRow?.description || "Your current Fastpace plan."}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-mute">
+                <span className="font-semibold text-ink">
+                  {isFree ? "$0" : money(plan.priceMinor, plan.currency)}
+                  <span className="font-normal text-ink-mute">{isFree ? " forever" : planIntervalLabel(plan.interval)}</span>
+                </span>
+                {!isFree && periodEnd ? (
+                  <span className="inline-flex items-center gap-1">
+                    <CalendarClock className="size-3.5" />
+                    {sub?.cancelAtPeriodEnd
+                      ? `Ends ${formatDateShort(periodEnd)}`
+                      : sub?.recurring
+                        ? `Renews ${formatDateShort(periodEnd)}`
+                        : `Active until ${formatDateShort(periodEnd)}`}
+                  </span>
+                ) : isFree ? (
+                  <span>No card required — 50 messages every month, on us.</span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {!isFree && sub && !sub.cancelAtPeriodEnd ? (
+              <Button variant="secondary" onClick={() => setCancelOpen(true)} disabled={canceling || checkingOut !== null}>
+                Cancel renewal
+              </Button>
+            ) : null}
+            {isFree ? (
+              <Link to="/pricing" className={buttonClasses({ variant: "primary", size: "md" })}>
+                <Sparkles className="size-4" /> Compare plans
+              </Link>
+            ) : null}
+            <Link to="/app/schedule" className={buttonClasses({ variant: isFree ? "secondary" : "primary", size: "md" })}>
+              Schedule a message <ArrowUpRight className="size-4" />
+            </Link>
+          </div>
+        </div>
+
+        {sub?.cancelAtPeriodEnd && periodEnd && !isFree ? (
+          <div className="flex items-start gap-2.5 border-t border-[#f0dcb5] bg-warn-soft px-5 py-3 text-[12.5px] leading-relaxed text-[#7a4605] sm:px-6">
+            <Info className="mt-0.5 size-4 shrink-0" />
+            <span>
+              Renewal is canceled. You keep {plan.name} features until <span className="font-semibold">{formatDateShort(periodEnd)}</span>, then the workspace
+              moves to the free Starter plan. Your scheduled messages and history are kept.
+            </span>
+          </div>
+        ) : null}
+        {!isFree && sub && !sub.recurring && !sub.cancelAtPeriodEnd && periodEnd ? (
+          <div className="flex items-start gap-2.5 border-t border-line-soft bg-paper/60 px-5 py-3 text-[12.5px] leading-relaxed text-ink-soft sm:px-6">
+            <Info className="mt-0.5 size-4 shrink-0 text-ink-mute" />
+            <span>
+              This plan was paid as a one-time period and doesn&apos;t renew automatically. It stays active until{" "}
+              <span className="font-semibold text-ink">{formatDateShort(periodEnd)}</span>; after that the workspace moves to the free Starter plan unless you
+              upgrade again.
+            </span>
+          </div>
+        ) : null}
+      </Card>
+
+      {/* Usage */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <UsageCard
+          title="Messages this month"
+          used={billing.quota.messages.used}
+          limit={billing.quota.messages.limit}
+          note={`Resets ${formatDateShort(me.usage.periodEnd)}`}
+        />
+        <UsageCard
+          title="Queued right now"
+          used={billing.quota.queued.used}
+          limit={billing.quota.queued.limit}
+          note="Scheduled or waiting to send"
+        />
+        <UsageCard
+          title="WhatsApp numbers"
+          used={billing.quota.accounts.used}
+          limit={billing.quota.accounts.limit}
+          note="Connected or ready to link"
+        />
+        <UsageCard
+          title="Saved contacts"
+          used={billing.quota.contacts.used}
+          limit={billing.quota.contacts.limit}
+          note="People you message"
+        />
+      </div>
+
+      {/* Plans */}
+      {sortedPlans.length > 0 ? (
+        <section className="space-y-4">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">Choose the right plan</h2>
+              <p className="mt-1 text-[13.5px] text-ink-soft">
+                Switch anytime. When you move to a bigger plan, you get the higher limits right away and the new period starts today.
+              </p>
+            </div>
+            {!billing.paystackConfigured && hasPaidPlans ? (
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-warn">
+                <AlertTriangle className="size-3.5" /> Paid checkout needs Paystack keys
+              </span>
+            ) : null}
+          </div>
+          <div className="grid gap-5 pt-3 md:grid-cols-2 xl:grid-cols-4">
+            {sortedPlans.map((p) => {
+              const current = p.code === plan.code;
+              const isPlanFree = p.priceMinor === 0;
+              const disabledPaid = !isPlanFree && !billing.paystackConfigured;
+              const loadingThis = checkingOut === p.code;
+              let action: React.ReactNode;
+              if (current) {
+                action = (
+                  <div className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-brand/25 bg-brand-soft/50 text-[13px] font-semibold text-brand-deep">
+                    <Check className="size-4" /> Current plan
+                  </div>
+                );
+              } else if (isPlanFree) {
+                action = (
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    loading={loadingThis}
+                    disabled={checkingOut !== null || canceling}
+                    onClick={() => void startCheckout(p)}
+                  >
+                    Switch to {p.name}
+                  </Button>
+                );
+              } else if (disabledPaid) {
+                action = (
+                  <Button variant="secondary" className="w-full" disabled title="Payments aren't configured on this deployment yet">
+                    Unavailable — payments not configured
+                  </Button>
+                );
+              } else {
+                const upgrading = p.priceMinor > plan.priceMinor || isFree;
+                action = (
+                  <Button
+                    variant={p.code === "starter" ? "primary" : "secondary"}
+                    className={cn("w-full", p.code === "starter" && "bg-brand")}
+                    loading={loadingThis}
+                    disabled={checkingOut !== null || canceling}
+                    onClick={() => void startCheckout(p)}
+                  >
+                    {upgrading ? `Upgrade to ${p.name}` : `Switch to ${p.name}`}
+                    {!loadingThis ? <ArrowUpRight className="size-4" /> : null}
+                  </Button>
+                );
+              }
+              return (
+                <PlanCard
+                  key={p.code}
+                  plan={p}
+                  highlight={p.code === "starter"}
+                  current={current}
+                  action={action}
+                />
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line-soft bg-surface/70 px-4 py-3 text-[12px] text-ink-mute">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="size-3.5 text-brand" /> Payments handled securely by Paystack
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CreditCard className="size-3.5" /> Cards, bank transfer and USSD
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <RefreshCw className="size-3.5" /> Switch or cancel anytime
+            </span>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Payments */}
+      <Card className="overflow-hidden">
+        <CardHeader
+          title="Payment history"
+          description="Every checkout on this workspace, newest first."
+          action={<Badge tone="slate">{billing.payments.length} total</Badge>}
+        />
+        {billing.payments.length === 0 ? (
+          <div className="border-t border-line-soft">
+            <EmptyState
+              icon={<ReceiptText className="size-5" />}
+              title="No payments yet"
+              description="When you upgrade to a paid plan, receipts and references appear here."
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto border-t border-line-soft">
+            <table className="w-full min-w-[620px] text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-line-soft bg-paper/60 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-mute">
+                  <th className="px-5 py-2.5 font-semibold">Date</th>
+                  <th className="px-5 py-2.5 font-semibold">Plan</th>
+                  <th className="px-5 py-2.5 font-semibold">Reference</th>
+                  <th className="px-5 py-2.5 font-semibold">Status</th>
+                  <th className="px-5 py-2.5 text-right font-semibold">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {billing.payments.map((p) => (
+                  <PaymentTableRow key={p.id} payment={p} planName={planNames.get(p.planCode) || p.planCode} tz={tz} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <ConfirmDialog
+        open={!!downgradeTarget}
+        onClose={() => (checkingOut ? undefined : setDowngradeTarget(null))}
+        onConfirm={() => void confirmDowngrade()}
+        title={`Switch to ${downgradeTarget?.name ?? "Starter"}?`}
+        description={
+          <>
+            You&apos;ll move to the free plan right away. Your limits drop to 1 WhatsApp number, 50 messages a month, 100 contacts and 25 queued messages, and any
+            automatic renewal is canceled. Extra numbers or contacts aren&apos;t deleted — they&apos;re just over the limit until you upgrade again.
+          </>
+        }
+        confirmLabel="Switch to free plan"
+        tone="danger"
+        loading={checkingOut === downgradeTarget?.code}
+      />
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onClose={() => (canceling ? undefined : setCancelOpen(false))}
+        onConfirm={() => void cancelRenewal()}
+        title="Cancel your renewal?"
+        description={
+          <>
+            Your {plan.name} plan stays active until{" "}
+            <span className="font-semibold text-ink">{periodEnd ? formatDateShort(periodEnd) : "the end of the current period"}</span>. After that the workspace
+            moves to the free Starter plan. You can upgrade again anytime.
+          </>
+        }
+        confirmLabel="Cancel renewal"
+        cancelLabel="Keep my plan"
+        tone="danger"
+        loading={canceling}
+      />
+    </div>
+  );
+}
+
+function UsageCard({
+  title,
+  used,
+  limit,
+  note,
+}: {
+  title: string;
+  used: number;
+  limit: number;
+  note: string;
+}) {
+  return (
+    <Card className="p-5">
+      <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-mute">{title}</div>
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span className="font-display text-[30px] font-semibold leading-none tracking-[-0.03em] text-ink tabular">{used.toLocaleString()}</span>
+        <span className="text-[13px] font-medium text-ink-mute tabular">/ {limit.toLocaleString()}</span>
+      </div>
+      <UsageMeter used={used} limit={limit} className="mt-3" showLabel={false} />
+      <div className="mt-2 text-[11.5px] text-ink-mute">{note}</div>
+    </Card>
+  );
+}
+
+function PaymentTableRow({ payment, planName, tz }: { payment: PaymentRow; planName: string; tz: string }) {
+  const statusTone: Record<string, "green" | "amber" | "red" | "slate"> = {
+    success: "green",
+    pending: "amber",
+    failed: "red",
+    abandoned: "slate",
+    reversed: "red",
+  };
+  const statusLabel: Record<string, string> = {
+    success: "Paid",
+    pending: "Pending",
+    failed: "Failed",
+    abandoned: "Abandoned",
+    reversed: "Reversed",
+  };
+  return (
+    <tr className="transition hover:bg-paper/40">
+      <td className="whitespace-nowrap px-5 py-3 text-ink-soft tabular">
+        {formatFullDateTime(payment.paidAt || payment.createdAt, tz)}
+      </td>
+      <td className="whitespace-nowrap px-5 py-3 font-semibold text-ink">{planName}</td>
+      <td className="whitespace-nowrap px-5 py-3 font-mono text-[11.5px] text-ink-mute">{payment.reference}</td>
+      <td className="whitespace-nowrap px-5 py-3">
+        <Badge tone={statusTone[payment.status] || "slate"}>{statusLabel[payment.status] || payment.status}</Badge>
+      </td>
+      <td className="whitespace-nowrap px-5 py-3 text-right font-semibold text-ink tabular">
+        {money(payment.amountMinor, payment.currency)}
+      </td>
+    </tr>
+  );
+}

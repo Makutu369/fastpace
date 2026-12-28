@@ -1,0 +1,3 @@
+[submodule "services/gateway"]
+	path = services/gateway
+	url = git@github.com:Makutu369/semloop-api.git

@@ -1,0 +1,23 @@
+{
+  "name": "fastpace",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@11.29.0",
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "dev:api": "pnpm --filter @fastpace/api dev",
+    "dev:worker": "pnpm --filter @fastpace/worker dev",
+    "dev:dashboard": "pnpm --filter @fastpace/dashboard dev",
+    "dev:mock": "node scripts/mock-gateway.mjs",
+    "build": "pnpm --filter @fastpace/dashboard build && pnpm --filter @fastpace/api build && pnpm --filter @fastpace/worker build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @fastpace/db run generate",
+    "db:migrate": "pnpm --filter @fastpace/db run migrate",
+    "db:seed": "pnpm --filter @fastpace/db run seed",
+    "db:setup": "pnpm --filter @fastpace/db run setup",
+    "deploy:api": "pnpm --filter @fastpace/api deploy",
+    "deploy:worker": "pnpm --filter @fastpace/worker deploy",
+    "deploy:dashboard": "pnpm --filter @fastpace/dashboard deploy"
+  }
+}

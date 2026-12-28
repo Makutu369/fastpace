@@ -1,0 +1,633 @@
+import * as React from "react";
+import { Link, useSearchParams } from "react-router";
+import {
+  AlertTriangle,
+  CalendarClock,
+  Clock3,
+  Info,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  Smartphone,
+  XCircle,
+} from "lucide-react";
+import { api, buildQuery, errorMessage, isAbort } from "~/lib/api";
+import { useInterval } from "~/lib/hooks";
+import type { ScheduledItem } from "~/lib/types";
+import { useWorkspace } from "~/lib/workspace";
+import {
+  displayPhone,
+  formatFullDateTime,
+  formatScheduleTime,
+  formatTimeAgo,
+  scheduleClock,
+  scheduleDayLabel,
+} from "~/lib/format";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  Modal,
+  PageHeader,
+  Skeleton,
+  StatusBadge,
+  buttonClasses,
+} from "~/components/ui";
+import { DetailRow, LoadError, MediaChip } from "~/components/app-bits";
+import { useToast } from "~/components/Toast";
+import { cn } from "~/lib/utils";
+
+export function meta() {
+  return [{ title: "Queue — Fastpace" }];
+}
+
+const TABS = [
+  { key: "upcoming", label: "Upcoming" },
+  { key: "attention", label: "Needs attention" },
+  { key: "sent", label: "Sent" },
+  { key: "canceled", label: "Canceled" },
+  { key: "all", label: "All" },
+] as const;
+
+type TabKey = (typeof TABS)[number]["key"];
+
+function paramsForTab(tab: TabKey) {
+  switch (tab) {
+    case "upcoming":
+      return { view: "upcoming" as const };
+    case "attention":
+      return { status: "failed,unknown" };
+    case "sent":
+      return { status: "sent" };
+    case "canceled":
+      return { status: "canceled" };
+    default:
+      return {};
+  }
+}
+
+function emptyCopy(tab: TabKey): { title: string; description: string } {
+  switch (tab) {
+    case "upcoming":
+      return {
+        title: "Your queue is clear",
+        description: "Schedule a reminder, receipt or follow-up and it will wait here until the right moment.",
+      };
+    case "attention":
+      return {
+        title: "Nothing needs attention",
+        description: "Messages that fail or have an unclear outcome land here so you can decide what to do next.",
+      };
+    case "sent":
+      return {
+        title: "No sent messages yet",
+        description: "Once a scheduled message goes out, you'll find it here.",
+      };
+    case "canceled":
+      return {
+        title: "Nothing canceled",
+        description: "Messages you cancel before they send are kept here for your records.",
+      };
+    default:
+      return {
+        title: "No messages yet",
+        description: "Write your first message and choose when it should go out.",
+      };
+  }
+}
+
+function canSendNow(item: ScheduledItem) {
+  return (item.status === "scheduled" || item.status === "paused") && item.accountStatus === "connected" && item.jobStatus !== "processing";
+}
+
+function canCancel(item: ScheduledItem) {
+  return !["sent", "failed", "canceled", "unknown"].includes(item.status) && item.jobStatus !== "processing";
+}
+
+function canRetry(item: ScheduledItem) {
+  return item.status === "failed";
+}
+
+function rowNote(item: ScheduledItem): { tone: "danger" | "warn" | "muted"; text: string } | null {
+  if (item.status === "failed") {
+    return { tone: "danger", text: item.failureReason || item.jobLastError || "Sending failed." };
+  }
+  if (item.status === "unknown") {
+    return {
+      tone: "danger",
+      text: "Outcome unclear — check the chat on your phone before rescheduling. We never auto-retry these.",
+    };
+  }
+  if (item.status === "paused") {
+    if (item.accountStatus && item.accountStatus !== "connected" && item.accountStatus !== "paused") {
+      return { tone: "warn", text: `${item.accountLabel || "Your number"} is not connected. Reconnect to send this.` };
+    }
+    return { tone: "warn", text: item.failureReason || item.jobLastError || "Paused." };
+  }
+  if (item.jobStatus === "retry" && item.jobNextAttemptAt) {
+    return {
+      tone: "warn",
+      text: `Retrying (attempt ${item.jobAttempts ?? 0} of ${item.jobMaxAttempts ?? 4}) — next try ${formatTimeAgo(item.jobNextAttemptAt)}.${item.jobLastError ? ` ${item.jobLastError}` : ""}`,
+    };
+  }
+  if (item.status === "processing") return { tone: "muted", text: "Sending now…" };
+  if (item.contactOptedOut) return { tone: "warn", text: "Recipient is opted out." };
+  if (item.status === "canceled") return { tone: "muted", text: item.failureReason || "Canceled" };
+  return null;
+}
+
+export default function QueuePage() {
+  const { me, refresh } = useWorkspace();
+  const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab");
+  const tab: TabKey = TABS.some((t) => t.key === rawTab) ? (rawTab as TabKey) : "upcoming";
+  const highlight = searchParams.get("highlight");
+  const tz = me.workspace.timezone || "Africa/Lagos";
+
+  const [items, setItems] = React.useState<ScheduledItem[]>([]);
+  const [total, setTotal] = React.useState(0);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const [detail, setDetail] = React.useState<ScheduledItem | null>(null);
+  const [busy, setBusy] = React.useState<{ id: string; action: "send" | "cancel" | "retry" } | null>(null);
+  const [confirmCancel, setConfirmCancel] = React.useState<ScheduledItem | null>(null);
+  const missingChecked = React.useRef<string | null>(null);
+  const tabRef = React.useRef(tab);
+  tabRef.current = tab;
+
+  const load = React.useCallback(async (mode: "initial" | "silent" | "manual", signal?: AbortSignal) => {
+    const activeTab = tabRef.current;
+    if (mode === "initial") {
+      setLoading(true);
+      setError(null);
+    }
+    if (mode === "manual") setRefreshing(true);
+    try {
+      const query = buildQuery({ ...paramsForTab(activeTab), limit: 100 });
+      const res = await api<{ items: ScheduledItem[]; total: number }>(`/scheduled${query}`, { signal });
+      if (tabRef.current !== activeTab) return;
+      setItems(res.items);
+      setTotal(res.total);
+      setError(null);
+    } catch (err) {
+      if (isAbort(err)) return;
+      if (mode !== "silent") setError(errorMessage(err, "Couldn't load your queue."));
+    } finally {
+      if (mode === "initial") setLoading(false);
+      if (mode === "manual") setRefreshing(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    setDetail((prev) => (prev && tab === "all" ? prev : null));
+    void load("initial", controller.signal);
+    return () => controller.abort();
+  }, [tab, load]);
+
+  useInterval(() => {
+    if (!busy && !confirmCancel && !detail) void load("silent");
+  }, 8000);
+
+  // Scroll the highlighted row into view.
+  React.useEffect(() => {
+    if (!highlight || loading) return;
+    const t = window.setTimeout(() => {
+      document.getElementById(`item-${highlight}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 180);
+    return () => window.clearTimeout(t);
+  }, [highlight, loading, items]);
+
+  // If the highlighted message isn't in the current list, fetch it and open its details.
+  React.useEffect(() => {
+    if (!highlight || loading) return;
+    if (items.some((i) => i.id === highlight)) return;
+    if (missingChecked.current === highlight) return;
+    missingChecked.current = highlight;
+    api<{ scheduled: ScheduledItem }>(`/scheduled/${encodeURIComponent(highlight)}`)
+      .then((res) => setDetail(res.scheduled))
+      .catch(() => {
+        // Message may belong to another workspace or no longer exist; stay on the list.
+      });
+  }, [highlight, loading, items]);
+
+  function selectTab(next: TabKey) {
+    const params = new URLSearchParams();
+    if (next !== "upcoming") params.set("tab", next);
+    setSearchParams(params, { replace: true });
+    setDetail(null);
+  }
+
+  function applyUpdate(updated: ScheduledItem) {
+    setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
+    setDetail((prev) => (prev && prev.id === updated.id ? updated : prev));
+    void refresh();
+  }
+
+  async function runAction(item: ScheduledItem, action: "send" | "cancel" | "retry") {
+    setBusy({ id: item.id, action });
+    try {
+      const path = action === "send" ? "send-now" : action;
+      const res = await api<{ scheduled: ScheduledItem }>(`/scheduled/${item.id}/${path}`, { method: "POST" });
+      const updated = res.scheduled;
+      if (action === "cancel") {
+        toast.success("Message canceled.");
+        setConfirmCancel(null);
+        applyUpdate(updated);
+        if (tab === "upcoming") {
+          setItems((prev) => prev.filter((it) => it.id !== updated.id));
+          setTotal((t) => Math.max(0, t - 1));
+        } else {
+          void load("silent");
+        }
+        setDetail((prev) => (prev && prev.id === updated.id ? null : prev));
+      } else if (action === "send") {
+        toast.success("Sending now — it will go out on the next tick.");
+        applyUpdate(updated);
+        void load("silent");
+      } else {
+        toast.success("Message queued to retry.");
+        applyUpdate(updated);
+        if (tab === "attention") setDetail(null);
+        void load("silent");
+      }
+    } catch (err) {
+      toast.error(errorMessage(err, "That action couldn't be completed."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const anyDisconnectedPaused =
+    tab === "upcoming" && items.some((i) => i.status === "paused" && i.accountStatus && i.accountStatus !== "connected");
+  const empty = emptyCopy(tab);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Queue"
+        title="Scheduled messages"
+        description="Everything waiting to send, plus anything that needs your decision. Upcoming messages are sent one at a time, in order, with a safe gap between them."
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => void load("manual")} loading={refreshing}>
+              {!refreshing ? <RefreshCw className="size-4" /> : null}
+              Refresh
+            </Button>
+            <Link to="/app/schedule" className={buttonClasses({ variant: "primary" })}>
+              <Plus className="size-4" strokeWidth={2.4} /> Schedule a message
+            </Link>
+          </>
+        }
+      />
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
+          {TABS.map((t) => {
+            const active = t.key === tab;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => selectTab(t.key)}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition",
+                  active ? "bg-ink text-white shadow-sm" : "text-ink-soft hover:bg-paper hover:text-ink",
+                )}
+              >
+                {t.label}
+                {t.key === "upcoming" && me.usage.pendingScheduled > 0 ? (
+                  <span className={cn("rounded-full px-1.5 py-0.5 text-[10.5px] tabular", active ? "bg-white/15 text-white" : "bg-paper-deep text-ink-soft")}>
+                    {me.usage.pendingScheduled}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        {!loading && !error ? (
+          <span className="text-[12.5px] text-ink-mute">
+            {total.toLocaleString()} message{total === 1 ? "" : "s"}
+            {total > items.length ? ` · showing latest ${items.length}` : ""}
+          </span>
+        ) : null}
+      </div>
+
+      {anyDisconnectedPaused ? (
+        <Alert
+          tone="warn"
+          title="Some messages are paused because a number is offline"
+          action={
+            <Link to="/app/accounts" className={buttonClasses({ variant: "secondary", size: "sm", className: "border-[#f0dcb5] bg-white/70 text-[#7a4605]" })}>
+              Reconnect number
+            </Link>
+          }
+        >
+          Paused messages keep their place. Reconnect within 10 minutes and they resume automatically; after that they&apos;re marked not sent so
+          nothing goes out unexpectedly late.
+        </Alert>
+      ) : null}
+
+      {loading ? (
+        <Card className="space-y-3 p-5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center gap-4">
+              <Skeleton className="h-12 w-20" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-3.5 w-72 max-w-full" />
+              </div>
+              <Skeleton className="h-6 w-20 rounded-full" />
+            </div>
+          ))}
+        </Card>
+      ) : error ? (
+        <LoadError message={error} onRetry={() => void load("initial")} />
+      ) : items.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<CalendarClock className="size-5" />}
+            title={empty.title}
+            description={empty.description}
+            action={
+              tab === "upcoming" || tab === "all" ? (
+                <Link to="/app/schedule" className={buttonClasses({ variant: "primary", size: "sm" })}>
+                  <Plus className="size-3.5" /> Schedule a message
+                </Link>
+              ) : undefined
+            }
+          />
+        </Card>
+      ) : (
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-line-soft">
+            {items.map((item) => (
+              <QueueRow
+                key={item.id}
+                item={item}
+                tz={tz}
+                highlighted={item.id === highlight}
+                busy={busy?.id === item.id ? busy.action : null}
+                onOpen={() => setDetail(item)}
+                onSend={() => void runAction(item, "send")}
+                onRetry={() => void runAction(item, "retry")}
+                onCancel={() => setConfirmCancel(item)}
+              />
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <ConfirmDialog
+        open={!!confirmCancel}
+        onClose={() => (busy ? undefined : setConfirmCancel(null))}
+        onConfirm={() => {
+          if (confirmCancel) void runAction(confirmCancel, "cancel");
+        }}
+        title="Cancel this message?"
+        description={
+          confirmCancel ? (
+            <>
+              The message to <span className="font-semibold text-ink">{confirmCancel.contactName || displayPhone(confirmCancel.toPhone)}</span> will
+              not be sent. You can&apos;t undo a cancellation, but you can always schedule a new message.
+            </>
+          ) : null
+        }
+        confirmLabel="Cancel message"
+        cancelLabel="Keep it"
+        tone="danger"
+        loading={busy?.action === "cancel"}
+      />
+
+      <MessageDetailModal
+        item={detail}
+        tz={tz}
+        busy={busy && detail && busy.id === detail.id ? busy.action : null}
+        onClose={() => setDetail(null)}
+        onSend={() => detail && void runAction(detail, "send")}
+        onRetry={() => detail && void runAction(detail, "retry")}
+        onCancel={() => detail && setConfirmCancel(detail)}
+      />
+    </div>
+  );
+}
+
+function QueueRow({
+  item,
+  tz,
+  highlighted,
+  busy,
+  onOpen,
+  onSend,
+  onRetry,
+  onCancel,
+}: {
+  item: ScheduledItem;
+  tz: string;
+  highlighted: boolean;
+  busy: "send" | "cancel" | "retry" | null;
+  onOpen: () => void;
+  onSend: () => void;
+  onRetry: () => void;
+  onCancel: () => void;
+}) {
+  const note = rowNote(item);
+  const recipient = item.contactName || displayPhone(item.toPhone);
+  return (
+    <li
+      id={`item-${item.id}`}
+      className={cn("relative px-4 py-4 transition sm:px-5", highlighted ? "bg-brand-soft/25 ring-2 ring-inset ring-brand/35" : "hover:bg-paper/40")}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex min-w-0 flex-1 items-start gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:gap-4"
+        >
+          <div className="w-[82px] shrink-0 pt-0.5">
+            <div className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-brand">{scheduleDayLabel(item.scheduledFor, tz)}</div>
+            <div className="mt-0.5 flex items-center gap-1 text-[13.5px] font-semibold text-ink tabular">
+              <Clock3 className="size-3.5 text-ink-mute" />
+              {scheduleClock(item.scheduledFor, tz)}
+            </div>
+            <div className="mt-1 text-[11px] text-ink-mute">created {formatTimeAgo(item.createdAt)}</div>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="truncate text-[14px] font-semibold text-ink">{recipient}</span>
+              {item.contactName ? <span className="text-[12px] text-ink-mute">{displayPhone(item.toPhone)}</span> : null}
+              {item.source === "api" ? <Badge tone="slate" className="px-1.5 py-0 text-[10px]">API</Badge> : null}
+            </div>
+            <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink-soft">
+              {item.body || (item.mediaKind ? `[${item.mediaKind} attachment]` : "—")}
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {item.mediaFilename ? <MediaChip filename={item.mediaFilename} kind={item.mediaKind} size={item.mediaSize} /> : null}
+              <span className="inline-flex items-center gap-1 text-[11.5px] text-ink-mute">
+                <Smartphone className="size-3" /> {item.accountLabel || "WhatsApp"}
+              </span>
+            </div>
+            {note ? (
+              <div
+                className={cn(
+                  "mt-2 flex items-start gap-1.5 text-[12px] leading-snug",
+                  note.tone === "danger" ? "text-danger" : note.tone === "warn" ? "text-warn" : "text-ink-mute",
+                )}
+              >
+                <Info className="mt-0.5 size-3.5 shrink-0" />
+                <span>{note.text}</span>
+              </div>
+            ) : null}
+          </div>
+        </button>
+
+        <div className="flex shrink-0 flex-row items-center justify-between gap-2 pl-[96px] sm:flex-col sm:items-end sm:justify-start sm:pl-0">
+          <StatusBadge status={item.status} kind="scheduled" />
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {canSendNow(item) ? (
+              <Button size="sm" variant="secondary" loading={busy === "send"} disabled={!!busy} onClick={onSend}>
+                {busy !== "send" ? <Send className="size-3.5" /> : null}
+                Send now
+              </Button>
+            ) : null}
+            {canRetry(item) ? (
+              <Button size="sm" variant="secondary" loading={busy === "retry"} disabled={!!busy} onClick={onRetry}>
+                {busy !== "retry" ? <RotateCcw className="size-3.5" /> : null}
+                Retry
+              </Button>
+            ) : null}
+            {canCancel(item) ? (
+              <Button size="sm" variant="ghost" loading={busy === "cancel"} disabled={!!busy} onClick={onCancel} className="text-ink-mute hover:text-danger">
+                {busy !== "cancel" ? <XCircle className="size-3.5" /> : null}
+                Cancel
+              </Button>
+            ) : null}
+            <button
+              type="button"
+              onClick={onOpen}
+              className="rounded-lg px-2 py-1 text-[12px] font-semibold text-brand transition hover:bg-brand-soft/60"
+            >
+              Details
+            </button>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function MessageDetailModal({
+  item,
+  tz,
+  busy,
+  onClose,
+  onSend,
+  onRetry,
+  onCancel,
+}: {
+  item: ScheduledItem | null;
+  tz: string;
+  busy: "send" | "cancel" | "retry" | null;
+  onClose: () => void;
+  onSend: () => void;
+  onRetry: () => void;
+  onCancel: () => void;
+}) {
+  if (!item) return null;
+  const recipient = item.contactName || displayPhone(item.toPhone);
+  return (
+    <Modal
+      open={!!item}
+      onClose={onClose}
+      size="lg"
+      title="Message details"
+      description={`To ${recipient}${item.contactName ? ` · ${displayPhone(item.toPhone)}` : ""}`}
+      footer={
+        <>
+          {canCancel(item) ? (
+            <Button variant="danger-soft" onClick={onCancel} loading={busy === "cancel"} disabled={!!busy}>
+              <XCircle className="size-4" /> Cancel message
+            </Button>
+          ) : null}
+          {canRetry(item) ? (
+            <Button onClick={onRetry} loading={busy === "retry"} disabled={!!busy}>
+              <RotateCcw className="size-4" /> Retry send
+            </Button>
+          ) : null}
+          {canSendNow(item) ? (
+            <Button onClick={onSend} loading={busy === "send"} disabled={!!busy}>
+              <Send className="size-4" /> Send now
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <div className="rounded-xl border border-line bg-paper/60 p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-ink-mute">Message</span>
+            <StatusBadge status={item.status} kind="scheduled" />
+          </div>
+          {item.body ? (
+            <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-ink">{item.body}</p>
+          ) : (
+            <p className="text-[13px] italic text-ink-mute">No text — attachment only.</p>
+          )}
+          {item.mediaFilename ? (
+            <div className="mt-3">
+              <MediaChip filename={item.mediaFilename} kind={item.mediaKind} size={item.mediaSize} />
+            </div>
+          ) : null}
+        </div>
+
+        {item.status === "unknown" ? (
+          <Alert tone="danger" title="We don't know whether this message arrived">
+            The gateway didn&apos;t confirm the result, so we never auto-retry to avoid sending a duplicate. Check the chat on your phone — if it
+            wasn&apos;t delivered, schedule it again.
+          </Alert>
+        ) : null}
+
+        <dl>
+          <DetailRow label="Scheduled for">
+            {formatScheduleTime(item.scheduledFor, tz)}
+            <span className="block text-[11.5px] text-ink-mute">{formatFullDateTime(item.scheduledFor, tz)}</span>
+          </DetailRow>
+          <DetailRow label="Sending from">{item.accountLabel || "WhatsApp number"}{item.accountStatus ? ` (${item.accountStatus.replace(/_/g, " ")})` : ""}</DetailRow>
+          <DetailRow label="Recipient">{recipient}{item.contactName ? ` · ${displayPhone(item.toPhone)}` : ""}</DetailRow>
+          {item.sentAt ? <DetailRow label="Sent at">{formatScheduleTime(item.sentAt, tz)}</DetailRow> : null}
+          {item.canceledAt ? <DetailRow label="Canceled at">{formatScheduleTime(item.canceledAt, tz)}</DetailRow> : null}
+          {item.failureReason ? <DetailRow label="Reason">{item.failureReason}</DetailRow> : null}
+          {item.jobLastError && item.jobLastError !== item.failureReason ? <DetailRow label="Last error">{item.jobLastError}</DetailRow> : null}
+          {item.failureCode || item.jobLastErrorCode ? <DetailRow label="Error code" mono>{item.failureCode || item.jobLastErrorCode}</DetailRow> : null}
+          {item.jobAttempts && item.jobAttempts > 0 ? (
+            <DetailRow label="Attempts">
+              {item.jobAttempts} of {item.jobMaxAttempts ?? 4}
+              {item.jobOutcome ? ` · ${item.jobOutcome.replace(/_/g, " ")}` : ""}
+            </DetailRow>
+          ) : null}
+          {item.jobStatus === "retry" && item.jobNextAttemptAt ? (
+            <DetailRow label="Next attempt">{formatScheduleTime(item.jobNextAttemptAt, tz)}</DetailRow>
+          ) : null}
+          {item.jobGatewayMessageId ? <DetailRow label="Gateway message ID" mono>{item.jobGatewayMessageId}</DetailRow> : null}
+          <DetailRow label="Created">{formatFullDateTime(item.createdAt, tz)} · {formatTimeAgo(item.createdAt)}</DetailRow>
+          {item.contactId ? (
+            <DetailRow label="Actions">
+              <Link to={`/app/schedule?contactId=${item.contactId}`} className="font-semibold text-brand hover:underline">
+                Schedule a similar message
+              </Link>
+            </DetailRow>
+          ) : null}
+        </dl>
+      </div>
+    </Modal>
+  );
+}

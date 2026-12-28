@@ -1,0 +1,927 @@
+import * as React from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import {
+  CalendarClock,
+  Check,
+  ChevronDown,
+  Clock3,
+  Info,
+  Paperclip,
+  Search,
+  Send,
+  Smartphone,
+  Upload,
+  User,
+  X,
+  Zap,
+} from "lucide-react";
+import { MEDIA_LIMITS, mediaKindFromMime } from "@fastpace/shared";
+import { api, errorMessage } from "~/lib/api";
+import { useWorkspace } from "~/lib/workspace";
+import { useEscape } from "~/lib/hooks";
+import type { Account, Contact, MediaAssetInfo, ScheduledItem } from "~/lib/types";
+import { displayPhone, formatScheduleTime, previewPhone } from "~/lib/format";
+import {
+  defaultScheduleLocal,
+  quickScheduleLocal,
+  quickTimeLabel,
+  utcToZonedInput,
+  zonedTimeToUtc,
+  type QuickTime,
+} from "~/lib/datetime";
+import { cn, formatBytes, formatNumber, initials, newIdempotencyKey } from "~/lib/utils";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  StatusBadge,
+  Textarea,
+  buttonClasses,
+  inputClasses,
+} from "~/components/ui";
+import { LoadError, MediaKindIcon, UsageMeter } from "~/components/app-bits";
+import { useToast } from "~/components/Toast";
+
+export function meta() {
+  return [{ title: "Schedule a message — Fastpace" }];
+}
+
+interface AttachmentState {
+  asset: MediaAssetInfo;
+  previewUrl?: string;
+}
+
+const QUICK_TIMES: QuickTime[] = ["in1h", "tonight", "tomorrow9", "monday9"];
+
+export default function SchedulePage() {
+  const { me, refresh } = useWorkspace();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [searchParams] = useSearchParams();
+  const initialContactId = searchParams.get("contactId") ?? "";
+  const initialAccountId = searchParams.get("accountId") ?? "";
+  const tz = me.workspace.timezone || "Africa/Lagos";
+  const country = me.workspace.country || "NG";
+
+  const [accounts, setAccounts] = React.useState<Account[] | null>(null);
+  const [contacts, setContacts] = React.useState<Contact[] | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+
+  const [accountId, setAccountId] = React.useState("");
+  const [recipientMode, setRecipientMode] = React.useState<"contact" | "manual">("contact");
+  const [selectedContactId, setSelectedContactId] = React.useState("");
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [contactQuery, setContactQuery] = React.useState("");
+  const [manualPhone, setManualPhone] = React.useState("");
+  const pickerRef = React.useRef<HTMLDivElement>(null);
+
+  const [text, setText] = React.useState("");
+  const [attachment, setAttachment] = React.useState<AttachmentState | null>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const [uploadError, setUploadError] = React.useState<string | null>(null);
+  const [dragging, setDragging] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const [mode, setMode] = React.useState<"later" | "now">("later");
+  const [whenLocal, setWhenLocal] = React.useState(() => defaultScheduleLocal(tz));
+  const [consent, setConsent] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = React.useState(() => newIdempotencyKey());
+
+  const load = React.useCallback(async () => {
+    setLoadError(null);
+    try {
+      const [accRes, conRes] = await Promise.all([
+        api<{ accounts: Account[] }>("/accounts"),
+        api<{ contacts: Contact[]; total: number }>("/contacts?limit=200"),
+      ]);
+      setAccounts(accRes.accounts);
+      setContacts(conRes.contacts);
+      setAccountId((prev) => {
+        if (prev) return prev;
+        if (initialAccountId && accRes.accounts.some((a) => a.id === initialAccountId)) return initialAccountId;
+        return accRes.accounts.find((a) => a.status === "connected")?.id ?? accRes.accounts[0]?.id ?? "";
+      });
+      if (conRes.contacts.length === 0) setRecipientMode("manual");
+      if (initialContactId && conRes.contacts.some((c) => c.id === initialContactId)) {
+        setRecipientMode("contact");
+        setSelectedContactId(initialContactId);
+      }
+    } catch (err) {
+      setLoadError(errorMessage(err, "Couldn't load your numbers and contacts."));
+    }
+  }, [initialAccountId, initialContactId]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Close contact picker on outside click / Escape.
+  React.useEffect(() => {
+    if (!pickerOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [pickerOpen]);
+  useEscape(() => setPickerOpen(false), pickerOpen);
+
+  // Revoke any local preview URL when leaving the page.
+  const attachmentRef = React.useRef(attachment);
+  attachmentRef.current = attachment;
+  React.useEffect(() => {
+    return () => {
+      if (attachmentRef.current?.previewUrl) URL.revokeObjectURL(attachmentRef.current.previewUrl);
+    };
+  }, []);
+
+  const selectedAccount = React.useMemo(() => accounts?.find((a) => a.id === accountId) ?? null, [accounts, accountId]);
+  const selectedContact = React.useMemo(() => contacts?.find((c) => c.id === selectedContactId) ?? null, [contacts, selectedContactId]);
+  const accountConnected = selectedAccount?.status === "connected";
+
+  const filteredContacts = React.useMemo(() => {
+    if (!contacts) return [];
+    const q = contactQuery.trim().toLowerCase();
+    const digits = q.replace(/\D/g, "");
+    const list = q
+      ? contacts.filter((c) => {
+          const nameMatch = (c.name || "").toLowerCase().includes(q);
+          const phoneMatch = digits.length > 0 && c.phone.includes(digits);
+          return nameMatch || phoneMatch;
+        })
+      : contacts;
+    return list.slice(0, 40);
+  }, [contacts, contactQuery]);
+
+  const normalizedManual = React.useMemo(() => previewPhone(manualPhone, country), [manualPhone, country]);
+  const manualOptOutContact = React.useMemo(
+    () => (normalizedManual && contacts ? contacts.find((c) => c.phone === normalizedManual && c.optedOut) : undefined),
+    [contacts, normalizedManual],
+  );
+
+  const recipientValue = recipientMode === "contact" ? selectedContact?.phone ?? "" : manualPhone.trim();
+  const signature = JSON.stringify([
+    accountId,
+    recipientMode,
+    recipientValue,
+    text,
+    attachment?.asset.id ?? null,
+    mode,
+    mode === "later" ? whenLocal : "",
+    consent,
+  ]);
+  React.useEffect(() => {
+    setIdempotencyKey(newIdempotencyKey());
+  }, [signature]);
+
+  const whenUtc = React.useMemo(() => (whenLocal ? zonedTimeToUtc(whenLocal, tz) : null), [whenLocal, tz]);
+  const whenInFuture = !!whenUtc && whenUtc.getTime() > Date.now() + 5_000;
+
+  const messagesLimit = me.plan.limits.maxMessagesPerMonth;
+  const pendingLimit = me.plan.limits.maxPendingScheduled ?? 25;
+  const remainingMessages = Math.max(0, messagesLimit - me.usage.messagesSent - me.usage.pendingScheduled);
+  const queueFull = me.usage.pendingScheduled >= pendingLimit;
+  const outOfQuota = remainingMessages <= 0;
+  const quotaBlocked = queueFull || outOfQuota;
+
+  async function handleFile(file: File | null | undefined) {
+    setUploadError(null);
+    if (!file) return;
+    if (attachment) {
+      setUploadError("Only one attachment is allowed per message. Remove the current file first.");
+      return;
+    }
+    const kind = mediaKindFromMime(file.type || "");
+    const max = MEDIA_LIMITS[kind] ?? MEDIA_LIMITS.document;
+    if (file.size <= 0) {
+      setUploadError("That file is empty. Choose another one.");
+      return;
+    }
+    if (file.size > max) {
+      setUploadError(`That ${kind} is too large (${formatBytes(file.size)}). The limit is ${formatBytes(max)}.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("kind", kind);
+      const res = await api<{ asset: MediaAssetInfo }>("/media", { method: "POST", body: form });
+      const previewUrl = kind === "image" && file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+      setAttachment({ asset: res.asset, previewUrl });
+    } catch (err) {
+      setUploadError(errorMessage(err, "Upload failed. Try choosing the file again."));
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  function removeAttachment() {
+    if (attachment?.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
+    setAttachment(null);
+    setUploadError(null);
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!selectedAccount) {
+      setFormError("Choose which WhatsApp number to send from.");
+      return;
+    }
+    let to: string;
+    if (recipientMode === "contact") {
+      if (!selectedContact) {
+        setFormError("Choose a contact, or enter a phone number manually.");
+        return;
+      }
+      if (selectedContact.optedOut) {
+        setFormError("This contact has opted out of WhatsApp messages. Pick someone else, or resubscribe them from Contacts if they asked.");
+        return;
+      }
+      to = selectedContact.phone;
+    } else {
+      if (!normalizedManual) {
+        setFormError("Enter a valid phone number, including the country code if outside your workspace country.");
+        return;
+      }
+      if (manualOptOutContact) {
+        setFormError("That number belongs to a contact who has opted out of WhatsApp messages.");
+        return;
+      }
+      to = normalizedManual;
+    }
+    if (!text.trim() && !attachment) {
+      setFormError("Write a message or attach a file before continuing.");
+      return;
+    }
+    if (!consent) {
+      setFormError("Please confirm you have permission to message this person on WhatsApp.");
+      return;
+    }
+    if (mode === "now" && !accountConnected) {
+      setFormError("Send now needs a connected WhatsApp number. Reconnect your number, or schedule it for later so it sends once you're back online.");
+      return;
+    }
+    let scheduledFor: string;
+    if (mode === "now") {
+      scheduledFor = new Date(Date.now() + 1000).toISOString();
+    } else {
+      if (!whenLocal || !whenUtc) {
+        setFormError("Pick a date and time to schedule this message.");
+        return;
+      }
+      if (!whenInFuture) {
+        setFormError("That time has already passed. Choose a time a little further in the future.");
+        return;
+      }
+      scheduledFor = whenUtc.toISOString();
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await api<{ scheduled: ScheduledItem; deduplicated?: boolean }>("/scheduled", {
+        method: "POST",
+        body: {
+          accountId: selectedAccount.id,
+          to,
+          text: text.trim() ? text.trim() : undefined,
+          mediaAssetId: attachment?.asset.id,
+          scheduledFor,
+          timezone: tz,
+          idempotencyKey,
+        },
+      });
+      let scheduled = res.scheduled;
+      let immediateNote: string | null = null;
+      if (mode === "now") {
+        try {
+          const started = await api<{ scheduled: ScheduledItem }>(`/scheduled/${scheduled.id}/send-now`, { method: "POST" });
+          scheduled = started.scheduled;
+        } catch (err) {
+          immediateNote = errorMessage(err, "It will go out on the next worker tick instead.");
+        }
+      }
+      try {
+        await refresh();
+      } catch {
+        // Quota refresh is best-effort.
+      }
+      if (immediateNote) {
+        toast.info(`Message queued. ${immediateNote}`);
+      } else if (mode === "now") {
+        toast.success("Sending now — watch the queue for delivery.");
+      } else {
+        toast.success(`Scheduled for ${formatScheduleTime(scheduled.scheduledFor, tz)}.`);
+        if (res.deduplicated) toast.info("We noticed this was a duplicate click, so only one copy was scheduled.");
+      }
+      navigate(`/app/queue?tab=all&highlight=${scheduled.id}`);
+    } catch (err) {
+      setFormError(errorMessage(err, "We couldn't schedule this message. Please try again."));
+      setSubmitting(false);
+    }
+  }
+
+  if (loadError) {
+    return <LoadError message={loadError} onRetry={() => void load()} />;
+  }
+
+  if (!accounts || !contacts) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <div className="space-y-3">
+          <div className="skeleton h-8 w-64 rounded-lg" />
+          <div className="skeleton h-4 w-96 max-w-full rounded-lg" />
+        </div>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="skeleton h-[560px]" />
+          <div className="skeleton h-[460px]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (accounts.length === 0) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <PageHeader title="Schedule a message" description="Connect a WhatsApp number to start scheduling." />
+        <Card className="mt-6">
+          <EmptyState
+            icon={<Smartphone className="size-5" />}
+            title="Connect a WhatsApp number first"
+            description="Link your business number by scanning a QR code with WhatsApp on your phone. It takes about a minute, and then you can schedule your first message."
+            action={
+              <Link to="/app/accounts" className={buttonClasses({ variant: "primary" })}>
+                Connect a number
+              </Link>
+            }
+          />
+        </Card>
+      </div>
+    );
+  }
+
+  const recipientLabel =
+    recipientMode === "contact"
+      ? selectedContact
+        ? `${selectedContact.name ? `${selectedContact.name} · ` : ""}${displayPhone(selectedContact.phone)}`
+        : ""
+      : normalizedManual
+        ? displayPhone(normalizedManual)
+        : manualPhone.trim();
+  const previewTime = mode === "now" ? "Sending now" : whenUtc && whenInFuture ? formatScheduleTime(whenUtc.toISOString(), tz) : "Pick a time";
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Compose"
+        title="Schedule a message"
+        description="Write it now. Fastpace sends it at the right moment, with human pacing and opt-out protection built in."
+        actions={
+          <Link to="/app/queue" className={buttonClasses({ variant: "secondary", size: "md" })}>
+            <Clock3 className="size-4" /> View queue
+          </Link>
+        }
+      />
+
+      {quotaBlocked ? (
+        <Alert
+          tone="warn"
+          className="mt-6"
+          title={outOfQuota ? "You've reached this month's message limit" : "Your queue is full"}
+          action={
+            <Link to="/app/billing" className={buttonClasses({ variant: "secondary", size: "sm" })}>
+              View plans
+            </Link>
+          }
+        >
+          {outOfQuota
+            ? `Your ${me.plan.name} plan includes ${formatNumber(messagesLimit)} messages a month, and ${formatNumber(me.usage.pendingScheduled)} are already queued. Upgrade or wait for messages to send.`
+            : `Your ${me.plan.name} plan allows ${formatNumber(pendingLimit)} queued messages at a time. Wait for a few to send, or upgrade for a bigger queue.`}
+        </Alert>
+      ) : null}
+
+      <form onSubmit={onSubmit} className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_370px]" noValidate>
+        <div className="min-w-0 space-y-5">
+          {/* Recipient & sender */}
+          <Card>
+            <CardHeader title="Who is it for?" description="Pick a saved contact or type a number. One message at a time keeps things personal." />
+            <div className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Send from" htmlFor="account">
+                  <Select id="account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.label} · {a.phone ? displayPhone(a.phone) : "not set"} ({a.status === "connected" ? "Connected" : a.status.replace(/_/g, " ")})
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Sending as">
+                  {selectedAccount ? (
+                    <div className="flex h-10 items-center justify-between gap-2 rounded-lg border border-line bg-paper px-3.5">
+                      <span className="truncate text-[13px] text-ink-soft">{selectedAccount.label}</span>
+                      <StatusBadge status={selectedAccount.status} kind="account" />
+                    </div>
+                  ) : (
+                    <div className="text-[13px] text-ink-mute">No number selected</div>
+                  )}
+                </Field>
+              </div>
+
+              {!accountConnected && selectedAccount ? (
+                <div className="flex items-start gap-2.5 rounded-lg border border-warn/20 bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-relaxed text-warn">
+                  <Info className="mt-0.5 size-4 shrink-0" />
+                  <div>
+                    This number isn&apos;t connected right now. You can still schedule the message — it will pause safely and send once you{" "}
+                    <Link to={`/app/accounts/${selectedAccount.id}`} className="font-semibold underline underline-offset-2">
+                      reconnect it
+                    </Link>
+                    .
+                  </div>
+                </div>
+              ) : null}
+
+              <Field
+                label="Send to"
+                hint={
+                  recipientMode === "contact" && selectedContact?.consentSource ? (
+                    <>Consent recorded: {selectedContact.consentSource}</>
+                  ) : recipientMode === "manual" && normalizedManual ? (
+                    <>Will be saved as {displayPhone(normalizedManual)}</>
+                  ) : recipientMode === "manual" ? (
+                    "Include the country code for numbers outside your workspace country."
+                  ) : undefined
+                }
+                error={
+                  recipientMode === "contact" && selectedContact?.optedOut
+                    ? "This contact has opted out of WhatsApp messages. Choose someone else, or resubscribe them from Contacts if they asked."
+                    : recipientMode === "manual" && manualOptOutContact
+                      ? "That number belongs to an opted-out contact."
+                      : undefined
+                }
+              >
+                {recipientMode === "contact" ? (
+                  <div ref={pickerRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPickerOpen((o) => !o);
+                        setContactQuery("");
+                      }}
+                      aria-haspopup="listbox"
+                      aria-expanded={pickerOpen}
+                      className={cn(inputClasses, "flex h-10 items-center justify-between gap-2.5 text-left", !selectedContact && "text-ink-mute")}
+                    >
+                      {selectedContact ? (
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-bold text-brand-deep">
+                            {initials(selectedContact.name || selectedContact.phone)}
+                          </span>
+                          <span className="truncate text-[13.5px] font-medium text-ink">
+                            {selectedContact.name ? `${selectedContact.name} · ` : ""}
+                            {displayPhone(selectedContact.phone)}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="truncate text-[13.5px]">Choose a contact…</span>
+                      )}
+                      <ChevronDown className="size-4 shrink-0 text-ink-mute" />
+                    </button>
+                    {pickerOpen ? (
+                      <div className="absolute left-0 right-0 top-11 z-30 overflow-hidden rounded-xl border border-line bg-surface shadow-pop">
+                        <div className="border-b border-line-soft p-2">
+                          <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-mute" />
+                            <input
+                              autoFocus
+                              value={contactQuery}
+                              onChange={(e) => setContactQuery(e.target.value)}
+                              placeholder="Search contacts by name or number"
+                              className={cn(inputClasses, "h-9 pl-9 text-[13px]")}
+                            />
+                          </div>
+                        </div>
+                        <ul role="listbox" className="max-h-64 overflow-y-auto py-1">
+                          {filteredContacts.map((c) => {
+                            const active = c.id === selectedContactId;
+                            return (
+                              <li key={c.id}>
+                                <button
+                                  type="button"
+                                  role="option"
+                                  aria-selected={active}
+                                  disabled={c.optedOut}
+                                  onClick={() => {
+                                    setSelectedContactId(c.id);
+                                    setPickerOpen(false);
+                                  }}
+                                  className={cn(
+                                    "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition",
+                                    c.optedOut ? "cursor-not-allowed opacity-55" : "hover:bg-paper",
+                                    active && "bg-brand-soft/60",
+                                  )}
+                                >
+                                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-paper-deep text-[11px] font-bold text-ink-soft">
+                                    {initials(c.name || c.phone)}
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-medium text-ink">{c.name || displayPhone(c.phone)}</span>
+                                    <span className="block truncate text-[11.5px] text-ink-mute">
+                                      {displayPhone(c.phone)}
+                                      {c.optedOut ? " · opted out" : ""}
+                                    </span>
+                                  </span>
+                                  {active ? <Check className="size-4 shrink-0 text-brand" /> : null}
+                                </button>
+                              </li>
+                            );
+                          })}
+                          {filteredContacts.length === 0 ? (
+                            <li className="px-3 py-5 text-center text-[12.5px] text-ink-mute">
+                              No contacts match “{contactQuery}”. Try a different search or enter the number manually.
+                            </li>
+                          ) : null}
+                        </ul>
+                        <div className="border-t border-line-soft p-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRecipientMode("manual");
+                              setPickerOpen(false);
+                              setSelectedContactId("");
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-semibold text-brand transition hover:bg-paper"
+                          >
+                            <User className="size-3.5" /> Enter a phone number manually
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex gap-2">
+                      <Input
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="off"
+                        placeholder={country === "NG" ? "e.g. 0803 123 4567 or +234…" : "e.g. +1 555 123 4567"}
+                        value={manualPhone}
+                        onChange={(e) => setManualPhone(e.target.value)}
+                      />
+                      {contacts.length > 0 ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="shrink-0"
+                          onClick={() => {
+                            setRecipientMode("contact");
+                            setManualPhone("");
+                          }}
+                        >
+                          Contacts
+                        </Button>
+                      ) : null}
+                    </div>
+                    {manualPhone.trim() && !normalizedManual ? (
+                      <p className="text-[12px] text-ink-mute">Keep typing — we&apos;ll format the number as you go.</p>
+                    ) : null}
+                  </div>
+                )}
+              </Field>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-paper px-3.5 py-3 text-[13px] leading-relaxed text-ink-soft">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-line accent-[#0e7a53]"
+                />
+                <span>
+                  I have this person&apos;s permission to message them on WhatsApp, and I&apos;ll honour it if they reply STOP or ask me to
+                  stop. Fastpace stores the opt-out and cancels anything pending for them.
+                </span>
+              </label>
+            </div>
+          </Card>
+
+          {/* Message */}
+          <Card>
+            <CardHeader
+              title="Write your message"
+              description="Text plus one attachment — like a receipt, photo or menu."
+              action={<span className="text-[11.5px] tabular text-ink-mute">{text.length} / 4096</span>}
+            />
+            <div className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
+              <Textarea
+                aria-label="Message text"
+                placeholder="Hi Ada, your order is ready for pickup. We close at 6 PM today."
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                maxLength={4096}
+                rows={5}
+                className="min-h-[132px]"
+              />
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="sr-only"
+                onChange={(e) => void handleFile(e.target.files?.[0])}
+                accept="image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+                aria-label="Attach a file"
+              />
+
+              {attachment ? (
+                <div className="flex items-center gap-3 rounded-lg border border-line bg-paper p-3">
+                  {attachment.previewUrl ? (
+                    <img
+                      src={attachment.previewUrl}
+                      alt={attachment.asset.filename}
+                      className="size-14 shrink-0 rounded-lg border border-line object-cover"
+                    />
+                  ) : (
+                    <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft">
+                      <MediaKindIcon kind={attachment.asset.kind} className="size-5" />
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13.5px] font-semibold text-ink">{attachment.asset.filename}</div>
+                    <div className="mt-0.5 text-[12px] text-ink-mute">
+                      {attachment.asset.kind} · {formatBytes(attachment.asset.size)} · uploaded
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={removeAttachment}
+                    aria-label="Remove attachment"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-mute transition hover:bg-ink/5 hover:text-danger"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              ) : (
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    void handleFile(e.dataTransfer.files?.[0]);
+                  }}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-5 text-center transition",
+                    dragging ? "border-brand bg-brand-soft/60" : "border-line bg-paper",
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading}
+                      className={buttonClasses({ variant: "secondary", size: "sm" })}
+                    >
+                      {uploading ? <span className="size-3.5 animate-spin rounded-full border-2 border-brand/25 border-t-brand" /> : <Paperclip className="size-3.5" />}
+                      {uploading ? "Uploading…" : "Attach a file"}
+                    </button>
+                    <span className="hidden text-[12.5px] text-ink-mute sm:inline">or drop it here</span>
+                  </div>
+                  <p className="text-[11.5px] leading-relaxed text-ink-mute">
+                    Image up to 5 MB · video or audio up to 16 MB · document up to 20 MB. One attachment per message.
+                  </p>
+                </div>
+              )}
+
+              {uploadError ? (
+                <p className="flex items-start gap-1.5 text-[12.5px] font-medium text-danger" role="alert">
+                  <Info className="mt-0.5 size-3.5 shrink-0" /> {uploadError}
+                </p>
+              ) : null}
+            </div>
+          </Card>
+
+          {/* Timing */}
+          <Card>
+            <CardHeader title="When should it send?" description={`Times are in your workspace timezone: ${tz.replace(/_/g, " ")}.`} />
+            <div className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setMode("later")}
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-lg border p-3 text-left transition",
+                    mode === "later" ? "border-brand/40 bg-brand-soft" : "border-line hover:border-ink/20",
+                  )}
+                >
+                  <CalendarClock className={cn("mt-0.5 size-4.5 shrink-0", mode === "later" ? "text-brand" : "text-ink-mute")} />
+                  <span>
+                    <span className="block text-[13.5px] font-semibold text-ink">Schedule for later</span>
+                    <span className="mt-0.5 block text-[12px] leading-snug text-ink-mute">Pick the exact day and time</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!accountConnected}
+                  onClick={() => setMode("now")}
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-lg border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-55",
+                    mode === "now" ? "border-brand/40 bg-brand-soft" : "border-line hover:border-ink/20",
+                  )}
+                >
+                  <Zap className={cn("mt-0.5 size-4.5 shrink-0", mode === "now" ? "text-brand" : "text-ink-mute")} />
+                  <span>
+                    <span className="block text-[13.5px] font-semibold text-ink">Send now</span>
+                    <span className="mt-0.5 block text-[12px] leading-snug text-ink-mute">
+                      {accountConnected ? "Starts within a few seconds" : "Needs a connected number"}
+                    </span>
+                  </span>
+                </button>
+              </div>
+
+              {mode === "later" ? (
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                    <Field label="Date & time" htmlFor="when" error={whenLocal && !whenInFuture ? "Choose a time in the future." : undefined}>
+                      <Input
+                        id="when"
+                        type="datetime-local"
+                        value={whenLocal}
+                        min={utcToZonedInput(new Date(), tz)}
+                        onChange={(e) => setWhenLocal(e.target.value)}
+                        aria-invalid={!whenInFuture}
+                      />
+                    </Field>
+                    <div className="flex flex-wrap gap-1.5 sm:pb-6">
+                      {QUICK_TIMES.map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => setWhenLocal(quickScheduleLocal(q, tz))}
+                          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink-soft transition hover:border-ink/20 hover:bg-paper-deep hover:text-ink"
+                        >
+                          {quickTimeLabel(q)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-lg border border-line-soft bg-paper px-3.5 py-2.5 text-[12.5px] text-ink-soft">
+                    <Clock3 className="size-3.5 shrink-0 text-brand" />
+                    {whenUtc && whenInFuture ? (
+                      <span>
+                        Sends <span className="font-semibold text-ink">{formatScheduleTime(whenUtc.toISOString(), tz)}</span>{" "}
+                        <span className="text-ink-mute">({tz.replace(/_/g, " ")})</span>
+                      </span>
+                    ) : (
+                      <span>Pick a future time and we&apos;ll show the exact send time here.</span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2.5 rounded-lg border border-line-soft bg-paper px-3.5 py-3 text-[12.5px] leading-relaxed text-ink-soft">
+                  <Send className="mt-0.5 size-3.5 shrink-0 text-brand" />
+                  <span>
+                    We&apos;ll queue this the moment you press <span className="font-semibold text-ink">Send now</span>. It normally goes out
+                    within a few seconds, after any earlier messages in the queue for {selectedAccount?.label ?? "this number"}.
+                  </span>
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {formError ? (
+            <div className="flex items-start gap-2.5 rounded-lg border border-danger/15 bg-danger-soft px-4 py-3 text-[13px] font-medium text-danger" role="alert">
+              <Info className="mt-0.5 size-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          ) : null}
+
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <Link to="/app/queue" className={buttonClasses({ variant: "ghost", size: "md" })}>
+              Cancel
+            </Link>
+            <div className="flex flex-col items-stretch gap-2 sm:items-end">
+              <Button
+                type="submit"
+                size="lg"
+                loading={submitting}
+                disabled={uploading || quotaBlocked || !whenInFuture && mode === "later"}
+                className="min-w-[200px]"
+              >
+                {!submitting ? mode === "now" ? <Send className="size-4" /> : <CalendarClock className="size-4" /> : null}
+                {submitting ? (mode === "now" ? "Starting…" : "Scheduling…") : mode === "now" ? "Send now" : "Schedule message"}
+              </Button>
+              <span className="text-center text-[11.5px] text-ink-mute sm:text-right">
+                {mode === "now" ? "Sends from " : "Will be sent from "}
+                {selectedAccount?.label ?? "your number"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Live preview */}
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-6 lg:self-start">
+          <Card className="overflow-hidden">
+            <CardHeader
+              title="Live preview"
+              description="See how the message lands in WhatsApp."
+              action={<Badge tone="lime">Draft</Badge>}
+            />
+            <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+              <div className="overflow-hidden rounded-lg border border-line">
+                <div className="flex items-center gap-2.5 bg-[#0b141a] px-3.5 py-3 text-white">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/15">
+                    <Smartphone className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-semibold">{selectedAccount?.label || "Your business"}</div>
+                    <div className="truncate text-[11px] text-white/70">
+                      {selectedAccount?.phone ? displayPhone(selectedAccount.phone) : "WhatsApp number"}
+                    </div>
+                  </div>
+                </div>
+                <div className="relative min-h-[280px] bg-[#efeae2] p-4">
+                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(11,20,26,0.05)_1px,transparent_1px)] [background-size:18px_18px]" />
+                  <div className="relative">
+                    <div className="mb-3 flex justify-center">
+                      <span className="max-w-full truncate rounded-md bg-[#fdf6e3]/95 px-2.5 py-1 text-[10.5px] font-medium text-[#6b6a63] shadow-sm">
+                        {recipientLabel ? `To ${recipientLabel}` : "Choose a recipient"}
+                      </span>
+                    </div>
+                    {text.trim() || attachment ? (
+                      <div className="ml-auto w-fit max-w-[88%] rounded-lg rounded-tr-sm bg-[#d9fdd3] px-3 py-2 shadow-[0_1px_1px_rgba(0,0,0,0.08)]">
+                        {attachment?.previewUrl ? (
+                          <img
+                            src={attachment.previewUrl}
+                            alt={attachment.asset.filename}
+                            className="mb-1.5 max-h-52 w-full rounded-lg object-cover"
+                          />
+                        ) : attachment ? (
+                          <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-black/5 px-2.5 py-2">
+                            <MediaKindIcon kind={attachment.asset.kind} className="size-5 shrink-0 text-ink-soft" />
+                            <div className="min-w-0">
+                              <div className="truncate text-[12px] font-semibold text-ink">{attachment.asset.filename}</div>
+                              <div className="text-[10.5px] text-ink-mute">{formatBytes(attachment.asset.size)}</div>
+                            </div>
+                          </div>
+                        ) : null}
+                        {text.trim() ? (
+                          <p className="whitespace-pre-wrap break-words text-[13px] leading-snug text-[#111b21]">{text}</p>
+                        ) : null}
+                        <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#667781]">
+                          <span>{previewTime}</span>
+                          <Check className="size-3" />
+                          <Check className="-ml-2 size-3" />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mx-auto mt-10 max-w-[220px] rounded-lg border border-dashed border-[#cfc9bd] bg-white/60 px-4 py-6 text-center text-[12px] leading-relaxed text-[#5f6b63]">
+                        Your message preview will appear here as you type or attach a file.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[13px] font-semibold text-ink">Your sending allowance</h3>
+              <Link to="/app/billing" className="text-[12px] font-semibold text-brand hover:underline">
+                {me.plan.name} plan
+              </Link>
+            </div>
+            <UsageMeter used={me.usage.messagesSent + me.usage.pendingScheduled} limit={messagesLimit} className="mt-3" />
+            <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+              {formatNumber(remainingMessages)} message{remainingMessages === 1 ? "" : "s"} left this month, including queued ones.{" "}
+              {queueFull ? `${formatNumber(pendingLimit)} queued now.` : `${formatNumber(me.usage.pendingScheduled)} of ${formatNumber(pendingLimit)} queue slots used.`}
+            </p>
+          </Card>
+
+          <div className="flex items-start gap-2.5 rounded-lg border border-line bg-surface px-3.5 py-3 text-[12px] leading-relaxed text-ink-soft">
+            <Upload className="mt-0.5 size-3.5 shrink-0 text-ink-mute" />
+            <span>
+              <span className="font-semibold text-ink">Number safety:</span> messages from each number go out one at a time with a{" "}
+              {selectedAccount?.pacingSeconds ?? 3}-second gap. If your phone goes offline, the queue pauses until you reconnect.
+            </span>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}

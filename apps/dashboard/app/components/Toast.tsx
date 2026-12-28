@@ -1,0 +1,94 @@
+import * as React from "react";
+import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { cn } from "~/lib/utils";
+
+type ToastTone = "success" | "error" | "info";
+
+interface ToastItem {
+  id: number;
+  tone: ToastTone;
+  message: string;
+}
+
+interface ToastApi {
+  success: (message: string) => void;
+  error: (message: string) => void;
+  info: (message: string) => void;
+}
+
+const ToastContext = React.createContext<ToastApi | null>(null);
+
+export function useToast(): ToastApi {
+  const ctx = React.useContext(ToastContext);
+  if (!ctx) throw new Error("useToast must be used inside <ToastProvider>");
+  return ctx;
+}
+
+let nextId = 1;
+
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const [items, setItems] = React.useState<ToastItem[]>([]);
+
+  const dismiss = React.useCallback((id: number) => {
+    setItems((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const push = React.useCallback(
+    (tone: ToastTone, message: string) => {
+      const id = nextId++;
+      setItems((prev) => [...prev.slice(-3), { id, tone, message }]);
+      setTimeout(() => dismiss(id), tone === "error" ? 6500 : 4200);
+    },
+    [dismiss],
+  );
+
+  const api = React.useMemo<ToastApi>(
+    () => ({
+      success: (message: string) => push("success", message),
+      error: (message: string) => push("error", message),
+      info: (message: string) => push("info", message),
+    }),
+    [push],
+  );
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:right-4 sm:items-end"
+        aria-live="polite"
+        aria-atomic="false"
+      >
+        {items.map((item) => (
+          <div
+            key={item.id}
+            role={item.tone === "error" ? "alert" : "status"}
+            className={cn(
+              "pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] font-medium leading-snug shadow-pop animate-pop-in",
+              item.tone === "success" && "border-brand-deep/40 bg-ink text-white",
+              item.tone === "error" && "border-danger-deep bg-danger text-white",
+              item.tone === "info" && "border-ink/20 bg-surface text-ink",
+            )}
+          >
+            {item.tone === "success" ? (
+              <CheckCircle2 className="mt-0.5 size-4.5 shrink-0 text-lime" aria-hidden />
+            ) : item.tone === "error" ? (
+              <AlertTriangle className="mt-0.5 size-4.5 shrink-0" aria-hidden />
+            ) : (
+              <Info className="mt-0.5 size-4.5 shrink-0 text-brand" aria-hidden />
+            )}
+            <span className="min-w-0 flex-1">{item.message}</span>
+            <button
+              type="button"
+              onClick={() => dismiss(item.id)}
+              aria-label="Dismiss notification"
+              className="-mr-1 rounded-md p-0.5 opacity-60 transition hover:opacity-100"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}

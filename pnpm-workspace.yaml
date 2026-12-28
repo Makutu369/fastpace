@@ -1,0 +1,11 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  esbuild: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - '@fontsource-variable/fraunces@6.0.1'
+  - '@fontsource-variable/inter@6.0.1'
+  - '@fontsource-variable/geist-mono@6.0.1'
+  - '@fontsource-variable/geist@6.0.1'
