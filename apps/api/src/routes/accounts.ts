@@ -425,7 +425,6 @@ app.post("/:id/status", async (c) => {
   if (account.archivedAt) throw badRequest("This number has been archived", "account_archived");
   const contentType = c.req.header("content-type") || "";
 
-  let result;
   // Check if this is a schedule request
   const body = await c.req.json().catch(() => ({})) as {
     text?: string;
@@ -442,13 +441,9 @@ app.post("/:id/status", async (c) => {
     const kind = file.type.startsWith("video/") ? "video" : "image";
     const caption = String(form.get("caption") || "").trim() || undefined;
     const bytes = await file.arrayBuffer();
-    result = await gateway(c).sendStatus(account.gatewayTenantId, {
-      type: kind,
-      caption,
-      media: { data: bytes, mimeType: file.type || "image/jpeg", fileName: file.name || "status.jpg" },
-    });
 
-    if (isScheduled && result.ok && body.scheduledFor) {
+    if (isScheduled && body.scheduledFor) {
+      // Schedule the status - do NOT send immediately, store for worker to send later
       const db = c.var.db;
       const workspace = c.var.workspace;
       const now = new Date();
@@ -459,14 +454,14 @@ app.post("/:id/status", async (c) => {
         throw badRequest("Choose a time in the future to schedule this status.", "scheduled_in_past");
       }
 
-      // Insert as a scheduled status message
+      // Insert as a scheduled status message (no immediate send)
       const scheduledId = await db
         .insert(schema.scheduledMessages)
         .values({
           workspaceId: workspace.id,
           accountId: account.id,
           toPhone: null,
-          body: body.text ?? "",
+          body: "",
           mediaAssetId: null,
           mediaKind: kind,
           mediaMime: file.type || "image/jpeg",
@@ -492,19 +487,21 @@ app.post("/:id/status", async (c) => {
         nextAttemptAt: scheduledAt,
       });
 
-      return c.json({ ok: true, messageId: result.waMessageId ?? null, scheduled: scheduledId.id });
+      return c.json({ ok: true, scheduled: scheduledId.id });
+    } else {
+      // Post status immediately
+      result = await gateway(c).sendStatus(account.gatewayTenantId, {
+        type: kind,
+        caption,
+        media: { data: bytes, mimeType: file.type || "image/jpeg", fileName: file.name || "status.jpg" },
+      });
     }
   } else {
     const text = String(body.text || "").trim();
     if (!text) throw badRequest("Write your status text first.", "empty_status");
-    result = await gateway(c).sendStatus(account.gatewayTenantId, {
-      type: "text",
-      text,
-      backgroundColor: typeof body.backgroundColor === "string" ? body.backgroundColor : undefined,
-      font: typeof body.font === "number" ? body.font : undefined,
-    });
 
-    if (isScheduled && result.ok && body.scheduledFor) {
+    if (isScheduled && body.scheduledFor) {
+      // Schedule the status - do NOT send immediately, store for worker to send later
       const db = c.var.db;
       const workspace = c.var.workspace;
       const now = new Date();
@@ -515,7 +512,7 @@ app.post("/:id/status", async (c) => {
         throw badRequest("Choose a time in the future to schedule this status.", "scheduled_in_past");
       }
 
-      // Insert as a scheduled status message
+      // Insert as a scheduled status message (no immediate send)
       const scheduledId = await db
         .insert(schema.scheduledMessages)
         .values({
@@ -548,7 +545,15 @@ app.post("/:id/status", async (c) => {
         nextAttemptAt: scheduledAt,
       });
 
-      return c.json({ ok: true, messageId: result.waMessageId ?? null, scheduled: scheduledId.id });
+      return c.json({ ok: true, scheduled: scheduledId.id });
+    } else {
+      // Post status immediately
+      result = await gateway(c).sendStatus(account.gatewayTenantId, {
+        type: "text",
+        text,
+        backgroundColor: typeof body.backgroundColor === "string" ? body.backgroundColor : undefined,
+        font: typeof body.font === "number" ? body.font : undefined,
+      });
     }
   }
 
