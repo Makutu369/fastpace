@@ -5,12 +5,18 @@ import {
   ArrowUpRight,
   CalendarClock,
   Check,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Clock3,
   CreditCard,
   Info,
   ReceiptText,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
+  type LucideIcon,
 } from "lucide-react";
 import { api, errorMessage } from "~/lib/api";
 import type { BillingResponse, PaymentRow, Plan } from "~/lib/types";
@@ -26,6 +32,7 @@ import {
   EmptyState,
   PageHeader,
   Skeleton,
+  Status,
   buttonClasses,
 } from "~/components/ui";
 import { LoadError, UsageMeter } from "~/components/app-bits";
@@ -297,13 +304,19 @@ export default function BillingPage() {
           <div className="flex min-w-0 items-start gap-4">
             <CreditCard className="mt-1 size-5 shrink-0 text-ink-mute" />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <h2 className="font-display text-[29px] font-semibold leading-none tracking-[-0.02em] text-ink">{plan.name}</h2>
                 <Badge tone="brand">Current plan</Badge>
                 {plan.code !== "free" && sub && !sub.cancelAtPeriodEnd ? (
-                  <Badge tone="green">{sub.recurring ? "Auto-renews" : "Active"}</Badge>
+                  <Status tone="green" icon={CircleCheck}>
+                    {sub.recurring ? "Auto-renews" : "Active"}
+                  </Status>
                 ) : null}
-                {sub?.cancelAtPeriodEnd ? <Badge tone="amber">Cancels at period end</Badge> : null}
+                {sub?.cancelAtPeriodEnd ? (
+                  <Status tone="amber" icon={Clock3}>
+                    Cancels at period end
+                  </Status>
+                ) : null}
               </div>
               <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
                 {currentPlanRow?.description || "Your current Fastpace plan."}
@@ -579,21 +592,16 @@ function UsageCard({
   );
 }
 
+const paymentStatus: Record<string, { tone: "green" | "amber" | "red" | "slate"; icon: LucideIcon; label: string }> = {
+  success: { tone: "green", icon: CircleCheck, label: "Paid" },
+  pending: { tone: "amber", icon: Clock3, label: "Pending" },
+  failed: { tone: "red", icon: CircleX, label: "Failed" },
+  abandoned: { tone: "slate", icon: CircleDashed, label: "Abandoned" },
+  reversed: { tone: "red", icon: RotateCcw, label: "Reversed" },
+};
+
 function PaymentTableRow({ payment, planName, tz }: { payment: PaymentRow; planName: string; tz: string }) {
-  const statusTone: Record<string, "green" | "amber" | "red" | "slate"> = {
-    success: "green",
-    pending: "amber",
-    failed: "red",
-    abandoned: "slate",
-    reversed: "red",
-  };
-  const statusLabel: Record<string, string> = {
-    success: "Paid",
-    pending: "Pending",
-    failed: "Failed",
-    abandoned: "Abandoned",
-    reversed: "Reversed",
-  };
+  const status = paymentStatus[payment.status] ?? { tone: "slate" as const, icon: CircleDashed, label: payment.status };
   return (
     <tr className="transition hover:bg-paper/40">
       <td className="whitespace-nowrap px-5 py-3 text-ink-soft tabular">
@@ -602,7 +610,9 @@ function PaymentTableRow({ payment, planName, tz }: { payment: PaymentRow; planN
       <td className="whitespace-nowrap px-5 py-3 font-semibold text-ink">{planName}</td>
       <td className="whitespace-nowrap px-5 py-3 font-mono text-[13.5px] text-ink-mute">{payment.reference}</td>
       <td className="whitespace-nowrap px-5 py-3">
-        <Badge tone={statusTone[payment.status] || "slate"}>{statusLabel[payment.status] || payment.status}</Badge>
+        <Status tone={status.tone} icon={status.icon}>
+          {status.label}
+        </Status>
       </td>
       <td className="whitespace-nowrap px-5 py-3 text-right font-semibold text-ink tabular">
         {money(payment.amountMinor, payment.currency)}

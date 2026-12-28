@@ -58,7 +58,7 @@ export function MediaChip({
         className,
       )}
     >
-      <MediaKindIcon kind={kind} className="size-3.5 shrink-0 text-brand-bright" />
+      <MediaKindIcon kind={kind} className="size-3.5 shrink-0 text-ink-mute" />
       <span className="truncate">{filename || kind || "Attachment"}</span>
       {size ? <span className="shrink-0 text-ink-mute">· {formatBytes(size)}</span> : null}
     </span>
@@ -79,10 +79,10 @@ export function UsageMeter({
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const bar =
     pct >= 90
-      ? "bg-danger"
+      ? "bg-[#d96b6b]"
       : pct >= 75
-        ? "bg-warn"
-        : "bg-brand";
+        ? "bg-[#c9a96e]"
+        : "bg-white/80";
   return (
     <div className={className}>
       <div className="h-1.5 overflow-hidden rounded-full bg-white/10">

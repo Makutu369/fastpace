@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router";
 import {
+  Activity,
   ArrowRight,
   Clock3,
   Info,
@@ -25,6 +26,7 @@ import {
   Modal,
   PageHeader,
   Skeleton,
+  Status,
   StatusBadge,
   buttonClasses,
 } from "~/components/ui";
@@ -207,16 +209,7 @@ function AccountCard({
   return (
     <Card className="flex flex-col overflow-hidden">
       <div className="flex items-start gap-3.5 p-5">
-        <span className="relative shrink-0">
-          <Smartphone className={cn("size-5", connected ? "text-ink-mute" : needsAttention ? "text-danger" : "text-ink-mute")} />
-          <span
-            className={cn(
-              "absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-surface",
-              connected ? "bg-wa" : needsAttention ? "bg-danger" : "bg-sun",
-            )}
-            aria-hidden
-          />
-        </span>
+        <Smartphone className={cn("mt-0.5 size-5 shrink-0", needsAttention ? "text-danger" : "text-ink-mute")} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="truncate text-[17px] font-semibold text-ink">{account.label}</h3>
@@ -271,9 +264,9 @@ function AccountCard({
           Check status
         </Button>
         {canManage && connected ? (
-          <span className="ml-auto inline-flex items-center gap-1 text-[13.5px] font-medium text-wa">
-            <span className="size-1.5 rounded-full bg-wa" aria-hidden /> Live
-          </span>
+          <Status tone="green" icon={Activity} className="ml-auto text-[13px]">
+            Live
+          </Status>
         ) : null}
       </div>
     </Card>

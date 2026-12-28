@@ -395,4 +395,69 @@ app.delete("/:id", async (c) => {
   return c.json({ ok: true });
 });
 
+app.get("/:id/wa-contacts", async (c) => {
+  const account = await loadAccount(c, c.req.param("id"));
+  const search = c.req.query("search")?.trim() || undefined;
+  const refresh = c.req.query("refresh") === "true";
+  try {
+    const data = await gateway(c).listContacts(account.gatewayTenantId, { search, refresh });
+    return c.json(data);
+  } catch (err) {
+    mapGatewayError(err);
+  }
+});
+
+app.get("/:id/wa-groups", async (c) => {
+  const account = await loadAccount(c, c.req.param("id"));
+  const search = c.req.query("search")?.trim() || undefined;
+  const refresh = c.req.query("refresh") === "true";
+  try {
+    const data = await gateway(c).listGroups(account.gatewayTenantId, { search, refresh });
+    return c.json(data);
+  } catch (err) {
+    mapGatewayError(err);
+  }
+});
+
+app.post("/:id/status", async (c) => {
+  requireRole(c.var.role, ["owner", "admin", "member"]);
+  const account = await loadAccount(c, c.req.param("id"));
+  if (account.archivedAt) throw badRequest("This number has been archived", "account_archived");
+  const contentType = c.req.header("content-type") || "";
+
+  let result;
+  if (contentType.includes("multipart/form-data")) {
+    const form = await c.req.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) throw badRequest("Attach an image or video file.", "missing_file");
+    const kind = file.type.startsWith("video/") ? "video" : "image";
+    const caption = String(form.get("caption") || "").trim() || undefined;
+    const bytes = await file.arrayBuffer();
+    result = await gateway(c).sendStatus(account.gatewayTenantId, {
+      type: kind,
+      caption,
+      media: { data: bytes, mimeType: file.type || "image/jpeg", fileName: file.name || "status.jpg" },
+    });
+  } else {
+    const body = await c.req.json().catch(() => ({})) as {
+      text?: string;
+      backgroundColor?: string;
+      font?: number;
+    };
+    const text = String(body.text || "").trim();
+    if (!text) throw badRequest("Write your status text first.", "empty_status");
+    result = await gateway(c).sendStatus(account.gatewayTenantId, {
+      type: "text",
+      text,
+      backgroundColor: typeof body.backgroundColor === "string" ? body.backgroundColor : undefined,
+      font: typeof body.font === "number" ? body.font : undefined,
+    });
+  }
+
+  if (!result.ok) {
+    throw new ApiError(result.status >= 400 && result.status < 500 ? result.status : 502, result.code || "status_failed", result.error || "Couldn't post WhatsApp status.");
+  }
+  return c.json({ ok: true, messageId: result.waMessageId ?? null });
+});
+
 export default app;

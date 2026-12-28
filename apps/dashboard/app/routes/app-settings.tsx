@@ -4,7 +4,9 @@ import {
   Check,
   Clock3,
   Globe2,
+  MailCheck,
   MailPlus,
+  MailWarning,
   RefreshCw,
   Save,
   Shield,
@@ -36,6 +38,7 @@ import {
   PageHeader,
   Select,
   Skeleton,
+  Status,
 } from "~/components/ui";
 import { LoadError } from "~/components/app-bits";
 import { useToast } from "~/components/Toast";
@@ -45,9 +48,8 @@ export function meta() {
   return [{ title: "Settings — Fastpace" }];
 }
 
-function roleTone(role: string): "brand" | "blue" | "slate" {
+function roleTone(role: string): "brand" | "slate" {
   if (role === "owner") return "brand";
-  if (role === "admin") return "blue";
   return "slate";
 }
 
@@ -369,14 +371,16 @@ export default function SettingsPage() {
             <div className="min-w-0 flex-1">
               <div className="truncate text-[16px] font-semibold text-ink">{me.user.name || "No name set"}</div>
               <div className="truncate text-[15px] text-ink-mute">{me.user.email}</div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-2">
                 <Badge tone={roleTone(me.role)}>{roleLabel(me.role)} in this workspace</Badge>
                 {me.user.emailVerified ? (
-                  <Badge tone="green">
-                    <Check className="size-3" /> Email verified
-                  </Badge>
+                  <Status tone="green" icon={MailCheck}>
+                    Email verified
+                  </Status>
                 ) : (
-                  <Badge tone="amber">Email not verified</Badge>
+                  <Status tone="amber" icon={MailWarning}>
+                    Email not verified
+                  </Status>
                 )}
               </div>
               <p className="mt-3 text-[14.5px] leading-relaxed text-ink-mute">
@@ -436,11 +440,7 @@ export default function SettingsPage() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="truncate text-[16px] font-semibold text-ink">{m.name || m.email.split("@")[0]}</span>
-                          {isSelf ? (
-                            <Badge tone="slate" className="px-2 py-0 text-[12.5px]">
-                              You
-                            </Badge>
-                          ) : null}
+                          {isSelf ? <Badge tone="slate">You</Badge> : null}
                         </div>
                         <div className="truncate text-[14.5px] text-ink-mute">{m.email}</div>
                       </div>
@@ -543,7 +543,7 @@ export default function SettingsPage() {
                       </div>
                     </div>
                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                      <code className="min-w-0 flex-1 break-all rounded-lg border border-[#10b981]/30 bg-black/30 px-2.5 py-1.5 font-mono text-[13.5px] text-ink">
+                      <code className="min-w-0 flex-1 break-all rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5 font-mono text-[13.5px] text-ink">
                         {inviteLink.url}
                       </code>
                       <CopyButton value={inviteLink.url} label="Copy link" variant="secondary" size="sm" />
@@ -562,9 +562,7 @@ export default function SettingsPage() {
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="truncate text-[15.5px] font-semibold text-ink">{inv.email}</span>
-                              <Badge tone={roleTone(inv.role)} className="px-2 py-0 text-[12.5px]">
-                                {roleLabel(inv.role)}
-                              </Badge>
+                              <Badge tone={roleTone(inv.role)}>{roleLabel(inv.role)}</Badge>
                             </div>
                             <div className="mt-0.5 inline-flex items-center gap-1 text-[13.5px] text-ink-mute">
                               <Clock3 className="size-3" /> Expires {formatFullDateTime(inv.expiresAt, tz)}

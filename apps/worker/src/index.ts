@@ -1,10 +1,10 @@
-import { getDb } from "./db";
+import { openDb } from "./db";
 import type { WorkerEnv } from "./env";
 import { runTick, type TickSummary } from "./processor";
 
 async function handleTick(env: WorkerEnv, source: string): Promise<TickSummary> {
+  const { db, close } = openDb(env);
   try {
-    const db = getDb(env);
     const summary = await runTick(db, env, { enqueueFollowUp: source !== "manual" });
     if (source === "cron" || summary.sent || summary.failed || summary.unknown || summary.retried) {
       console.log(JSON.stringify({ level: "info", msg: "tick", source, ...summary }));
@@ -30,6 +30,8 @@ async function handleTick(env: WorkerEnv, source: string): Promise<TickSummary> 
       followUpDelaySeconds: null,
       error: err instanceof Error ? err.message : String(err),
     };
+  } finally {
+    await close();
   }
 }
 

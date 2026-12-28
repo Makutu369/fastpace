@@ -302,7 +302,7 @@ export default function QueuePage() {
               >
                 {t.label}
                 {t.key === "upcoming" && me.usage.pendingScheduled > 0 ? (
-                  <span className={cn("rounded-full px-1.5 py-0.5 text-[12.5px] tabular", active ? "bg-black/10 text-[#0e0e0e]" : "bg-paper-deep text-ink-soft")}>
+                  <span className={cn("rounded-[5px] px-1.5 py-0.5 font-mono text-[11.5px] tabular", active ? "bg-black/10 text-[#0e0e0e]" : "bg-paper-deep text-ink-soft")}>
                     {me.usage.pendingScheduled}
                   </span>
                 ) : null}
@@ -461,7 +461,11 @@ function QueueRow({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="truncate text-[16px] font-semibold text-ink">{recipient}</span>
               {item.contactName ? <span className="text-[14px] text-ink-mute">{displayPhone(item.toPhone)}</span> : null}
-              {item.source === "api" ? <Badge tone="slate" className="px-1.5 py-0 text-[12px]">API</Badge> : null}
+              {item.source === "api" ? (
+                <Badge tone="slate" className="font-mono text-[11px] uppercase tracking-[0.06em]">
+                  API
+                </Badge>
+              ) : null}
             </div>
             <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink-soft">
               {item.body || (item.mediaKind ? `[${item.mediaKind} attachment]` : "—")}

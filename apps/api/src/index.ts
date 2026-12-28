@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { withDb, type AppEnv } from "./context";
-import { getDb } from "./db";
 import { getAuth } from "./auth";
 import { ApiError, errorResponse } from "./errors";
 import overviewRoutes from "./routes/overview";
@@ -26,6 +25,7 @@ app.get("/health", async (c) => {
     await c.var.db.execute("select 1");
     return c.json({ ok: true, service: "fastpace-api", time: new Date().toISOString() });
   } catch (err) {
+    console.error("Health check failed", err);
     return c.json({ ok: false, service: "fastpace-api", error: err instanceof Error ? err.message : "db_error" }, 503);
   }
 });
@@ -39,7 +39,7 @@ app.notFound((c) => c.json({ error: "Not found", code: "not_found" }, 404));
 
 // Better Auth handles /api/auth/* (sign-up, sign-in, session, password reset, ...).
 app.on(["GET", "POST"], "/api/auth/*", (c) => {
-  const auth = getAuth(c.env, getDb(c.env));
+  const auth = getAuth(c.env, c.get("db"));
   return auth.handler(c.req.raw);
 });
 

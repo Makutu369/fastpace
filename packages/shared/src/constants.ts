@@ -202,8 +202,8 @@ export function normalizeGatewayStatus(raw: string | null | undefined): AccountS
 
 export function statusTone(status: string): "green" | "amber" | "red" | "slate" | "blue" {
   if (["connected", "sent", "delivered", "read"].includes(status)) return "green";
-  if (["scheduled", "pending", "pairing", "processing", "sending", "retry", "paused"].includes(status)) return "amber";
-  if (["failed", "unknown", "temp_banned", "logged_out", "stream_replaced", "error"].includes(status)) return "red";
+  if (["scheduled", "pending", "pairing", "processing", "sending", "retry", "paused", "client_outdated"].includes(status)) return "amber";
+  if (["failed", "unknown", "temp_banned", "logged_out", "stream_replaced", "error", "connect_failure", "disconnected"].includes(status)) return "red";
   if (["received"].includes(status)) return "blue";
   return "slate";
 }

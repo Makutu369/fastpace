@@ -187,12 +187,17 @@ app.post("/", async (c) => {
     throw badRequest("Choose a time in the future to schedule this message.", "scheduled_in_past");
   }
 
+  const rawTo = parsed.to.trim();
   let phone: string;
-  try {
-    phone = normalizePhone(parsed.to, dialCodeForCountry(workspace.country));
-  } catch (err) {
-    if (err instanceof PhoneError) throw badRequest(err.message, "invalid_phone");
-    throw err;
+  if (rawTo.endsWith("@g.us")) {
+    phone = rawTo;
+  } else {
+    try {
+      phone = normalizePhone(rawTo, dialCodeForCountry(workspace.country));
+    } catch (err) {
+      if (err instanceof PhoneError) throw badRequest(err.message, "invalid_phone");
+      throw err;
+    }
   }
 
   const bodyText = parsed.text?.trim() ? parsed.text.trim() : null;

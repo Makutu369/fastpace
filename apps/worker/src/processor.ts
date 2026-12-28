@@ -526,7 +526,7 @@ async function processJob(
 
   // ---- Send through the gateway, using the job id as the stable idempotency key.
   let result: GatewaySendResult;
-  const to = phoneDigits(ctx.to_phone);
+  const to = ctx.to_phone.includes("@") ? ctx.to_phone : phoneDigits(ctx.to_phone);
   const idempotencyKey = job.id;
 
   if (ctx.media_key) {

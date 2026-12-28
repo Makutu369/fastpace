@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Smartphone,
+  WifiOff,
 } from "lucide-react";
 import { api, errorMessage, isAbort } from "~/lib/api";
 import { useInterval } from "~/lib/hooks";
@@ -24,13 +25,13 @@ import {
 } from "~/lib/format";
 import {
   Alert,
-  Badge,
   Button,
   Card,
   CardHeader,
   EmptyState,
   PageHeader,
   Skeleton,
+  Status,
   StatusBadge,
   buttonClasses,
 } from "~/components/ui";
@@ -308,11 +309,8 @@ export default function OverviewPage() {
                 {data.accounts.map((a) => (
                   <li key={a.id}>
                     <Link to={`/app/accounts/${a.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-paper">
-                      <span className="relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-ink-soft">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-ink-soft">
                         <Smartphone className="size-3.5" />
-                        {a.status === "connected" ? (
-                          <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-lime" aria-hidden />
-                        ) : null}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[15px] font-medium text-ink">{a.label}</div>
@@ -365,7 +363,7 @@ export default function OverviewPage() {
                           {m.body || (m.kind && m.kind !== "text" ? `[${m.kind}]` : "—")}
                         </div>
                       </div>
-                      <StatusBadge status={m.status} kind="message" className="mt-0.5 shrink-0 px-1.5 py-0 text-[12px]" />
+                      <StatusBadge status={m.status} kind="message" className="mt-0.5 shrink-0 text-[12.5px]" />
                     </li>
                   );
                 })}
@@ -413,9 +411,9 @@ function UpcomingRow({ item, tz }: { item: ScheduledItem; tz: string }) {
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           <StatusBadge status={item.status} kind="scheduled" />
           {item.status === "paused" && item.accountStatus !== "connected" ? (
-            <Badge tone="amber" className="px-1.5 py-0 text-[12px]">
+            <Status tone="amber" icon={WifiOff} className="text-[12.5px]">
               Number offline
-            </Badge>
+            </Status>
           ) : null}
         </div>
       </Link>

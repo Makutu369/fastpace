@@ -8,14 +8,13 @@
   "workers_dev": true,
   "routes": [],
   "vars": {
-    "ENVIRONMENT": "production"
+    "ENVIRONMENT": "production",
+    "BETTER_AUTH_URL": "https://fastpace-dashboard.brightdreamfuture6.workers.dev",
+    "APP_URL": "https://fastpace-dashboard.brightdreamfuture6.workers.dev",
+    "API_PUBLIC_URL": "https://fastpace-api.brightdreamfuture6.workers.dev",
+    "GATEWAY_PROVIDER": "neon-baileys",
+    "REQUIRE_EMAIL_VERIFICATION": "false"
   },
-  "hyperdrive": [
-    {
-      "binding": "HYPERDRIVE",
-      "id": "REPLACE_WITH_HYPERDRIVE_ID"
-    }
-  ],
   "r2_buckets": [
     {
       "binding": "MEDIA_BUCKET",

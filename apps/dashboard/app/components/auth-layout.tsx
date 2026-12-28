@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router";
-import { Check, CheckCheck, Clock3, Eye, EyeOff, Smartphone } from "lucide-react";
+import { Check, CheckCheck, CircleCheck, Clock3, Eye, EyeOff, Smartphone } from "lucide-react";
 import { Logo } from "./Logo";
 import { cn } from "~/lib/utils";
 import { inputClasses } from "./ui";
@@ -83,8 +83,8 @@ export function AuthLayout({
         <div className="relative rounded-2xl border border-white/[0.06] bg-[#120d21]/75 p-4.5 backdrop-blur-md shadow-[0_20px_50px_rgba(10,0,40,0.45)]">
           <div className="flex items-center justify-between text-[13px] text-white/65">
             <span className="font-medium">Queue · Today</span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-lime">
-              <span className="size-1.5 rounded-full bg-lime shadow-[0_0_8px_#7ee2b8]" /> Number connected
+            <span className="inline-flex items-center gap-1.5 font-medium text-white/85">
+              <CircleCheck className="size-3.5 text-lime" strokeWidth={2.2} /> Number connected
             </span>
           </div>
           <div className="mt-3 space-y-2">
@@ -98,8 +98,8 @@ export function AuthLayout({
                   <Clock3 className="size-3 text-pink" /> 11:30 AM
                 </div>
               </div>
-              <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[12.5px] font-medium text-white/85">
-                Scheduled
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-white/85">
+                <Clock3 className="size-3.5 text-warn" strokeWidth={2.2} /> Scheduled
               </span>
             </div>
             <div className="flex items-center gap-3 rounded-xl px-3.5 py-2 opacity-75">

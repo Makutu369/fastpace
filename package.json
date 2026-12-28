@@ -16,8 +16,8 @@
     "db:migrate": "pnpm --filter @fastpace/db run migrate",
     "db:seed": "pnpm --filter @fastpace/db run seed",
     "db:setup": "pnpm --filter @fastpace/db run setup",
-    "deploy:api": "pnpm --filter @fastpace/api deploy",
-    "deploy:worker": "pnpm --filter @fastpace/worker deploy",
-    "deploy:dashboard": "pnpm --filter @fastpace/dashboard deploy"
+    "deploy:api": "pnpm --filter @fastpace/api run deploy",
+    "deploy:worker": "pnpm --filter @fastpace/worker run deploy",
+    "deploy:dashboard": "pnpm --filter @fastpace/dashboard run deploy"
   }
 }

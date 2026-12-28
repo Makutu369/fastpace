@@ -5,6 +5,7 @@ import {
   Check,
   CheckCheck,
   ChevronsRight,
+  CircleCheck,
   Clock3,
   FileText,
   Lock,
@@ -226,8 +227,8 @@ export default function HomePage() {
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h3 className="font-display text-[23px] font-bold tracking-[-0.02em] text-white">{step.title}</h3>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[14px] text-ink-soft">
-                        <step.icon className="size-3.5 text-ink-soft" />
+                      <span className="inline-flex items-center gap-1.5 text-[14px] text-ink-mute">
+                        <step.icon className="size-3.5" />
                         {step.meta}
                       </span>
                     </div>
@@ -300,8 +301,8 @@ export default function HomePage() {
           <div className="relative overflow-hidden rounded-[32px] bg-brand px-6 py-16 text-center sm:px-12 sm:py-20">
             <div className="bg-dots pointer-events-none absolute inset-0 opacity-20" />
             <div className="relative mx-auto max-w-xl">
-              <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-[14.5px] font-medium text-white backdrop-blur-sm">
-                First 50 messages free every month
+              <div className="mx-auto inline-flex items-center gap-2 text-[15px] font-medium text-white/90">
+                <Check className="size-4" strokeWidth={2.4} /> First 50 messages free every month
               </div>
               <h2 className="mt-5 text-balance font-display text-[44px] font-extrabold leading-[1.04] tracking-[-0.035em] text-white sm:text-[56px]">
                 Start with tonight&apos;s reminder.
@@ -346,8 +347,8 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
         <div className="mx-auto flex h-6.5 w-full max-w-[280px] items-center justify-center gap-1.5 rounded-full border border-white/10 bg-[#0e0e0e] text-[13px] text-ink-mute">
           <Lock className="size-2.5 text-brand-bright" /> app.fastpace.app/{mode === "queue" ? "queue" : "pacing"}
         </div>
-        <div className="hidden items-center gap-1.5 text-[13.5px] font-medium text-lime sm:flex">
-          <span className="size-1.5 rounded-full bg-lime shadow-[0_0_8px_#7ee2b8]" /> Connected
+        <div className="hidden items-center gap-1.5 text-[13.5px] font-medium text-ink-soft sm:flex">
+          <CircleCheck className="size-4 text-lime" strokeWidth={2.2} /> Connected
         </div>
       </div>
 
@@ -399,8 +400,8 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
             <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
               <div className="flex items-center gap-3">
                 <span className="font-display text-[16px] font-bold text-white">Queue</span>
-                <span className="flex items-center gap-1.5 text-[13.5px] text-ink-mute">
-                  <span className="rounded-full bg-brand-soft px-2.5 py-0.5 font-medium text-brand-bright">
+                <span className="flex items-center gap-2 text-[13.5px] text-ink-mute">
+                  <span className="rounded-[5px] border border-white/10 px-1.5 py-[3px] text-[12.5px] font-medium leading-none text-brand-bright">
                     Upcoming 3
                   </span>
                   <span className="hidden sm:inline">Sent 12</span>
@@ -460,7 +461,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
                       </span>
                       <span className="truncate text-[15px] font-semibold text-white">{row.name}</span>
                       <span className="ml-auto shrink-0 sm:hidden">
-                        <StatusPill tone={row.tone} label={row.status} />
+                        <PreviewStatus tone={row.tone} label={row.status} />
                       </span>
                     </div>
                     <p className="mt-1 truncate text-[14.5px] text-ink-soft sm:pl-7.5">{row.msg}</p>
@@ -473,7 +474,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
                     ) : null}
                   </div>
                   <div className="hidden shrink-0 sm:block">
-                    <StatusPill tone={row.tone} label={row.status} />
+                    <PreviewStatus tone={row.tone} label={row.status} />
                   </div>
                 </div>
               ))}
@@ -497,8 +498,8 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
                   Every message waits a safe gap before dispatching from your linked phone.
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-pink/30 bg-pink-soft px-3 py-1 text-[13.5px] font-semibold text-[#ff9bf0]">
-                <Zap className="size-3.5" /> Active · 3s gap
+              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-ink">
+                <Zap className="size-3.5 text-pink" strokeWidth={2.2} /> Active · 3s gap
               </span>
             </div>
             <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -535,19 +536,13 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
   );
 }
 
-function StatusPill({ tone, label }: { tone: string; label: string }) {
+function PreviewStatus({ tone, label }: { tone: string; label: string }) {
   const read = tone === "read";
+  const Icon = read ? CircleCheck : Clock3;
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold",
-        read
-          ? "border-[#10b981]/30 bg-[#10b981]/15 text-[#6ee7b7]"
-          : "border-white/15 bg-white/[0.06] text-ink-soft",
-      )}
-    >
+    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium leading-none whitespace-nowrap text-ink-soft">
+      <Icon className={cn("size-3.5 shrink-0", read ? "text-lime" : "text-warn")} strokeWidth={2.2} aria-hidden />
       {label}
-      {read ? <CheckCheck className="size-3" /> : null}
     </span>
   );
 }

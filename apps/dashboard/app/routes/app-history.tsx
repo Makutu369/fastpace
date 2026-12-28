@@ -29,6 +29,7 @@ import {
   PageHeader,
   Select,
   Skeleton,
+  Status,
   StatusBadge,
   inputClasses,
 } from "~/components/ui";
@@ -407,9 +408,9 @@ export default function HistoryPage() {
 function RowStatus({ m }: { m: MessageRow }) {
   if (m.direction === "inbound") {
     return (
-      <Badge tone="blue" className="whitespace-nowrap">
-        <Inbox className="size-3" /> Reply
-      </Badge>
+      <Status tone="blue" icon={Inbox}>
+        Reply
+      </Status>
     );
   }
   return <StatusBadge status={m.status} kind="message" className="whitespace-nowrap" />;

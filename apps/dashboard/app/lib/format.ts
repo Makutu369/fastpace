@@ -108,10 +108,12 @@ export function previewPhone(raw: string, country = ""): string | null {
 export function displayPhone(phone: string | null | undefined): string {
   if (!phone) return "—";
   const clean = phone.trim();
-  if (!clean.startsWith("+")) return clean;
-  const digits = clean.slice(1);
-  if (digits.length <= 10) return clean;
-  return `${clean.slice(0, 4)} ${digits.slice(3, 6)} ${digits.slice(6, 9)} ${digits.slice(9)}`.trim();
+  if (clean.endsWith("@lid")) return "Private WhatsApp ID";
+  const stripped = clean.replace(/@s\.whatsapp\.net$/i, "");
+  if (!stripped.startsWith("+")) return stripped;
+  const digits = stripped.slice(1);
+  if (digits.length <= 10) return stripped;
+  return `${stripped.slice(0, 4)} ${digits.slice(3, 6)} ${digits.slice(6, 9)} ${digits.slice(9)}`.trim();
 }
 
 export function planIntervalLabel(interval: string): string {

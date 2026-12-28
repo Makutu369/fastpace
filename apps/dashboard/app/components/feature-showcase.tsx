@@ -4,9 +4,11 @@ import {
   Ban,
   Check,
   CheckCheck,
+  CircleCheck,
   Clock3,
   FileText,
   Image as ImageIcon,
+  LoaderCircle,
   Mic,
   Paperclip,
   Pause,
@@ -16,6 +18,7 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Upload,
   Users,
   Wifi,
@@ -252,7 +255,7 @@ export function PacingFeatureCard() {
       hidePause={reduced}
       pauseLabel="pacing queue"
       statusPill={
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-lime/30 bg-lime/10 px-2.5 py-0.5 font-mono text-[11.5px] font-medium text-lime">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] font-medium text-ink-soft">
           <span className="relative flex size-1.5">
             {playing ? <span className="absolute inline-flex size-full animate-ping rounded-full bg-lime opacity-70" /> : null}
             <span className="relative inline-flex size-1.5 rounded-full bg-lime" />
@@ -267,8 +270,8 @@ export function PacingFeatureCard() {
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="text-[13px] font-semibold text-white">Dispatch Queue</span>
             <span className="hidden h-3.5 w-px bg-white/12 sm:block" aria-hidden />
-            <span className="inline-flex items-center gap-1.5 truncate rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[11.5px] text-ink-soft">
-              <span className="size-1.5 rounded-full bg-lime" />
+            <span className="inline-flex items-center gap-1.5 truncate text-[11.5px] text-ink-soft">
+              <Smartphone className="size-3 shrink-0 text-ink-mute" />
               Sales line
             </span>
           </div>
@@ -402,18 +405,19 @@ export function PacingFeatureCard() {
                     {isSent ? (
                       <span
                         key={`${row.id}-sent`}
-                        className="inline-flex items-center gap-1 rounded-full border border-lime/30 bg-lime/10 px-2.5 py-0.5 text-[11px] font-semibold text-lime"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-soft"
                         style={isCurrent && !reduced ? { animation: "fp-tick-pop 0.28s cubic-bezier(0.22,1,0.36,1) both" } : undefined}
                       >
-                        <CheckCheck className="size-3" /> Sent
+                        <CheckCheck className="size-3 text-lime" strokeWidth={2.2} /> Sent
                       </span>
                     ) : isSending ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-pink/35 bg-pink-soft px-2.5 py-0.5 text-[11px] font-semibold text-pink">
-                        <span className="size-1.5 animate-pulse rounded-full bg-pink" />
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-soft">
+                        <LoaderCircle className="size-3 animate-spin text-pink" strokeWidth={2.2} />
                         Sending
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-ink-mute">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-mute">
+                        <Clock3 className="size-3" strokeWidth={2.2} />
                         Queued
                       </span>
                     )}
@@ -443,8 +447,8 @@ export function PacingFeatureCard() {
                 <div className="text-[11px] font-semibold text-ink-soft">To {currentMsg.name}</div>
                 <p className="mt-1 text-[12px] leading-snug text-white">{currentMsg.msg}</p>
                 {currentMsg.file ? (
-                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.05] px-2.5 py-0.5 text-[11px] text-ink-soft">
-                    <FileText className="size-3 text-white" />
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-ink-soft">
+                    <FileText className="size-3 text-ink-mute" />
                     {currentMsg.file}
                   </div>
                 ) : null}
@@ -572,11 +576,7 @@ export function AttachmentsFeatureCard() {
       onTogglePause={togglePaused}
       hidePause={reduced}
       pauseLabel="attachments"
-      statusPill={
-        <span className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 font-mono text-[11px] font-medium text-ink-soft">
-          Max 20 MB
-        </span>
-      }
+      statusPill={<span className="font-mono text-[11px] text-ink-mute">Max 20 MB</span>}
     >
       <div className="flex flex-1 flex-col overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#141416]">
         {/* Format selector tabs */}
@@ -711,7 +711,7 @@ export function AttachmentsFeatureCard() {
                     </div>
                     <div className="mt-0.5 text-[11px] text-ink-soft">Jollof · Suya · Plantain</div>
                   </div>
-                  <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#0e0e0e]">
+                  <span className="shrink-0 rounded-[5px] bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#0e0e0e]">
                     10% off
                   </span>
                 </div>
@@ -827,18 +827,16 @@ export function ReceiptsFeatureCard() {
       hidePause={reduced}
       pauseLabel="delivery receipts"
       statusPill={
-        <span
-          className={cn(
-            "inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors duration-200",
-            isFailed
-              ? "border-danger/35 bg-danger-soft text-danger"
-              : effectiveStage === 2
-                ? "border-brand-bright/30 bg-brand-soft text-brand-bright"
-                : effectiveStage === 1
-                  ? "border-lime/30 bg-lime/10 text-lime"
-                  : "border-white/[0.12] bg-white/[0.05] text-ink-soft",
+        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-ink-soft">
+          {isFailed ? (
+            <AlertCircle className="size-3.5 text-danger" strokeWidth={2.2} />
+          ) : effectiveStage === 2 ? (
+            <CheckCheck className="size-3.5 text-brand-bright" strokeWidth={2.2} />
+          ) : effectiveStage === 1 ? (
+            <CheckCheck className="size-3.5 text-lime" strokeWidth={2.2} />
+          ) : (
+            <Check className="size-3.5 text-ink-mute" strokeWidth={2.2} />
           )}
-        >
           {badgeText}
         </span>
       }
@@ -1022,12 +1020,12 @@ export function OptOutFeatureCard() {
       hidePause={reduced}
       pauseLabel="opt-out protection"
       statusPill={
-        <span
-          className={cn(
-            "inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors duration-200",
-            canceled ? "border-danger/35 bg-danger-soft text-danger" : "border-white/[0.1] bg-white/[0.04] text-ink-soft",
+        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-ink-soft transition-colors duration-200">
+          {canceled ? (
+            <ShieldAlert className="size-3.5 text-danger" strokeWidth={2.2} />
+          ) : (
+            <ShieldCheck className="size-3.5 text-lime" strokeWidth={2.2} />
           )}
-        >
           {canceled ? "Blocked · 2 canceled" : "Watching STOP"}
         </span>
       }
@@ -1088,8 +1086,8 @@ export function OptOutFeatureCard() {
                   style={!reduced ? { animation: "fp-row-in 0.25s cubic-bezier(0.22,1,0.36,1) both" } : undefined}
                 >
                   STOP
-                  <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[9.5px] font-semibold tracking-normal text-danger">
-                    Matched
+                  <span className="inline-flex items-center gap-1 text-[9.5px] font-semibold tracking-normal text-danger">
+                    <AlertCircle className="size-3" strokeWidth={2.2} /> Matched
                   </span>
                 </div>
               ) : (
@@ -1117,12 +1115,12 @@ export function OptOutFeatureCard() {
               <span
                 key={canceled ? "optout" : "sub"}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold transition-colors",
-                  canceled ? "border-danger/35 bg-danger-soft text-danger" : "border-lime/30 bg-lime/10 text-lime",
+                  "inline-flex items-center gap-1 text-[10.5px] font-semibold transition-colors",
+                  canceled ? "text-danger" : "text-lime",
                 )}
                 style={!reduced ? { animation: "fp-tick-pop 0.25s cubic-bezier(0.22,1,0.36,1) both" } : undefined}
               >
-                {canceled ? <ShieldAlert className="size-2.5" /> : <Check className="size-2.5" />}
+                {canceled ? <ShieldAlert className="size-3" strokeWidth={2.2} /> : <Check className="size-3" strokeWidth={2.4} />}
                 {canceled ? "Opted out" : "Subscribed"}
               </span>
             </div>
@@ -1240,11 +1238,7 @@ export function TeamFeatureCard() {
       onTogglePause={togglePaused}
       hidePause={reduced}
       pauseLabel="team roles"
-      statusPill={
-        <span className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 font-mono text-[11px] font-medium text-ink-soft">
-          3 roles
-        </span>
-      }
+      statusPill={<span className="font-mono text-[11px] text-ink-mute">3 roles</span>}
     >
       <div className="flex flex-1 flex-col overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#141416]">
         {/* Monochrome member selector */}
@@ -1390,8 +1384,12 @@ export function StepLinkVisual() {
       </div>
 
       <div className="min-w-0">
-        <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
-          <span className={cn("size-2 rounded-full transition-colors", isConnected ? "bg-lime" : "bg-pink animate-pulse")} />
+        <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-white">
+          {isConnected ? (
+            <CircleCheck className="size-4 shrink-0 text-lime" strokeWidth={2.2} />
+          ) : (
+            <LoaderCircle className="size-4 shrink-0 animate-spin text-pink" strokeWidth={2.2} />
+          )}
           {isConnected ? "+234 801 234 5678 connected" : "Scan with WhatsApp on phone…"}
         </div>
         <div className="mt-0.5 font-mono text-[11.5px] text-ink-mute">
@@ -1432,8 +1430,8 @@ export function StepComposeVisual() {
         ) : null}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-surface px-2.5 py-1 text-[12px] text-ink-soft">
-          <FileText className="size-3 text-white" /> receipt.pdf
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-soft">
+          <FileText className="size-3.5 text-ink-mute" /> receipt.pdf
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {QUICK_TIMES.map((label, i) => (
@@ -1564,15 +1562,17 @@ export function OfflineSafetyCard() {
         <div className="flex items-center gap-2">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold transition-colors duration-200",
-              offline
-                ? "border-warn/35 bg-warn-soft text-warn"
-                : resumed
-                  ? "border-lime/30 bg-lime/10 text-lime"
-                  : "border-white/10 bg-white/[0.04] text-ink-soft",
+              "inline-flex items-center gap-1.5 text-[12px] font-semibold transition-colors duration-200",
+              offline ? "text-warn" : resumed ? "text-lime" : "text-ink-soft",
             )}
           >
-            {offline ? <PauseCircle className="size-3.5" /> : <Check className="size-3.5" strokeWidth={2.5} />}
+            {offline ? (
+              <PauseCircle className="size-3.5" strokeWidth={2.2} />
+            ) : active < 2 ? (
+              <Clock3 className="size-3.5" strokeWidth={2.2} />
+            ) : (
+              <CircleCheck className="size-3.5" strokeWidth={2.2} />
+            )}
             {offline ? "Paused" : active === 2 ? "Resumed" : active === 3 ? "Delivered" : "Due"}
           </span>
           <PauseControl paused={userPaused} onToggle={togglePaused} hidden={reduced} label="offline recovery" />

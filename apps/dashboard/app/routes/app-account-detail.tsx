@@ -540,7 +540,7 @@ export default function AccountDetailPage() {
                     </span>
                     <div>
                       <div className="inline-flex items-center gap-1.5 text-[14px] font-medium text-lime">
-                        <span className="size-1.5 rounded-full bg-lime" aria-hidden /> Live now
+                        <CheckCircle2 className="size-4" strokeWidth={2.2} aria-hidden /> Live now
                       </div>
                       <h2 className="mt-1 font-display text-[26px] font-semibold leading-tight tracking-[-0.02em]">
                         Connected and ready to send.
@@ -886,7 +886,7 @@ function PairingModal({
         <div className="overflow-y-auto px-5 py-6 sm:px-6">
           {success ? (
             <div className="flex flex-col items-center text-center">
-              <CheckCircle2 className="size-10 text-[#34d399]" />
+              <CheckCircle2 className="size-10 text-lime" />
               <h3 className="mt-4 font-display text-[26px] font-semibold text-ink">Phone linked</h3>
               <p className="mt-1.5 max-w-sm text-[15.5px] leading-relaxed text-ink-soft">
                 {message || "Your WhatsApp number is connected and ready to send."} Paused messages resume automatically on the next tick.
@@ -936,11 +936,8 @@ function PairingModal({
                   </div>
                 )}
                 {phase === "waiting" ? (
-                  <span className="absolute -bottom-2.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[13.5px] font-semibold text-ink-soft shadow-sm">
-                    <span className="relative flex size-2">
-                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand/50" />
-                      <span className="relative inline-flex size-2 rounded-full bg-brand" />
-                    </span>
+                  <span className="absolute -bottom-2.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-soft shadow-sm whitespace-nowrap">
+                    <Loader2 className="size-3.5 animate-spin text-brand-bright" aria-hidden />
                     Waiting for you to scan…
                   </span>
                 ) : null}

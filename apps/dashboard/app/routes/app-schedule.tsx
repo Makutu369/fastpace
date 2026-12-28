@@ -67,6 +67,8 @@ export default function SchedulePage() {
   const [searchParams] = useSearchParams();
   const initialContactId = searchParams.get("contactId") ?? "";
   const initialAccountId = searchParams.get("accountId") ?? "";
+  const initialTo = searchParams.get("to") ?? "";
+  const initialName = searchParams.get("name") ?? "";
   const tz = me.workspace.timezone || "UTC";
   const country = me.workspace.country || "";
   const [clockNow, setClockNow] = React.useState(() => new Date());
@@ -75,14 +77,22 @@ export default function SchedulePage() {
 
   const [accounts, setAccounts] = React.useState<Account[] | null>(null);
   const [contacts, setContacts] = React.useState<Contact[] | null>(null);
+  const [groups, setGroups] = React.useState<Array<{ id: string; subject: string; participantCount?: number }>>([]);
+  const [groupsLoading, setGroupsLoading] = React.useState(false);
+  const [selectedGroupJid, setSelectedGroupJid] = React.useState(() => (initialTo.endsWith("@g.us") ? initialTo : ""));
   const [loadError, setLoadError] = React.useState<string | null>(null);
 
   const [accountId, setAccountId] = React.useState("");
-  const [recipientMode, setRecipientMode] = React.useState<"contact" | "manual">("contact");
+  const [recipientMode, setRecipientMode] = React.useState<"contact" | "group" | "manual">(() =>
+    initialTo.endsWith("@g.us") ? "group" : initialTo ? "manual" : "contact",
+  );
   const [selectedContactId, setSelectedContactId] = React.useState("");
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [contactQuery, setContactQuery] = React.useState("");
-  const [manualPhone, setManualPhone] = React.useState("");
+  const [manualPhone, setManualPhone] = React.useState(() => (initialTo && !initialTo.endsWith("@g.us") ? initialTo : ""));
+  const [namedRecipient, setNamedRecipient] = React.useState<{ to: string; name: string } | null>(() =>
+    initialTo && !initialTo.endsWith("@g.us") && initialName ? { to: initialTo, name: initialName } : null,
+  );
   const pickerRef = React.useRef<HTMLDivElement>(null);
 
   const [text, setText] = React.useState("");
@@ -305,6 +315,14 @@ export default function SchedulePage() {
         return;
       }
       to = selectedContact.phone;
+    } else if (recipientMode === "group") {
+      if (!selectedGroupJid) {
+        setFormError("Choose a WhatsApp group to send to.");
+        return;
+      }
+      to = selectedGroupJid;
+    } else if (namedRecipient) {
+      to = namedRecipient.to;
     } else {
       if (!normalizedManual) {
         setFormError("Enter a valid phone number, including the country code if outside your workspace country.");
@@ -499,46 +517,70 @@ export default function SchedulePage() {
               <Field
                 label="Send to"
                 action={
-                  contacts.length > 0 ? (
-                    <div
-                      className="inline-flex rounded-full border border-white/[0.07] bg-white/[0.03] p-0.5"
-                      role="group"
-                      aria-label="Recipient type"
+                  <div
+                    className="inline-flex rounded-lg border border-line-soft bg-white/[0.03] p-0.5"
+                    role="group"
+                    aria-label="Recipient type"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecipientMode("contact");
+                        setManualPhone("");
+                        setSelectedGroupJid("");
+                      }}
+                      aria-pressed={recipientMode === "contact"}
+                      className={cn(
+                        "inline-flex h-7 items-center rounded-md px-2.5 text-[12.5px] font-semibold transition",
+                        recipientMode === "contact"
+                          ? "bg-white text-[#0e0e0e]"
+                          : "text-ink-mute hover:text-ink",
+                      )}
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRecipientMode("contact");
-                          setManualPhone("");
-                        }}
-                        aria-pressed={recipientMode === "contact"}
-                        className={cn(
-                          "inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold transition",
-                          recipientMode === "contact"
-                            ? "bg-white text-[#0e0e0e]"
-                            : "text-ink-mute hover:text-ink",
-                        )}
-                      >
-                        Contact
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRecipientMode("manual");
-                          setSelectedContactId("");
-                        }}
-                        aria-pressed={recipientMode === "manual"}
-                        className={cn(
-                          "inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold transition",
-                          recipientMode === "manual"
-                            ? "bg-white text-[#0e0e0e]"
-                            : "text-ink-mute hover:text-ink",
-                        )}
-                      >
-                        Number
-                      </button>
-                    </div>
-                  ) : undefined
+                      Contact
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecipientMode("group");
+                        setSelectedContactId("");
+                        setManualPhone("");
+                        if (selectedAccount && groups.length === 0 && !groupsLoading) {
+                          setGroupsLoading(true);
+                          api<{ groups: typeof groups }>(`/accounts/${encodeURIComponent(selectedAccount.id)}/wa-groups`)
+                            .then((res) => setGroups(res.groups ?? []))
+                            .catch(() => setGroups([]))
+                            .finally(() => setGroupsLoading(false));
+                        }
+                      }}
+                      aria-pressed={recipientMode === "group"}
+                      className={cn(
+                        "inline-flex h-7 items-center rounded-md px-2.5 text-[12.5px] font-semibold transition",
+                        recipientMode === "group"
+                          ? "bg-white text-[#0e0e0e]"
+                          : "text-ink-mute hover:text-ink",
+                      )}
+                    >
+                      Group
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecipientMode("manual");
+                        setSelectedContactId("");
+                        setSelectedGroupJid("");
+                      }}
+                      aria-pressed={recipientMode === "manual"}
+                      className={cn(
+                        "inline-flex h-7 items-center rounded-md px-2.5 text-[12.5px] font-semibold transition",
+                        recipientMode === "manual"
+                          ? "bg-white text-[#0e0e0e]"
+                          : "text-ink-mute hover:text-ink",
+                      )}
+                    >
+                      Number
+                    </button>
+                  </div>
                 }
                 hint={
                   recipientMode === "contact" && selectedContact?.consentSource ? (
@@ -557,7 +599,71 @@ export default function SchedulePage() {
                       : undefined
                 }
               >
-                {recipientMode === "contact" ? (
+                {recipientMode === "group" ? (
+                  <div className="space-y-2">
+                    <Select
+                      value={selectedGroupJid}
+                      onChange={(e) => setSelectedGroupJid(e.target.value)}
+                      disabled={groupsLoading}
+                      aria-label="Choose a WhatsApp group"
+                    >
+                      <option value="">
+                        {groupsLoading
+                          ? "Loading WhatsApp groups…"
+                          : groups.length === 0
+                            ? "No groups loaded yet — click Sync below"
+                            : "Choose a WhatsApp group…"}
+                      </option>
+                      {initialTo.endsWith("@g.us") && !groups.some((g) => g.id === initialTo) ? (
+                        <option value={initialTo}>{initialName || initialTo}</option>
+                      ) : null}
+                      {groups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.subject}
+                          {g.participantCount ? ` (${g.participantCount})` : ""}
+                        </option>
+                      ))}
+                    </Select>
+                    <div className="flex items-center justify-between text-[12px] text-ink-mute">
+                      <span>Groups are pulled from the selected WhatsApp number.</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!selectedAccount) return;
+                          setGroupsLoading(true);
+                          api<{ groups: typeof groups }>(`/accounts/${encodeURIComponent(selectedAccount.id)}/wa-groups?refresh=true`)
+                            .then((res) => setGroups(res.groups ?? []))
+                            .catch(() => setGroups([]))
+                            .finally(() => setGroupsLoading(false));
+                        }}
+                        className="font-medium text-ink-soft transition hover:text-white"
+                      >
+                        {groupsLoading ? "Syncing…" : "Sync groups"}
+                      </button>
+                    </div>
+                  </div>
+                ) : recipientMode === "manual" && namedRecipient ? (
+                  <div className={cn(inputClasses, "flex h-10 items-center justify-between gap-2.5")}>
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold text-ink-soft">
+                        {initials(namedRecipient.name)}
+                      </span>
+                      <span className="truncate text-[14.5px] font-medium text-white">
+                        {namedRecipient.name}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNamedRecipient(null);
+                        setManualPhone("");
+                      }}
+                      className="text-[12px] font-medium text-ink-mute transition hover:text-white"
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : recipientMode === "contact" ? (
                   <div ref={pickerRef} className="relative">
                     <button
                       type="button"

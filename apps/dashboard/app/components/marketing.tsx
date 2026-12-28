@@ -103,14 +103,14 @@ export function PlanCard({
         {current ? (
           <span
             className={cn(
-              "rounded-full px-2.5 py-0.5 text-[13px] font-semibold",
-              highlight ? "bg-white/20 text-white" : "bg-brand-soft text-brand-bright",
+              "shrink-0 rounded-[5px] border px-1.5 py-[3px] font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em]",
+              highlight ? "border-white/30 text-white" : "border-brand-bright/35 text-brand-bright",
             )}
           >
             Current plan
           </span>
         ) : highlight ? (
-          <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[13px] font-semibold text-white ring-1 ring-inset ring-white/25">
+          <span className="shrink-0 rounded-[5px] border border-white/30 px-1.5 py-[3px] font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-white">
             Most popular
           </span>
         ) : null}

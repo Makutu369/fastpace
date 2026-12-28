@@ -1,5 +1,30 @@
 import * as React from "react";
-import { Check, ChevronDown, Copy, Loader2, X } from "lucide-react";
+import {
+  Archive,
+  Ban,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleHelp,
+  CircleSlash,
+  CircleX,
+  Clock3,
+  Copy,
+  Inbox,
+  Loader2,
+  LoaderCircle,
+  PauseCircle,
+  QrCode,
+  Sparkles,
+  TriangleAlert,
+  Unplug,
+  X,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "~/lib/utils";
 import { statusTone, accountStatusLabel, scheduledStatusLabel, messageStatusLabel } from "@fastpace/shared";
 
@@ -9,23 +34,22 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "danger-soft
 type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  // Postiz signature: crisp white pill that flips to electric hot pink on hover
-  primary: "bg-white text-[#0e0e0e] hover:bg-pink hover:text-white active:bg-pink/90 shadow-[0_6px_20px_-8px_rgba(255,255,255,0.35)]",
-  secondary: "bg-white/[0.04] text-white border border-white/15 hover:bg-white/[0.1] hover:border-white/30",
-  ghost: "bg-transparent text-ink-soft hover:bg-white/[0.07] hover:text-white",
-  danger: "bg-[#e5484d] text-white hover:bg-[#dc2626]",
-  "danger-soft": "bg-danger-soft text-danger border border-danger/25 hover:bg-danger/20",
-  lime: "bg-brand text-white hover:bg-brand-deep ring-1 ring-inset ring-white/15",
-  light: "bg-white text-[#0e0e0e] hover:bg-pink hover:text-white",
-  link: "bg-transparent text-brand-bright hover:text-pink underline-offset-4 hover:underline px-0 h-auto",
+  primary: "bg-white text-[#0e0e0e] hover:bg-white/90 active:bg-white/80",
+  secondary: "bg-surface text-white border border-line hover:bg-surface-raised hover:border-white/20",
+  ghost: "bg-transparent text-ink-soft hover:bg-white/[0.06] hover:text-white",
+  danger: "bg-[#d94449] text-white hover:bg-[#c53a3f]",
+  "danger-soft": "bg-danger-soft text-danger border border-danger/20 hover:bg-danger/20",
+  lime: "bg-surface-raised text-white border border-line hover:bg-white/10",
+  light: "bg-white text-[#0e0e0e] hover:bg-white/90",
+  link: "bg-transparent text-ink-soft hover:text-white underline-offset-4 hover:underline px-0 h-auto",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-10 px-4.5 text-[15px] rounded-full gap-2",
-  md: "h-11.5 px-5.5 text-[15.5px] rounded-full gap-2",
-  lg: "h-14 px-8 text-[17.5px] rounded-full gap-2.5",
-  icon: "h-11.5 w-11.5 rounded-full",
-  "icon-sm": "h-10 w-10 rounded-full",
+  sm: "h-9 px-3.5 text-[13.5px] rounded-lg gap-1.5",
+  md: "h-10 px-4 text-[14px] rounded-xl gap-2",
+  lg: "h-12 px-6 text-[15px] rounded-xl gap-2",
+  icon: "h-10 w-10 rounded-xl",
+  "icon-sm": "h-9 w-9 rounded-lg",
 };
 
 export function buttonClasses(options: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
@@ -65,13 +89,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
 /* ------------------------------------------------------------------ Inputs */
 
 export const inputClasses =
-  "w-full rounded-full border border-white/10 bg-white/[0.04] px-4.5 text-sm text-white placeholder:text-ink-mute/70 transition focus:border-white/35 focus:bg-white/[0.06] focus:ring-4 focus:ring-white/10 focus:outline-none disabled:border-white/[0.07] disabled:bg-white/[0.03] disabled:text-ink-mute aria-invalid:border-danger/60 aria-invalid:ring-danger/15";
+  "w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-white placeholder:text-ink-mute/70 transition focus:border-white/30 focus:bg-surface-raised focus:ring-2 focus:ring-white/10 focus:outline-none disabled:border-white/[0.07] disabled:bg-white/[0.03] disabled:text-ink-mute aria-invalid:border-danger/60 aria-invalid:ring-danger/15";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={cn(inputClasses, "h-11.5 text-[16px]", className)} {...props} />;
+  return <input ref={ref} className={cn(inputClasses, "h-10 text-[14.5px]", className)} {...props} />;
 });
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
@@ -98,7 +122,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(function 
     <div className={cn("relative", wrapperClassName)}>
       <select
         ref={ref}
-        className={cn(inputClasses, "h-11.5 cursor-pointer appearance-none pr-11 text-[16px] [&>option]:bg-[#141414] [&>option]:text-white [&>optgroup]:bg-[#141414] [&>optgroup]:text-ink-mute", className)}
+        className={cn(inputClasses, "h-10 cursor-pointer appearance-none pr-10 text-[14.5px] [&>option]:bg-[#141414] [&>option]:text-white [&>optgroup]:bg-[#141414] [&>optgroup]:text-ink-mute", className)}
         {...props}
       >
         {children}
@@ -138,7 +162,7 @@ export function Field({
         <div className="flex items-baseline justify-between gap-3">
           <label htmlFor={htmlFor} className="text-[15px] font-medium text-ink">
             {label}
-            {required ? <span className="ml-0.5 text-pink">*</span> : null}
+            {required ? <span className="ml-0.5 text-ink-soft">*</span> : null}
             {optional ? <span className="ml-1.5 font-normal text-ink-mute">optional</span> : null}
           </label>
           {action}
@@ -229,51 +253,106 @@ export function CardHeader({
   );
 }
 
-/* ------------------------------------------------------------------- Badge */
+/* ----------------------------------------------------------- Status + Tag */
 
-export type BadgeTone = "green" | "amber" | "red" | "blue" | "slate" | "brand" | "lime";
+export type BadgeTone = "green" | "amber" | "red" | "blue" | "slate" | "brand" | "pink";
 
-const badgeTones: Record<BadgeTone, string> = {
-  green: "bg-[#10b981]/15 text-[#6ee7b7] border-[#10b981]/30",
-  amber: "bg-warn-soft text-warn border-warn/30",
-  red: "bg-danger-soft text-danger border-danger/30",
-  blue: "bg-info-soft text-info border-info/30",
-  slate: "bg-white/[0.06] text-ink-soft border-white/10",
-  brand: "bg-brand-soft text-brand-bright border-brand-bright/30",
-  lime: "bg-pink-soft text-[#ff9bf0] border-pink/30",
+const toneText: Record<BadgeTone, string> = {
+  green: "text-lime",
+  amber: "text-warn",
+  red: "text-danger",
+  blue: "text-info",
+  slate: "text-ink-mute",
+  brand: "text-brand-bright",
+  pink: "text-pink",
 };
 
-export function Badge({
+const toneGlyph: Record<BadgeTone, LucideIcon> = {
+  green: CircleCheck,
+  amber: Clock3,
+  red: CircleX,
+  blue: Inbox,
+  slate: CircleDashed,
+  brand: Sparkles,
+  pink: Zap,
+};
+
+/**
+ * State readout: a state glyph carries the tone, followed by plain text.
+ * No pill, no tinted fill, no border — shape and colour both identify the state.
+ */
+export function Status({
   tone = "slate",
+  icon: Icon,
   children,
   className,
-  dot,
 }: {
   tone?: BadgeTone;
+  icon?: LucideIcon;
   children: React.ReactNode;
   className?: string;
-  dot?: boolean;
 }) {
+  const Glyph = Icon ?? toneGlyph[tone];
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13.5px] font-medium tracking-[0.005em] whitespace-nowrap",
-        badgeTones[tone],
+        "inline-flex items-center gap-1.5 whitespace-nowrap text-[13.5px] font-medium leading-none tracking-[0.005em] text-ink-soft",
         className,
       )}
     >
-      {dot ? <span className="size-1.5 rounded-full bg-current" aria-hidden /> : null}
+      <Glyph className={cn("size-[15px] shrink-0", toneText[tone])} strokeWidth={2.1} aria-hidden />
       {children}
     </span>
   );
 }
 
-const TONE_BAR: Record<string, string> = {
-  green: "bg-[#34d399]",
-  amber: "bg-warn",
-  red: "bg-danger",
-  blue: "bg-info",
-  slate: "bg-ink-mute",
+/** Metadata label (roles, plan markers, direction): a squared spec tag, not a pill. */
+export function Badge({
+  tone = "slate",
+  children,
+  className,
+}: {
+  tone?: BadgeTone;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-[5px] border border-white/[0.14] px-1.5 py-[3px] text-[12.5px] font-medium leading-none tracking-[0.005em] whitespace-nowrap",
+        toneText[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+const statusGlyphs: Record<string, LucideIcon> = {
+  connected: CircleCheck,
+  sent: Check,
+  delivered: CheckCheck,
+  read: CheckCheck,
+  received: Inbox,
+  pairing: QrCode,
+  scheduled: Clock3,
+  pending: Clock3,
+  processing: LoaderCircle,
+  sending: LoaderCircle,
+  paused: PauseCircle,
+  unpaired: CircleDashed,
+  disconnected: Unplug,
+  archived: Archive,
+  canceled: CircleSlash,
+  failed: CircleX,
+  error: CircleAlert,
+  connect_failure: CircleAlert,
+  logged_out: CircleAlert,
+  stream_replaced: CircleAlert,
+  temp_banned: Ban,
+  client_outdated: TriangleAlert,
+  unknown: CircleHelp,
 };
 
 export function StatusBadge({
@@ -293,10 +372,9 @@ export function StatusBadge({
         ? scheduledStatusLabel(status)
         : messageStatusLabel(status);
   return (
-    <Badge tone={tone as BadgeTone} className={className}>
-      <span className={cn("size-1.5 rounded-full", TONE_BAR[tone] ?? "bg-ink-mute")} aria-hidden />
+    <Status tone={tone} icon={statusGlyphs[status]} className={className}>
       {label}
-    </Badge>
+    </Status>
   );
 }
 

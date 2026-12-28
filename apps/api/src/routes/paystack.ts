@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import * as schema from "@fastpace/db/schema";
 import { createApp, type AppContext } from "../context";
 import { verifyPaystackSignature } from "../crypto";
-import { getDb } from "../db";
 import { withDb } from "../context";
 import { activatePlan, findPaymentByReference, markPaymentFailed, paystackRequest } from "../services/billing";
 import { getPlan } from "../services/usage";
@@ -62,7 +61,7 @@ app.post("/webhook", async (c) => {
   }
   const type = event.event || "";
   const data = event.data || {};
-  const db = getDb(c.env);
+  const db = c.var.db;
 
   try {
     if (type === "charge.success") {

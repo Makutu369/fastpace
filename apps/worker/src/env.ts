@@ -19,12 +19,7 @@ export interface QueueLike {
   send(message: unknown, options?: { delaySeconds?: number }): Promise<void>;
 }
 
-export interface HyperdriveLike {
-  connectionString: string;
-}
-
 export interface WorkerEnv {
-  HYPERDRIVE?: HyperdriveLike;
   DATABASE_URL?: string;
   ENVIRONMENT?: string;
   WORKER_ID?: string;
@@ -32,6 +27,7 @@ export interface WorkerEnv {
 
   GATEWAY_URL?: string;
   GATEWAY_API_KEY?: string;
+  GATEWAY_PROVIDER?: string;
   CF_ACCESS_CLIENT_ID?: string;
   CF_ACCESS_CLIENT_SECRET?: string;
 

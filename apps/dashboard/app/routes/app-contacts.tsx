@@ -20,7 +20,6 @@ import { useWorkspace } from "~/lib/workspace";
 import { displayPhone, formatDateShort, previewPhone } from "~/lib/format";
 import {
   Alert,
-  Badge,
   Button,
   Card,
   ConfirmDialog,
@@ -30,6 +29,7 @@ import {
   Modal,
   PageHeader,
   Skeleton,
+  Status,
   Textarea,
   inputClasses,
 } from "~/components/ui";
@@ -68,6 +68,13 @@ export default function ContactsPage() {
 
   const [search, setSearch] = React.useState("");
   const debouncedSearch = useDebounced(search, 300);
+  const [directoryTab, setDirectoryTab] = React.useState<"saved" | "wa_contacts" | "groups">("saved");
+  const [accounts, setAccounts] = React.useState<Array<{ id: string; label: string; status: string }>>([]);
+  const [selectedAccountId, setSelectedAccountId] = React.useState("");
+  const [waContacts, setWaContacts] = React.useState<Array<{ id: string; name?: string | null; notify?: string | null; verifiedName?: string | null }>>([]);
+  const [waGroups, setWaGroups] = React.useState<Array<{ id: string; subject: string; desc?: string | null; participantCount?: number }>>([]);
+  const [waLoading, setWaLoading] = React.useState(false);
+  const [waError, setWaError] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<FilterKey>("all");
   const [contacts, setContacts] = React.useState<Contact[]>([]);
   const [total, setTotal] = React.useState(0);
@@ -116,6 +123,44 @@ export default function ContactsPage() {
     void load("initial", controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  React.useEffect(() => {
+    api<{ accounts: Array<{ id: string; label: string; status: string }> }>("/accounts")
+      .then((res) => {
+        setAccounts(res.accounts);
+        setSelectedAccountId((prev) => prev || res.accounts.find((a) => a.status === "connected")?.id || res.accounts[0]?.id || "");
+      })
+      .catch(() => {});
+  }, []);
+
+  const loadWaDirectory = React.useCallback(
+    async (kind: "wa_contacts" | "groups", refresh = false) => {
+      if (!selectedAccountId) return;
+      setWaLoading(true);
+      setWaError(null);
+      try {
+        const q = buildQuery({ search: debouncedSearch.trim(), refresh: refresh ? "true" : undefined });
+        if (kind === "wa_contacts") {
+          const res = await api<{ contacts: typeof waContacts }>(`/accounts/${encodeURIComponent(selectedAccountId)}/wa-contacts${q}`);
+          setWaContacts(res.contacts ?? []);
+        } else {
+          const res = await api<{ groups: typeof waGroups }>(`/accounts/${encodeURIComponent(selectedAccountId)}/wa-groups${q}`);
+          setWaGroups(res.groups ?? []);
+        }
+      } catch (err) {
+        setWaError(errorMessage(err, `Couldn't load WhatsApp ${kind === "groups" ? "groups" : "contacts"}.`));
+      } finally {
+        setWaLoading(false);
+      }
+    },
+    [selectedAccountId, debouncedSearch],
+  );
+
+  React.useEffect(() => {
+    if (directoryTab === "wa_contacts" || directoryTab === "groups") {
+      void loadWaDirectory(directoryTab, false);
+    }
+  }, [directoryTab, loadWaDirectory]);
 
   const maxContacts = me.plan.limits.maxContacts;
   const atLimit = me.usage.contacts >= maxContacts;
@@ -179,9 +224,16 @@ export default function ContactsPage() {
         description="Save the people you message on WhatsApp, keep track of how they gave consent, and make sure opt-outs are always respected."
         actions={
           <>
-            <Button variant="secondary" onClick={() => void load("manual")} loading={refreshing}>
-              {!refreshing ? <RefreshCw className="size-4" /> : null}
-              Refresh
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (directoryTab === "saved") void load("manual");
+                else void loadWaDirectory(directoryTab, true);
+              }}
+              loading={directoryTab === "saved" ? refreshing : waLoading}
+            >
+              {!(directoryTab === "saved" ? refreshing : waLoading) ? <RefreshCw className="size-4" /> : null}
+              {directoryTab === "saved" ? "Refresh" : "Sync from WhatsApp"}
             </Button>
             <Button onClick={() => setAddOpen(true)} disabled={atLimit}>
               <UserPlus className="size-4" /> Add contact
@@ -189,6 +241,158 @@ export default function ContactsPage() {
           </>
         }
       />
+
+      {/* Directory switcher: Saved / WhatsApp contacts / Groups */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/[0.06] p-1" role="tablist" aria-label="Directory">
+          {(
+            [
+              { id: "saved", label: "Saved contacts" },
+              { id: "wa_contacts", label: "WhatsApp contacts" },
+              { id: "groups", label: "Groups" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={directoryTab === t.id}
+              onClick={() => setDirectoryTab(t.id)}
+              className={cn(
+                "rounded-lg px-3.5 py-1.5 text-[13.5px] font-medium transition",
+                directoryTab === t.id
+                  ? "bg-surface-raised text-white shadow-xs ring-1 ring-white/[0.08]"
+                  : "text-ink-mute hover:text-ink-soft",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {directoryTab !== "saved" && accounts.length > 1 ? (
+          <select
+            value={selectedAccountId}
+            onChange={(e) => setSelectedAccountId(e.target.value)}
+            aria-label="WhatsApp number"
+            className={cn(inputClasses, "h-9 w-auto pr-8 text-[13px]")}
+          >
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </div>
+
+      {directoryTab !== "saved" ? (
+        <Card className="overflow-hidden">
+          {!selectedAccountId ? (
+            <EmptyState
+              icon={<Users className="size-5" />}
+              title="No WhatsApp number connected"
+              description="Connect a WhatsApp number first to browse your contacts and groups."
+              action={
+                <Link to="/app/accounts" className="inline-flex h-9 items-center rounded-lg bg-white px-3.5 text-[13.5px] font-semibold text-[#0e0e0e]">
+                  Connect number
+                </Link>
+              }
+            />
+          ) : waLoading ? (
+            <div className="divide-y divide-line-soft">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="flex items-center gap-4 px-5 py-4">
+                  <Skeleton className="size-9 shrink-0 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-44" />
+                    <Skeleton className="h-3.5 w-32" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : waError ? (
+            <LoadError message={waError} onRetry={() => void loadWaDirectory(directoryTab, true)} />
+          ) : directoryTab === "wa_contacts" ? (
+            waContacts.length === 0 ? (
+              <EmptyState
+                icon={<Users className="size-5" />}
+                title="No WhatsApp contacts cached yet"
+                description="Click Sync from WhatsApp to pull contacts from your connected number."
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => void loadWaDirectory("wa_contacts", true)}>
+                    <RefreshCw className="size-3.5" /> Sync now
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="divide-y divide-line-soft">
+                {waContacts
+                  .filter((wc) => !wc.id.endsWith("@lid") || Boolean(wc.name || wc.notify || wc.verifiedName))
+                  .map((wc) => {
+                  const isLid = wc.id.endsWith("@lid");
+                  const rawPhone = wc.id.replace(/@(s\.whatsapp\.net|lid)$/i, "");
+                  const label = wc.name || wc.notify || wc.verifiedName || (isLid ? "WhatsApp contact" : displayPhone(`+${rawPhone}`));
+                  const subtitle = isLid ? "Private WhatsApp ID" : displayPhone(`+${rawPhone}`);
+                  const sendTo = isLid ? wc.id : `+${rawPhone}`;
+                  return (
+                    <div key={wc.id} className="flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-white/[0.02]">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-white">
+                        {initials(label)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[14px] font-medium text-white">{label}</div>
+                        <div className="truncate font-mono text-[12px] text-ink-mute">{subtitle}</div>
+                      </div>
+                      <Link
+                        to={`/app/schedule?to=${encodeURIComponent(sendTo)}&name=${encodeURIComponent(label)}&accountId=${encodeURIComponent(selectedAccountId)}`}
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-medium text-white transition hover:bg-surface-raised"
+                      >
+                        <MessageSquareText className="size-3.5" /> Message
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : waGroups.length === 0 ? (
+            <EmptyState
+              icon={<Users className="size-5" />}
+              title="No WhatsApp groups found"
+              description="Click Sync from WhatsApp to load groups your connected number participates in."
+              action={
+                <Button variant="secondary" size="sm" onClick={() => void loadWaDirectory("groups", true)}>
+                  <RefreshCw className="size-3.5" /> Sync now
+                </Button>
+              }
+            />
+          ) : (
+            <div className="divide-y divide-line-soft">
+              {waGroups.map((g) => (
+                <div key={g.id} className="flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-white/[0.02]">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-white">
+                    {initials(g.subject || "G")}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px] font-medium text-white">{g.subject}</div>
+                    <div className="truncate text-[12px] text-ink-mute">
+                      {g.participantCount ? `${g.participantCount} members` : g.desc || g.id}
+                    </div>
+                  </div>
+                  <Link
+                    to={`/app/schedule?to=${encodeURIComponent(g.id)}&name=${encodeURIComponent(g.subject)}&accountId=${encodeURIComponent(selectedAccountId)}`}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-medium text-white transition hover:bg-surface-raised"
+                  >
+                    <MessageSquareText className="size-3.5" /> Message group
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      ) : null}
+
+      {directoryTab === "saved" ? (
+      <>
 
       {atLimit ? (
         <Alert
@@ -329,9 +533,9 @@ export default function ContactsPage() {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="truncate text-[16px] font-semibold text-ink">{c.name || displayPhone(c.phone)}</span>
                       {c.optedOut ? (
-                        <Badge tone="red" className="px-2 py-0 text-[12.5px]">
-                          <BellOff className="size-3" /> Opted out
-                        </Badge>
+                        <Status tone="red" icon={BellOff}>
+                          Opted out
+                        </Status>
                       ) : null}
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] text-ink-mute">
@@ -401,6 +605,8 @@ export default function ContactsPage() {
           </ul>
         </Card>
       )}
+      </>
+      ) : null}
 
       <ContactFormModal
         open={addOpen}

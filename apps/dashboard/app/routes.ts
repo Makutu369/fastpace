@@ -17,6 +17,7 @@ export default [
     route("app/queue", "routes/app-queue.tsx"),
     route("app/history", "routes/app-history.tsx"),
     route("app/contacts", "routes/app-contacts.tsx"),
+    route("app/status", "routes/app-status.tsx"),
     route("app/accounts", "routes/app-accounts.tsx"),
     route("app/accounts/:id", "routes/app-account-detail.tsx"),
     route("app/billing", "routes/app-billing.tsx"),

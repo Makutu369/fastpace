@@ -5,7 +5,7 @@ import * as schema from "@fastpace/db/schema";
 import type { Database } from "@fastpace/db";
 import type { WorkspaceRole } from "@fastpace/shared";
 import type { Env } from "./env";
-import { getDb } from "./db";
+import { openDb } from "./db";
 import { getSessionUser } from "./auth";
 import { resolveRequestLocation } from "./location";
 import { ensureUserWorkspace } from "./services/workspaces";
@@ -39,13 +39,29 @@ export function createApp() {
 }
 
 export const withDb: MiddlewareHandler<AppEnv> = async (c, next) => {
-  c.set("db", getDb(c.env));
-  await next();
+  // Already opened for this request (root app mounts withDb, and some
+  // webhook sub-apps mount it again).
+  if (c.get("db")) {
+    await next();
+    return;
+  }
+  const { db, close } = openDb(c.env);
+  c.set("db", db);
+  try {
+    await next();
+  } finally {
+    const closing = close().catch((err) => console.error("Failed to close DB pool", err));
+    try {
+      c.executionCtx.waitUntil(closing);
+    } catch {
+      // No ExecutionContext (local Node server / tests): close inline.
+      await closing;
+    }
+  }
 };
 
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const db = c.get("db") ?? getDb(c.env);
-  c.set("db", db);
+  const db = c.get("db");
   const session = await getSessionUser(c.env, db, c.req.raw.headers);
   if (!session) throw unauthorized();
   const user = session.user as unknown as AuthUser;
