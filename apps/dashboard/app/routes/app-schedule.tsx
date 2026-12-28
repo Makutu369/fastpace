@@ -19,9 +19,9 @@ import {
 import { MEDIA_LIMITS, mediaKindFromMime } from "@fastpace/shared";
 import { api, errorMessage } from "~/lib/api";
 import { useWorkspace } from "~/lib/workspace";
-import { useEscape } from "~/lib/hooks";
+import { useEscape, useInterval } from "~/lib/hooks";
 import type { Account, Contact, MediaAssetInfo, ScheduledItem } from "~/lib/types";
-import { displayPhone, formatScheduleTime, previewPhone } from "~/lib/format";
+import { displayPhone, formatScheduleTime, previewPhone, scheduleClock } from "~/lib/format";
 import {
   defaultScheduleLocal,
   localInputFromParts,
@@ -69,6 +69,9 @@ export default function SchedulePage() {
   const initialAccountId = searchParams.get("accountId") ?? "";
   const tz = me.workspace.timezone || "UTC";
   const country = me.workspace.country || "";
+  const [clockNow, setClockNow] = React.useState(() => new Date());
+  useInterval(() => setClockNow(new Date()), 30_000);
+  const currentLocalTime = scheduleClock(clockNow, tz);
 
   const [accounts, setAccounts] = React.useState<Account[] | null>(null);
   const [contacts, setContacts] = React.useState<Contact[] | null>(null);
@@ -771,7 +774,10 @@ export default function SchedulePage() {
 
           {/* Timing */}
           <Card>
-            <CardHeader title="When should it send?" description={`Times are in your workspace timezone: ${tz.replace(/_/g, " ")}.`} />
+            <CardHeader
+              title="When should it send?"
+              description={`Times are in your workspace timezone: ${tz.replace(/_/g, " ")} (currently ${currentLocalTime}).`}
+            />
             <div className="space-y-5 px-5 pb-5 sm:px-6 sm:pb-6">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div
@@ -946,11 +952,16 @@ export default function SchedulePage() {
                         </div>
                       </div>
                       <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 text-[14px] leading-relaxed sm:p-4">
-                        <div className="text-ink-mute">Sends</div>
+                        <div className="text-ink-mute">Scheduled for</div>
                         <div className="mt-1 font-semibold text-ink">
                           {whenUtc && whenInFuture ? formatScheduleTime(whenUtc.toISOString(), tz) : "Pick a future time"}
                         </div>
-                        <div className="mt-0.5 text-[13px] text-ink-mute">{tz.replace(/_/g, " ")}</div>
+                        <div className="mt-0.5 text-[13px] text-ink-mute">
+                          {tz.replace(/_/g, " ")} · now {currentLocalTime}
+                        </div>
+                        <div className="mt-1 text-[12.5px] text-ink-mute">
+                          Defaults to about an hour from now.
+                        </div>
                       </div>
                     </div>
                   </div>
