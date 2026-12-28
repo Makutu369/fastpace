@@ -79,7 +79,7 @@ function metadataSummary(metadata: Record<string, unknown> | null | undefined): 
 export default function SettingsPage() {
   const { me, refresh } = useWorkspace();
   const toast = useToast();
-  const tz = me.workspace.timezone || "Africa/Lagos";
+  const tz = me.workspace.timezone || "UTC";
   const canManage = me.role === "owner" || me.role === "admin";
   const isOwner = me.role === "owner";
 
@@ -282,7 +282,6 @@ export default function SettingsPage() {
   return (
     <div className="space-y-7">
       <PageHeader
-        eyebrow="Settings"
         title="Workspace settings"
         description="Your workspace details, who's on the team, and a record of important actions."
       />
@@ -313,7 +312,7 @@ export default function SettingsPage() {
             <Field
               label="Timezone"
               htmlFor="ws-timezone"
-              hint="Scheduled messages are shown in this timezone. The workspace country for phone formatting is fixed when the workspace is created."
+              hint="Detected from your location when the workspace was created. You can change the timezone used for scheduling here."
             >
               <Select
                 id="ws-timezone"
@@ -341,13 +340,13 @@ export default function SettingsPage() {
               </Select>
             </Field>
             {workspaceError ? (
-              <div className="rounded-xl border border-[#f3c9c4] bg-danger-soft px-3.5 py-2.5 text-[12.5px] font-medium text-[#8f1c13]" role="alert">
+              <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] font-medium text-[#fecaca]" role="alert">
                 {workspaceError}
               </div>
             ) : null}
             {canManage ? (
               <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-mute">
+                <span className="inline-flex items-center gap-1.5 text-[14px] text-ink-mute">
                   <Globe2 className="size-3.5" /> Current: {timezoneLabel(me.workspace.timezone)}
                 </span>
                 <Button type="submit" loading={savingWorkspace} disabled={!hasWorkspaceChanges || savingWorkspace}>
@@ -357,8 +356,8 @@ export default function SettingsPage() {
               </div>
             ) : null}
           </form>
-          <div className="border-t border-line-soft bg-paper/50 px-5 py-3.5 text-[12px] text-ink-mute sm:px-6">
-            Plan: <span className="font-semibold text-ink">{me.plan.name}</span> · Workspace ID: <span className="font-mono text-[11px]">{me.workspace.id}</span>
+          <div className="border-t border-line-soft bg-paper/50 px-5 py-3.5 text-[14px] text-ink-mute sm:px-6">
+            Plan: <span className="font-semibold text-ink">{me.plan.name}</span> · Workspace ID: <span className="font-mono text-[13px]">{me.workspace.id}</span>
           </div>
         </Card>
 
@@ -368,8 +367,8 @@ export default function SettingsPage() {
           <div className="flex items-start gap-3.5 px-5 pb-5 sm:px-6 sm:pb-6">
             <Avatar name={me.user.name || me.user.email} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[14px] font-semibold text-ink">{me.user.name || "No name set"}</div>
-              <div className="truncate text-[13px] text-ink-mute">{me.user.email}</div>
+              <div className="truncate text-[16px] font-semibold text-ink">{me.user.name || "No name set"}</div>
+              <div className="truncate text-[15px] text-ink-mute">{me.user.email}</div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Badge tone={roleTone(me.role)}>{roleLabel(me.role)} in this workspace</Badge>
                 {me.user.emailVerified ? (
@@ -380,13 +379,13 @@ export default function SettingsPage() {
                   <Badge tone="amber">Email not verified</Badge>
                 )}
               </div>
-              <p className="mt-3 text-[12.5px] leading-relaxed text-ink-mute">
+              <p className="mt-3 text-[14.5px] leading-relaxed text-ink-mute">
                 Want a different password? Sign out and use “Forgot password?” on the sign-in page to reset it.
               </p>
             </div>
           </div>
           {me.workspaces.length > 1 ? (
-            <div className="border-t border-line-soft bg-paper/50 px-5 py-3.5 text-[12px] text-ink-mute sm:px-6">
+            <div className="border-t border-line-soft bg-paper/50 px-5 py-3.5 text-[14px] text-ink-mute sm:px-6">
               You belong to {me.workspaces.length} workspaces — switch between them from the sidebar.
             </div>
           ) : null}
@@ -436,14 +435,14 @@ export default function SettingsPage() {
                       <Avatar name={m.name || m.email} />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="truncate text-[14px] font-semibold text-ink">{m.name || m.email.split("@")[0]}</span>
+                          <span className="truncate text-[16px] font-semibold text-ink">{m.name || m.email.split("@")[0]}</span>
                           {isSelf ? (
-                            <Badge tone="slate" className="px-2 py-0 text-[10.5px]">
+                            <Badge tone="slate" className="px-2 py-0 text-[12.5px]">
                               You
                             </Badge>
                           ) : null}
                         </div>
-                        <div className="truncate text-[12.5px] text-ink-mute">{m.email}</div>
+                        <div className="truncate text-[14.5px] text-ink-mute">{m.email}</div>
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pl-12 sm:justify-end sm:pl-0">
@@ -454,7 +453,7 @@ export default function SettingsPage() {
                           disabled={roleUpdatingId === m.id}
                           onChange={(e) => void changeRole(m, e.target.value as "admin" | "member")}
                           wrapperClassName="w-[118px]"
-                          className="h-8 rounded-lg text-[12.5px] font-semibold"
+                          className="h-8 rounded-lg text-[14.5px] font-semibold"
                         >
                           <option value="member">Member</option>
                           <option value="admin">Admin</option>
@@ -473,7 +472,7 @@ export default function SettingsPage() {
                           {isSelf ? "Leave" : "Remove"}
                         </Button>
                       ) : null}
-                      {!canManage ? <span className="text-[12px] text-ink-mute">{roleDescription(m.role)}</span> : null}
+                      {!canManage ? <span className="text-[14px] text-ink-mute">{roleDescription(m.role)}</span> : null}
                     </div>
                   </li>
                 );
@@ -484,12 +483,10 @@ export default function SettingsPage() {
             {canManage ? (
               <div className="border-t border-line-soft bg-paper/40 px-5 py-5 sm:px-6">
                 <div className="mb-3 flex items-center gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-lg bg-brand-soft text-brand-deep">
-                    <MailPlus className="size-4" />
-                  </span>
+                  <MailPlus className="size-4 shrink-0 text-ink-mute" />
                   <div>
-                    <h3 className="text-[14px] font-semibold text-ink">Invite someone to {me.workspace.name}</h3>
-                    <p className="text-[12px] text-ink-mute">They&apos;ll get an email link to join this workspace. Invites expire after 7 days.</p>
+                    <h3 className="text-[16px] font-semibold text-ink">Invite someone to {me.workspace.name}</h3>
+                    <p className="text-[14px] text-ink-mute">They&apos;ll get an email link to join this workspace. Invites expire after 7 days.</p>
                   </div>
                 </div>
                 <form onSubmit={sendInvite} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_150px_auto] sm:items-end" noValidate>
@@ -520,17 +517,17 @@ export default function SettingsPage() {
                     Send invite
                   </Button>
                 </form>
-                <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+                <p className="mt-2 text-[14px] leading-relaxed text-ink-mute">
                   <span className="font-semibold text-ink">{roleLabel(inviteRole)}:</span> {roleDescription(inviteRole)}
                 </p>
                 {inviteError ? (
-                  <div className="mt-3 rounded-xl border border-[#f3c9c4] bg-danger-soft px-3.5 py-2.5 text-[12.5px] font-medium text-[#8f1c13]" role="alert">
+                  <div className="mt-3 rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] font-medium text-[#fecaca]" role="alert">
                     {inviteError}
                   </div>
                 ) : null}
                 {inviteLink ? (
-                  <div className="mt-4 rounded-xl border border-[#c5e5d3] bg-[#e8f4ed] p-3.5">
-                    <div className="flex items-start gap-2 text-[12.5px] leading-relaxed text-[#17603f]">
+                  <div className="mt-4 rounded-xl border border-[#10b981]/30 bg-[#10b981]/14 p-3.5">
+                    <div className="flex items-start gap-2 text-[14.5px] leading-relaxed text-[#a7f3d0]">
                       <Check className="mt-0.5 size-4 shrink-0" />
                       <div>
                         {inviteLink.emailSent ? (
@@ -546,7 +543,7 @@ export default function SettingsPage() {
                       </div>
                     </div>
                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                      <code className="min-w-0 flex-1 break-all rounded-lg border border-[#c5e5d3] bg-white/70 px-2.5 py-1.5 font-mono text-[11.5px] text-ink">
+                      <code className="min-w-0 flex-1 break-all rounded-lg border border-[#10b981]/30 bg-black/30 px-2.5 py-1.5 font-mono text-[13.5px] text-ink">
                         {inviteLink.url}
                       </code>
                       <CopyButton value={inviteLink.url} label="Copy link" variant="secondary" size="sm" />
@@ -556,23 +553,23 @@ export default function SettingsPage() {
 
                 {team.invites.length > 0 ? (
                   <div className="mt-5">
-                    <h4 className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-ink-mute">
+                    <h4 className="text-[14px] font-medium text-ink-mute">
                       Pending invites ({team.invites.length})
                     </h4>
-                    <ul className="mt-2 divide-y divide-line-soft rounded-xl border border-line bg-surface">
+                    <ul className="mt-2 divide-y divide-line-soft rounded-xl border border-white/[0.05] bg-surface">
                       {team.invites.map((inv) => (
                         <li key={inv.id} className="flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-center">
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="truncate text-[13.5px] font-semibold text-ink">{inv.email}</span>
-                              <Badge tone={roleTone(inv.role)} className="px-2 py-0 text-[10.5px]">
+                              <span className="truncate text-[15.5px] font-semibold text-ink">{inv.email}</span>
+                              <Badge tone={roleTone(inv.role)} className="px-2 py-0 text-[12.5px]">
                                 {roleLabel(inv.role)}
                               </Badge>
                             </div>
-                            <div className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] text-ink-mute">
+                            <div className="mt-0.5 inline-flex items-center gap-1 text-[13.5px] text-ink-mute">
                               <Clock3 className="size-3" /> Expires {formatFullDateTime(inv.expiresAt, tz)}
                             </div>
-                            <div className="mt-1 break-all font-mono text-[10.5px] text-ink-mute">{inv.inviteUrl}</div>
+                            <div className="mt-1 break-all font-mono text-[12.5px] text-ink-mute">{inv.inviteUrl}</div>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
                             <CopyButton value={inv.inviteUrl} label="Copy link" size="sm" />
@@ -625,8 +622,8 @@ export default function SettingsPage() {
               <span className="mx-auto flex size-10 items-center justify-center rounded-xl bg-paper text-ink-mute">
                 <Activity className="size-4.5" />
               </span>
-              <p className="mt-2 text-[13.5px] font-medium text-ink">No activity recorded yet</p>
-              <p className="mt-0.5 text-[12.5px] text-ink-mute">Changes to numbers, messages, billing and team members will show up here.</p>
+              <p className="mt-2 text-[15.5px] font-medium text-ink">No activity recorded yet</p>
+              <p className="mt-0.5 text-[14.5px] text-ink-mute">Changes to numbers, messages, billing and team members will show up here.</p>
             </div>
           ) : (
             <ul className="max-h-[420px] divide-y divide-line-soft overflow-y-auto border-t border-line-soft">
@@ -639,16 +636,16 @@ export default function SettingsPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                        <span className="text-[13px] font-semibold text-ink">{auditActionLabel(entry.action)}</span>
-                        <span className="text-[11.5px] text-ink-mute" title={formatFullDateTime(entry.createdAt, tz)}>
+                        <span className="text-[15px] font-semibold text-ink">{auditActionLabel(entry.action)}</span>
+                        <span className="text-[13.5px] text-ink-mute" title={formatFullDateTime(entry.createdAt, tz)}>
                           {formatTimeAgo(entry.createdAt)}
                         </span>
                       </div>
-                      <div className="mt-0.5 text-[12px] text-ink-mute">
+                      <div className="mt-0.5 text-[14px] text-ink-mute">
                         {entry.actorName || entry.actorEmail || "System"}
                         {entry.targetType ? ` · ${entry.targetType.replace(/_/g, " ")}` : ""}
                       </div>
-                      {summary ? <div className="mt-1 break-words text-[11.5px] leading-relaxed text-ink-soft">{summary}</div> : null}
+                      {summary ? <div className="mt-1 break-words text-[13.5px] leading-relaxed text-ink-soft">{summary}</div> : null}
                     </div>
                   </li>
                 );
@@ -658,8 +655,8 @@ export default function SettingsPage() {
         </Card>
       ) : null}
 
-      <div className="flex items-start gap-2.5 rounded-xl border border-line-soft bg-surface/70 px-4 py-3 text-[12px] leading-relaxed text-ink-soft">
-        <Shield className="mt-0.5 size-3.5 shrink-0 text-brand" />
+      <div className="flex items-start gap-2.5 rounded-xl border border-white/[0.05] bg-surface/70 px-4 py-3 text-[14px] leading-relaxed text-ink-soft">
+        <Shield className="mt-0.5 size-3.5 shrink-0 text-brand-bright" />
         <span>
           Roles: <span className="font-semibold text-ink">Owners</span> manage everything including billing and removing admins;{" "}
           <span className="font-semibold text-ink">Admins</span> manage numbers, messages, contacts and invites;{" "}

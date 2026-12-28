@@ -104,16 +104,14 @@ export default function SignupPage() {
         subtitle="We sent you a confirmation link to finish setting up your account."
         side="plain"
         footer={
-          <Link to="/login" className="font-semibold text-brand underline-offset-4 hover:underline">
+          <Link to="/login" className="font-semibold text-brand-bright underline-offset-4 hover:underline">
             Back to log in
           </Link>
         }
       >
-        <div className="rounded-2xl border border-line bg-surface p-6 text-center shadow-card">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-            <MailCheck className="size-6" />
-          </div>
-          <p className="mt-4 text-[14px] leading-relaxed text-ink-soft">
+        <div className="rounded-2xl border border-white/[0.05] bg-surface p-6 text-center shadow-card">
+          <MailCheck className="mx-auto size-7 text-ink-mute" />
+          <p className="mt-4 text-[16px] leading-relaxed text-ink-soft">
             Open the email we sent to <span className="font-semibold text-ink">{email.trim().toLowerCase()}</span> and tap the
             confirmation button. Then log in to finish setting up your workspace.
           </p>
@@ -133,7 +131,7 @@ export default function SignupPage() {
       footer={
         <>
           Already have an account?{" "}
-          <Link to={loginHref} className="font-semibold text-brand underline-offset-4 hover:underline">
+          <Link to={loginHref} className="font-semibold text-brand-bright underline-offset-4 hover:underline">
             Log in
           </Link>
         </>
@@ -141,12 +139,12 @@ export default function SignupPage() {
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {plan && plan !== "free" ? (
-          <div className="rounded-xl border border-[#c5e5d3] bg-[#e8f4ed] px-4 py-2.5 text-[12.5px] font-medium text-[#17603f]">
+          <div className="rounded-xl border border-[#10b981]/30 bg-[#10b981]/14 px-4 py-2.5 text-[14.5px] font-medium text-[#a7f3d0]">
             You picked the <span className="font-bold capitalize">{plan}</span> plan. You can review it after creating your workspace.
           </div>
         ) : null}
         {error ? (
-          <div className="flex items-start gap-2 rounded-xl border border-[#f3c9c4] bg-danger-soft px-4 py-3 text-[13px] text-[#8f1c13]">
+          <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-[15px] text-[#fecaca]">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{error}</div>
@@ -199,7 +197,7 @@ export default function SignupPage() {
           />
         </Field>
 
-        <p className="text-[12px] leading-relaxed text-ink-mute">
+        <p className="text-[14px] leading-relaxed text-ink-mute">
           By creating an account you agree to message only people who expect to hear from your business, and to honour opt-outs.
         </p>
 

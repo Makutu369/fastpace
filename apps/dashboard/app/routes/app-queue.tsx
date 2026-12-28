@@ -147,7 +147,7 @@ export default function QueuePage() {
   const rawTab = searchParams.get("tab");
   const tab: TabKey = TABS.some((t) => t.key === rawTab) ? (rawTab as TabKey) : "upcoming";
   const highlight = searchParams.get("highlight");
-  const tz = me.workspace.timezone || "Africa/Lagos";
+  const tz = me.workspace.timezone || "UTC";
 
   const [items, setItems] = React.useState<ScheduledItem[]>([]);
   const [total, setTotal] = React.useState(0);
@@ -271,7 +271,6 @@ export default function QueuePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Queue"
         title="Scheduled messages"
         description="Everything waiting to send, plus anything that needs your decision. Upcoming messages are sent one at a time, in order, with a safe gap between them."
         actions={
@@ -288,7 +287,7 @@ export default function QueuePage() {
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
+        <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1">
           {TABS.map((t) => {
             const active = t.key === tab;
             return (
@@ -297,13 +296,13 @@ export default function QueuePage() {
                 type="button"
                 onClick={() => selectTab(t.key)}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition",
-                  active ? "bg-ink text-white shadow-sm" : "text-ink-soft hover:bg-paper hover:text-ink",
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[15px] font-semibold transition",
+                  active ? "bg-white text-[#0e0e0e] shadow-sm" : "text-ink-soft hover:bg-white/[0.06] hover:text-ink",
                 )}
               >
                 {t.label}
                 {t.key === "upcoming" && me.usage.pendingScheduled > 0 ? (
-                  <span className={cn("rounded-full px-1.5 py-0.5 text-[10.5px] tabular", active ? "bg-white/15 text-white" : "bg-paper-deep text-ink-soft")}>
+                  <span className={cn("rounded-full px-1.5 py-0.5 text-[12.5px] tabular", active ? "bg-black/10 text-[#0e0e0e]" : "bg-paper-deep text-ink-soft")}>
                     {me.usage.pendingScheduled}
                   </span>
                 ) : null}
@@ -312,7 +311,7 @@ export default function QueuePage() {
           })}
         </div>
         {!loading && !error ? (
-          <span className="text-[12.5px] text-ink-mute">
+          <span className="text-[14.5px] text-ink-mute">
             {total.toLocaleString()} message{total === 1 ? "" : "s"}
             {total > items.length ? ` · showing latest ${items.length}` : ""}
           </span>
@@ -324,7 +323,7 @@ export default function QueuePage() {
           tone="warn"
           title="Some messages are paused because a number is offline"
           action={
-            <Link to="/app/accounts" className={buttonClasses({ variant: "secondary", size: "sm", className: "border-[#f0dcb5] bg-white/70 text-[#7a4605]" })}>
+            <Link to="/app/accounts" className={buttonClasses({ variant: "secondary", size: "sm", className: "border-warn/30 bg-white/[0.06] text-[#fde68a]" })}>
               Reconnect number
             </Link>
           }
@@ -442,41 +441,41 @@ function QueueRow({
   return (
     <li
       id={`item-${item.id}`}
-      className={cn("relative px-4 py-4 transition sm:px-5", highlighted ? "bg-brand-soft/25 ring-2 ring-inset ring-brand/35" : "hover:bg-paper/40")}
+      className={cn("relative px-4 py-4 transition sm:px-5", highlighted ? "bg-brand-soft/25 ring-2 ring-inset ring-brand-bright/45" : "hover:bg-paper/40")}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
         <button
           type="button"
           onClick={onOpen}
-          className="flex min-w-0 flex-1 items-start gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:gap-4"
+          className="flex min-w-0 flex-1 items-start gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 sm:gap-4"
         >
           <div className="w-[82px] shrink-0 pt-0.5">
-            <div className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-brand">{scheduleDayLabel(item.scheduledFor, tz)}</div>
-            <div className="mt-0.5 flex items-center gap-1 text-[13.5px] font-semibold text-ink tabular">
+            <div className="text-[13.5px] font-medium text-ink-mute">{scheduleDayLabel(item.scheduledFor, tz)}</div>
+            <div className="mt-0.5 flex items-center gap-1 text-[15.5px] font-semibold text-ink tabular">
               <Clock3 className="size-3.5 text-ink-mute" />
               {scheduleClock(item.scheduledFor, tz)}
             </div>
-            <div className="mt-1 text-[11px] text-ink-mute">created {formatTimeAgo(item.createdAt)}</div>
+            <div className="mt-1 text-[13px] text-ink-mute">created {formatTimeAgo(item.createdAt)}</div>
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="truncate text-[14px] font-semibold text-ink">{recipient}</span>
-              {item.contactName ? <span className="text-[12px] text-ink-mute">{displayPhone(item.toPhone)}</span> : null}
-              {item.source === "api" ? <Badge tone="slate" className="px-1.5 py-0 text-[10px]">API</Badge> : null}
+              <span className="truncate text-[16px] font-semibold text-ink">{recipient}</span>
+              {item.contactName ? <span className="text-[14px] text-ink-mute">{displayPhone(item.toPhone)}</span> : null}
+              {item.source === "api" ? <Badge tone="slate" className="px-1.5 py-0 text-[12px]">API</Badge> : null}
             </div>
-            <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink-soft">
+            <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink-soft">
               {item.body || (item.mediaKind ? `[${item.mediaKind} attachment]` : "—")}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               {item.mediaFilename ? <MediaChip filename={item.mediaFilename} kind={item.mediaKind} size={item.mediaSize} /> : null}
-              <span className="inline-flex items-center gap-1 text-[11.5px] text-ink-mute">
+              <span className="inline-flex items-center gap-1 text-[13.5px] text-ink-mute">
                 <Smartphone className="size-3" /> {item.accountLabel || "WhatsApp"}
               </span>
             </div>
             {note ? (
               <div
                 className={cn(
-                  "mt-2 flex items-start gap-1.5 text-[12px] leading-snug",
+                  "mt-2 flex items-start gap-1.5 text-[14px] leading-snug",
                   note.tone === "danger" ? "text-danger" : note.tone === "warn" ? "text-warn" : "text-ink-mute",
                 )}
               >
@@ -511,7 +510,7 @@ function QueueRow({
             <button
               type="button"
               onClick={onOpen}
-              className="rounded-lg px-2 py-1 text-[12px] font-semibold text-brand transition hover:bg-brand-soft/60"
+              className="rounded-full px-2.5 py-1 text-[14px] font-semibold text-brand-bright transition hover:bg-brand-soft/60"
             >
               Details
             </button>
@@ -572,15 +571,15 @@ function MessageDetailModal({
       }
     >
       <div className="space-y-5">
-        <div className="rounded-xl border border-line bg-paper/60 p-4">
+        <div className="rounded-xl border border-white/[0.05] bg-paper/60 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-ink-mute">Message</span>
+            <span className="text-[14px] font-medium text-ink-mute">Message</span>
             <StatusBadge status={item.status} kind="scheduled" />
           </div>
           {item.body ? (
-            <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-ink">{item.body}</p>
+            <p className="whitespace-pre-wrap break-words text-[16px] leading-relaxed text-ink">{item.body}</p>
           ) : (
-            <p className="text-[13px] italic text-ink-mute">No text — attachment only.</p>
+            <p className="text-[15px] italic text-ink-mute">No text — attachment only.</p>
           )}
           {item.mediaFilename ? (
             <div className="mt-3">
@@ -599,7 +598,7 @@ function MessageDetailModal({
         <dl>
           <DetailRow label="Scheduled for">
             {formatScheduleTime(item.scheduledFor, tz)}
-            <span className="block text-[11.5px] text-ink-mute">{formatFullDateTime(item.scheduledFor, tz)}</span>
+            <span className="block text-[13.5px] text-ink-mute">{formatFullDateTime(item.scheduledFor, tz)}</span>
           </DetailRow>
           <DetailRow label="Sending from">{item.accountLabel || "WhatsApp number"}{item.accountStatus ? ` (${item.accountStatus.replace(/_/g, " ")})` : ""}</DetailRow>
           <DetailRow label="Recipient">{recipient}{item.contactName ? ` · ${displayPhone(item.toPhone)}` : ""}</DetailRow>
@@ -621,7 +620,7 @@ function MessageDetailModal({
           <DetailRow label="Created">{formatFullDateTime(item.createdAt, tz)} · {formatTimeAgo(item.createdAt)}</DetailRow>
           {item.contactId ? (
             <DetailRow label="Actions">
-              <Link to={`/app/schedule?contactId=${item.contactId}`} className="font-semibold text-brand hover:underline">
+              <Link to={`/app/schedule?contactId=${item.contactId}`} className="font-semibold text-brand-bright hover:underline">
                 Schedule a similar message
               </Link>
             </DetailRow>

@@ -64,25 +64,25 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={item.id}
             role={item.tone === "error" ? "alert" : "status"}
             className={cn(
-              "pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] font-medium leading-snug shadow-pop animate-pop-in",
-              item.tone === "success" && "border-brand-deep/40 bg-ink text-white",
-              item.tone === "error" && "border-danger-deep bg-danger text-white",
-              item.tone === "info" && "border-ink/20 bg-surface text-ink",
+              "pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-2xl border px-4 py-3 text-[15.5px] font-medium leading-snug shadow-pop animate-pop-in backdrop-blur-xl",
+              item.tone === "success" && "border-[#682ee1]/50 bg-[#1a1919]/95 text-white",
+              item.tone === "error" && "border-danger/45 bg-[#2a1215]/95 text-[#fecaca]",
+              item.tone === "info" && "border-white/15 bg-surface-raised/95 text-white",
             )}
           >
             {item.tone === "success" ? (
               <CheckCircle2 className="mt-0.5 size-4.5 shrink-0 text-lime" aria-hidden />
             ) : item.tone === "error" ? (
-              <AlertTriangle className="mt-0.5 size-4.5 shrink-0" aria-hidden />
+              <AlertTriangle className="mt-0.5 size-4.5 shrink-0 text-danger" aria-hidden />
             ) : (
-              <Info className="mt-0.5 size-4.5 shrink-0 text-brand" aria-hidden />
+              <Info className="mt-0.5 size-4.5 shrink-0 text-brand-bright" aria-hidden />
             )}
             <span className="min-w-0 flex-1">{item.message}</span>
             <button
               type="button"
               onClick={() => dismiss(item.id)}
               aria-label="Dismiss notification"
-              className="-mr-1 rounded-md p-0.5 opacity-60 transition hover:opacity-100"
+              className="-mr-1 rounded-full p-0.5 opacity-60 transition hover:opacity-100"
             >
               <X className="size-3.5" />
             </button>

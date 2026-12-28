@@ -19,7 +19,6 @@ import {
   displayPhone,
   formatTimeAgo,
   greetingForNow,
-  longDateNow,
   scheduleClock,
   scheduleDayLabel,
 } from "~/lib/format";
@@ -115,7 +114,6 @@ export default function OverviewPage() {
   return (
     <div className="space-y-7">
       <PageHeader
-        eyebrow={longDateNow(tz)}
         title={`${greeting}, ${firstName}.`}
         description="Here's what's happening with your WhatsApp queue today."
         actions={
@@ -165,20 +163,20 @@ export default function OverviewPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="kicker uppercase">Messages this month</div>
+            <div className="text-[14.5px] font-medium text-ink-soft">Messages this month</div>
             <Inbox className="size-4 text-ink-mute/70" />
           </div>
           <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-[32px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
+            <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
               {quota.monthly.used.toLocaleString()}
             </span>
-            <span className="text-[13px] font-medium text-ink-mute tabular">/ {quota.monthly.limit.toLocaleString()}</span>
+            <span className="text-[15px] font-medium text-ink-mute tabular">/ {quota.monthly.limit.toLocaleString()}</span>
           </div>
           <UsageMeter used={quota.monthly.used} limit={quota.monthly.limit} className="mt-4" showLabel={false} />
-          <div className="mt-2.5 flex items-center justify-between text-[12px] text-ink-mute">
+          <div className="mt-2.5 flex items-center justify-between text-[14px] text-ink-mute">
             <span>{quota.monthly.remaining.toLocaleString()} left on {plan.name}</span>
             {plan.code === "free" ? (
-              <Link to="/app/billing" className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+              <Link to="/app/billing" className="font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright">
                 Upgrade
               </Link>
             ) : null}
@@ -187,23 +185,23 @@ export default function OverviewPage() {
 
         <Card className="p-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="kicker uppercase">In the queue</div>
+            <div className="text-[14.5px] font-medium text-ink-soft">In the queue</div>
             <CalendarClock className="size-4 text-ink-mute/70" />
           </div>
           <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-[32px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
+            <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
               {counts.upcoming.toLocaleString()}
             </span>
-            <span className="text-[13px] font-medium text-ink-mute">waiting</span>
+            <span className="text-[15px] font-medium text-ink-mute">waiting</span>
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-mute">
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-mute">
             <span>{counts.scheduled} scheduled</span>
             {counts.processing > 0 ? <span className="text-warn">{counts.processing} sending</span> : null}
             {counts.paused > 0 ? <span className="text-warn">{counts.paused} paused</span> : null}
           </div>
           <Link
             to="/app/queue"
-            className="mt-2.5 inline-flex items-center gap-1 text-[12px] font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+            className="mt-2.5 inline-flex items-center gap-1 text-[14px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
           >
             Open queue <ArrowRight className="size-3" />
           </Link>
@@ -211,21 +209,21 @@ export default function OverviewPage() {
 
         <Card className="p-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="kicker uppercase">Delivered</div>
+            <div className="text-[14.5px] font-medium text-ink-soft">Delivered</div>
             <CheckCheck className="size-4 text-ink-mute/70" />
           </div>
           <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-[32px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
+            <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
               {counts.delivered.toLocaleString()}
             </span>
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-mute">
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-mute">
             <span>{counts.sentThisMonth} sent this month</span>
             <span>{counts.read} read</span>
           </div>
           <Link
             to="/app/history"
-            className="mt-2.5 inline-flex items-center gap-1 text-[12px] font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+            className="mt-2.5 inline-flex items-center gap-1 text-[14px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
           >
             View history <ArrowRight className="size-3" />
           </Link>
@@ -233,21 +231,21 @@ export default function OverviewPage() {
 
         <Card className="p-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="kicker uppercase">WhatsApp numbers</div>
+            <div className="text-[14.5px] font-medium text-ink-soft">WhatsApp numbers</div>
             <Smartphone className="size-4 text-ink-mute/70" />
           </div>
           <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-[32px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
+            <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
               {counts.connectedAccounts}
             </span>
-            <span className="text-[13px] font-medium text-ink-mute tabular">/ {quota.accounts.limit} connected</span>
+            <span className="text-[15px] font-medium text-ink-mute tabular">/ {quota.accounts.limit} connected</span>
           </div>
-          <div className="mt-4 text-[12px] text-ink-mute">
+          <div className="mt-4 text-[14px] text-ink-mute">
             {counts.inboundThisMonth} repl{counts.inboundThisMonth === 1 ? "y" : "ies"} received this month
           </div>
           <Link
             to="/app/accounts"
-            className="mt-2.5 inline-flex items-center gap-1 text-[12px] font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+            className="mt-2.5 inline-flex items-center gap-1 text-[14px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
           >
             Manage numbers <ArrowRight className="size-3" />
           </Link>
@@ -263,7 +261,7 @@ export default function OverviewPage() {
             action={
               <Link
                 to="/app/queue"
-                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+                className="inline-flex items-center gap-1 text-[14.5px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
               >
                 View queue <ArrowRight className="size-3" />
               </Link>
@@ -297,14 +295,14 @@ export default function OverviewPage() {
               action={
                 <Link
                   to="/app/accounts"
-                  className="text-[12.5px] font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+                  className="text-[14.5px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
                 >
                   Manage
                 </Link>
               }
             />
             {data.accounts.length === 0 ? (
-              <div className="border-t border-line-soft px-5 py-5 text-[13px] text-ink-mute">No WhatsApp numbers yet.</div>
+              <div className="border-t border-line-soft px-5 py-5 text-[15px] text-ink-mute">No WhatsApp numbers yet.</div>
             ) : (
               <ul className="divide-y divide-line-soft border-t border-line-soft">
                 {data.accounts.map((a) => (
@@ -313,12 +311,12 @@ export default function OverviewPage() {
                       <span className="relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-ink-soft">
                         <Smartphone className="size-3.5" />
                         {a.status === "connected" ? (
-                          <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-brand" aria-hidden />
+                          <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-lime" aria-hidden />
                         ) : null}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-medium text-ink">{a.label}</div>
-                        <div className="truncate text-[11.5px] text-ink-mute">
+                        <div className="truncate text-[15px] font-medium text-ink">{a.label}</div>
+                        <div className="truncate text-[13.5px] text-ink-mute">
                           {a.phone ? displayPhone(a.phone) : "Phone not set"} · {a.pacingSeconds}s pacing
                         </div>
                       </div>
@@ -337,14 +335,14 @@ export default function OverviewPage() {
               action={
                 <Link
                   to="/app/history"
-                  className="text-[12.5px] font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+                  className="text-[14.5px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
                 >
                   All history
                 </Link>
               }
             />
             {data.recentMessages.length === 0 ? (
-              <div className="border-t border-line-soft px-5 py-6 text-center text-[13px] text-ink-mute">
+              <div className="border-t border-line-soft px-5 py-6 text-center text-[15px] text-ink-mute">
                 Messages you send and replies you receive will show up here.
               </div>
             ) : (
@@ -358,16 +356,16 @@ export default function OverviewPage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-[12.5px] font-medium text-ink">
+                          <span className="truncate text-[14.5px] font-medium text-ink">
                             {inbound ? displayPhone(m.fromPhone || m.toPhone) : displayPhone(m.toPhone)}
                           </span>
-                          <span className="shrink-0 font-mono text-[10px] text-ink-mute">{formatTimeAgo(m.createdAt)}</span>
+                          <span className="shrink-0 font-mono text-[12px] text-ink-mute">{formatTimeAgo(m.createdAt)}</span>
                         </div>
-                        <div className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-ink-soft">
+                        <div className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-ink-soft">
                           {m.body || (m.kind && m.kind !== "text" ? `[${m.kind}]` : "—")}
                         </div>
                       </div>
-                      <StatusBadge status={m.status} kind="message" className="mt-0.5 shrink-0 px-1.5 py-0 text-[10px]" />
+                      <StatusBadge status={m.status} kind="message" className="mt-0.5 shrink-0 px-1.5 py-0 text-[12px]" />
                     </li>
                   );
                 })}
@@ -389,33 +387,33 @@ function UpcomingRow({ item, tz }: { item: ScheduledItem; tz: string }) {
         className="flex items-center gap-4 px-5 py-3.5 transition hover:bg-paper"
       >
         <div className="w-[82px] shrink-0">
-          <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-ink-mute">
+          <div className="text-[13px] font-medium text-ink-mute">
             {scheduleDayLabel(item.scheduledFor, tz)}
           </div>
-          <div className="mt-1 flex items-center gap-1 font-mono text-[11.5px] font-medium text-ink tabular">
+          <div className="mt-1 flex items-center gap-1 font-mono text-[13.5px] font-medium text-ink tabular">
             <Clock3 className="size-3 text-ink-mute" />
             {scheduleClock(item.scheduledFor, tz)}
           </div>
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="truncate text-[13px] font-medium text-ink">{recipient}</span>
-            {item.contactName ? <span className="text-[12px] text-ink-mute">{displayPhone(item.toPhone)}</span> : null}
+            <span className="truncate text-[15px] font-medium text-ink">{recipient}</span>
+            {item.contactName ? <span className="text-[14px] text-ink-mute">{displayPhone(item.toPhone)}</span> : null}
           </div>
-          <div className="mt-0.5 line-clamp-1 text-[12.5px] text-ink-soft">
+          <div className="mt-0.5 line-clamp-1 text-[14.5px] text-ink-soft">
             {item.body || (item.mediaKind ? `[${item.mediaKind} attachment]` : "—")}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {item.mediaFilename ? (
-              <MediaChip filename={item.mediaFilename} kind={item.mediaKind} size={item.mediaSize} className="py-0.5 text-[10.5px]" />
+              <MediaChip filename={item.mediaFilename} kind={item.mediaKind} size={item.mediaSize} className="py-0.5 text-[12.5px]" />
             ) : null}
-            <span className="text-[11px] text-ink-mute">{item.accountLabel || "WhatsApp"}</span>
+            <span className="text-[13px] text-ink-mute">{item.accountLabel || "WhatsApp"}</span>
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           <StatusBadge status={item.status} kind="scheduled" />
           {item.status === "paused" && item.accountStatus !== "connected" ? (
-            <Badge tone="amber" className="px-1.5 py-0 text-[10px]">
+            <Badge tone="amber" className="px-1.5 py-0 text-[12px]">
               Number offline
             </Badge>
           ) : null}
@@ -448,11 +446,11 @@ function OnboardingCard() {
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-7">
         <div>
-          <div className="kicker uppercase">Getting started</div>
-          <h2 className="mt-2 max-w-xl text-[22px] font-semibold leading-[1.15] tracking-[-0.03em] text-ink">
+          <div className="text-[14.5px] font-medium text-ink-soft">Getting started</div>
+          <h2 className="mt-2 max-w-xl text-[26px] font-semibold leading-[1.15] tracking-[-0.03em] text-ink">
             Get your first message scheduled in about five minutes.
           </h2>
-          <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-ink-soft">
+          <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-ink-soft">
             Three quick steps and you&apos;re set. The Starter plan is free and includes 50 messages every month.
           </p>
         </div>
@@ -463,15 +461,15 @@ function OnboardingCard() {
       <ol className="grid divide-y divide-line-soft border-t border-line-soft sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {ONBOARDING_STEPS.map((step) => (
           <li key={step.n} className="p-6">
-            <span className="font-mono text-[11px] text-ink-mute">{step.n}</span>
-            <h3 className="mt-2.5 text-[13.5px] font-semibold text-ink">{step.title}</h3>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-soft">{step.body}</p>
+            <span className="font-mono text-[13px] text-ink-mute">{step.n}</span>
+            <h3 className="mt-2.5 text-[15.5px] font-semibold text-ink">{step.title}</h3>
+            <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-soft">{step.body}</p>
           </li>
         ))}
       </ol>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft bg-paper px-6 py-3 text-[12px] text-ink-mute">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft bg-paper px-6 py-3 text-[14px] text-ink-mute">
         <span>Your first 50 messages every month are on us — no card needed.</span>
-        <Link to="/app/contacts" className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+        <Link to="/app/contacts" className="font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright">
           Or add a contact first →
         </Link>
       </div>

@@ -4,6 +4,8 @@ import {
   CalendarClock,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   Info,
   Paperclip,
@@ -11,7 +13,6 @@ import {
   Send,
   Smartphone,
   Upload,
-  User,
   X,
   Zap,
 } from "lucide-react";
@@ -23,16 +24,16 @@ import type { Account, Contact, MediaAssetInfo, ScheduledItem } from "~/lib/type
 import { displayPhone, formatScheduleTime, previewPhone } from "~/lib/format";
 import {
   defaultScheduleLocal,
+  localInputFromParts,
   quickScheduleLocal,
   quickTimeLabel,
-  utcToZonedInput,
+  zonedParts,
   zonedTimeToUtc,
   type QuickTime,
 } from "~/lib/datetime";
 import { cn, formatBytes, formatNumber, initials, newIdempotencyKey } from "~/lib/utils";
 import {
   Alert,
-  Badge,
   Button,
   Card,
   CardHeader,
@@ -42,7 +43,6 @@ import {
   PageHeader,
   Select,
   StatusBadge,
-  Textarea,
   buttonClasses,
   inputClasses,
 } from "~/components/ui";
@@ -67,8 +67,8 @@ export default function SchedulePage() {
   const [searchParams] = useSearchParams();
   const initialContactId = searchParams.get("contactId") ?? "";
   const initialAccountId = searchParams.get("accountId") ?? "";
-  const tz = me.workspace.timezone || "Africa/Lagos";
-  const country = me.workspace.country || "NG";
+  const tz = me.workspace.timezone || "UTC";
+  const country = me.workspace.country || "";
 
   const [accounts, setAccounts] = React.useState<Account[] | null>(null);
   const [contacts, setContacts] = React.useState<Contact[] | null>(null);
@@ -91,7 +91,12 @@ export default function SchedulePage() {
 
   const [mode, setMode] = React.useState<"later" | "now">("later");
   const [whenLocal, setWhenLocal] = React.useState(() => defaultScheduleLocal(tz));
-  const [consent, setConsent] = React.useState(false);
+  const [calMonth, setCalMonth] = React.useState(() => {
+    const m = /^(\d{4})-(\d{2})/.exec(defaultScheduleLocal(tz));
+    if (m) return { year: Number(m[1]), month: Number(m[2]) };
+    const p = zonedParts(new Date(), tz);
+    return { year: p.year, month: p.month };
+  });
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = React.useState(() => newIdempotencyKey());
@@ -177,7 +182,6 @@ export default function SchedulePage() {
     attachment?.asset.id ?? null,
     mode,
     mode === "later" ? whenLocal : "",
-    consent,
   ]);
   React.useEffect(() => {
     setIdempotencyKey(newIdempotencyKey());
@@ -185,6 +189,53 @@ export default function SchedulePage() {
 
   const whenUtc = React.useMemo(() => (whenLocal ? zonedTimeToUtc(whenLocal, tz) : null), [whenLocal, tz]);
   const whenInFuture = !!whenUtc && whenUtc.getTime() > Date.now() + 5_000;
+
+  const whenMatch = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(whenLocal);
+  const selectedDate = whenMatch
+    ? { year: Number(whenMatch[1]), month: Number(whenMatch[2]), day: Number(whenMatch[3]) }
+    : null;
+  const selectedHour = whenMatch ? Number(whenMatch[4]) : 9;
+  const selectedMinute = whenMatch ? Number(whenMatch[5]) : 0;
+  const nowParts = zonedParts(new Date(), tz);
+  const todayUtc = Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day);
+  const monthLabel = new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(calMonth.year, calMonth.month - 1, 1)));
+  const firstWeekday = (new Date(Date.UTC(calMonth.year, calMonth.month - 1, 1)).getUTCDay() + 6) % 7;
+  const daysInMonth = new Date(Date.UTC(calMonth.year, calMonth.month, 0)).getUTCDate();
+  const calendarDays: (number | null)[] = [
+    ...Array.from({ length: firstWeekday }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+  const prevMonthDisabled =
+    calMonth.year < nowParts.year || (calMonth.year === nowParts.year && calMonth.month <= nowParts.month);
+  const hour12 = selectedHour % 12 || 12;
+  const meridiem = selectedHour >= 12 ? "PM" : "AM";
+  const minuteOptions = Array.from(new Set([...Array.from({ length: 12 }, (_, i) => i * 5), selectedMinute])).sort(
+    (a, b) => a - b,
+  );
+
+  function setWhenDate(year: number, month: number, day: number) {
+    setWhenLocal(localInputFromParts(year, month, day, selectedHour, selectedMinute));
+  }
+  function setWhenTime(hour: number, minute: number) {
+    const d = selectedDate ?? { year: nowParts.year, month: nowParts.month, day: nowParts.day };
+    setWhenLocal(localInputFromParts(d.year, d.month, d.day, hour, minute));
+  }
+  function applyQuickTime(q: QuickTime) {
+    const next = quickScheduleLocal(q, tz);
+    setWhenLocal(next);
+    const m = /^(\d{4})-(\d{2})/.exec(next);
+    if (m) setCalMonth({ year: Number(m[1]), month: Number(m[2]) });
+  }
+  function shiftMonth(delta: number) {
+    setCalMonth((prev) => {
+      const d = new Date(Date.UTC(prev.year, prev.month - 1 + delta, 1));
+      return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };
+    });
+  }
 
   const messagesLimit = me.plan.limits.maxMessagesPerMonth;
   const pendingLimit = me.plan.limits.maxPendingScheduled ?? 25;
@@ -264,10 +315,6 @@ export default function SchedulePage() {
     }
     if (!text.trim() && !attachment) {
       setFormError("Write a message or attach a file before continuing.");
-      return;
-    }
-    if (!consent) {
-      setFormError("Please confirm you have permission to message this person on WhatsApp.");
       return;
     }
     if (mode === "now" && !accountConnected) {
@@ -385,7 +432,6 @@ export default function SchedulePage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Compose"
         title="Schedule a message"
         description="Write it now. Fastpace sends it at the right moment, with human pacing and opt-out protection built in."
         actions={
@@ -418,30 +464,24 @@ export default function SchedulePage() {
           <Card>
             <CardHeader title="Who is it for?" description="Pick a saved contact or type a number. One message at a time keeps things personal." />
             <div className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Send from" htmlFor="account">
-                  <Select id="account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.label} · {a.phone ? displayPhone(a.phone) : "not set"} ({a.status === "connected" ? "Connected" : a.status.replace(/_/g, " ")})
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Sending as">
-                  {selectedAccount ? (
-                    <div className="flex h-10 items-center justify-between gap-2 rounded-lg border border-line bg-paper px-3.5">
-                      <span className="truncate text-[13px] text-ink-soft">{selectedAccount.label}</span>
-                      <StatusBadge status={selectedAccount.status} kind="account" />
-                    </div>
-                  ) : (
-                    <div className="text-[13px] text-ink-mute">No number selected</div>
-                  )}
-                </Field>
-              </div>
+              <Field
+                label="Send from"
+                htmlFor="account"
+                action={selectedAccount ? <StatusBadge status={selectedAccount.status} kind="account" /> : undefined}
+              >
+                <Select id="account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}
+                      {a.phone ? ` · ${displayPhone(a.phone)}` : ""} ·{" "}
+                      {a.status === "connected" ? "Connected" : a.status.replace(/_/g, " ")}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
 
               {!accountConnected && selectedAccount ? (
-                <div className="flex items-start gap-2.5 rounded-lg border border-warn/20 bg-warn-soft px-3.5 py-2.5 text-[12.5px] leading-relaxed text-warn">
+                <div className="flex items-start gap-2.5 rounded-lg border border-warn/20 bg-warn-soft px-3.5 py-2.5 text-[14.5px] leading-relaxed text-warn">
                   <Info className="mt-0.5 size-4 shrink-0" />
                   <div>
                     This number isn&apos;t connected right now. You can still schedule the message — it will pause safely and send once you{" "}
@@ -455,6 +495,48 @@ export default function SchedulePage() {
 
               <Field
                 label="Send to"
+                action={
+                  contacts.length > 0 ? (
+                    <div
+                      className="inline-flex rounded-full border border-white/[0.07] bg-white/[0.03] p-0.5"
+                      role="group"
+                      aria-label="Recipient type"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRecipientMode("contact");
+                          setManualPhone("");
+                        }}
+                        aria-pressed={recipientMode === "contact"}
+                        className={cn(
+                          "inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold transition",
+                          recipientMode === "contact"
+                            ? "bg-white text-[#0e0e0e]"
+                            : "text-ink-mute hover:text-ink",
+                        )}
+                      >
+                        Contact
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRecipientMode("manual");
+                          setSelectedContactId("");
+                        }}
+                        aria-pressed={recipientMode === "manual"}
+                        className={cn(
+                          "inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold transition",
+                          recipientMode === "manual"
+                            ? "bg-white text-[#0e0e0e]"
+                            : "text-ink-mute hover:text-ink",
+                        )}
+                      >
+                        Number
+                      </button>
+                    </div>
+                  ) : undefined
+                }
                 hint={
                   recipientMode === "contact" && selectedContact?.consentSource ? (
                     <>Consent recorded: {selectedContact.consentSource}</>
@@ -482,20 +564,20 @@ export default function SchedulePage() {
                       }}
                       aria-haspopup="listbox"
                       aria-expanded={pickerOpen}
-                      className={cn(inputClasses, "flex h-10 items-center justify-between gap-2.5 text-left", !selectedContact && "text-ink-mute")}
+                      className={cn(inputClasses, "flex h-11.5 items-center justify-between gap-2.5 text-left", !selectedContact && "text-ink-mute")}
                     >
                       {selectedContact ? (
                         <span className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-bold text-brand-deep">
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12px] font-bold text-ink-soft">
                             {initials(selectedContact.name || selectedContact.phone)}
                           </span>
-                          <span className="truncate text-[13.5px] font-medium text-ink">
+                          <span className="truncate text-[15.5px] font-medium text-ink">
                             {selectedContact.name ? `${selectedContact.name} · ` : ""}
                             {displayPhone(selectedContact.phone)}
                           </span>
                         </span>
                       ) : (
-                        <span className="truncate text-[13.5px]">Choose a contact…</span>
+                        <span className="truncate text-[15.5px]">Choose a contact…</span>
                       )}
                       <ChevronDown className="size-4 shrink-0 text-ink-mute" />
                     </button>
@@ -509,7 +591,7 @@ export default function SchedulePage() {
                               value={contactQuery}
                               onChange={(e) => setContactQuery(e.target.value)}
                               placeholder="Search contacts by name or number"
-                              className={cn(inputClasses, "h-9 pl-9 text-[13px]")}
+                              className={cn(inputClasses, "h-9 pl-9 text-[15px]")}
                             />
                           </div>
                         </div>
@@ -528,92 +610,52 @@ export default function SchedulePage() {
                                     setPickerOpen(false);
                                   }}
                                   className={cn(
-                                    "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition",
-                                    c.optedOut ? "cursor-not-allowed opacity-55" : "hover:bg-paper",
-                                    active && "bg-brand-soft/60",
+                                    "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[15px] transition",
+                                    c.optedOut ? "cursor-not-allowed opacity-55" : "hover:bg-white/[0.06]",
+                                    active && "bg-white/[0.08]",
                                   )}
                                 >
-                                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-paper-deep text-[11px] font-bold text-ink-soft">
+                                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-paper-deep text-[13px] font-bold text-ink-soft">
                                     {initials(c.name || c.phone)}
                                   </span>
                                   <span className="min-w-0 flex-1">
                                     <span className="block truncate font-medium text-ink">{c.name || displayPhone(c.phone)}</span>
-                                    <span className="block truncate text-[11.5px] text-ink-mute">
+                                    <span className="block truncate text-[13.5px] text-ink-mute">
                                       {displayPhone(c.phone)}
                                       {c.optedOut ? " · opted out" : ""}
                                     </span>
                                   </span>
-                                  {active ? <Check className="size-4 shrink-0 text-brand" /> : null}
+                                  {active ? <Check className="size-4 shrink-0 text-white" /> : null}
                                 </button>
                               </li>
                             );
                           })}
                           {filteredContacts.length === 0 ? (
-                            <li className="px-3 py-5 text-center text-[12.5px] text-ink-mute">
+                            <li className="px-3 py-5 text-center text-[14.5px] text-ink-mute">
                               No contacts match “{contactQuery}”. Try a different search or enter the number manually.
                             </li>
                           ) : null}
                         </ul>
-                        <div className="border-t border-line-soft p-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRecipientMode("manual");
-                              setPickerOpen(false);
-                              setSelectedContactId("");
-                            }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-semibold text-brand transition hover:bg-paper"
-                          >
-                            <User className="size-3.5" /> Enter a phone number manually
-                          </button>
-                        </div>
                       </div>
                     ) : null}
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    <div className="flex gap-2">
-                      <Input
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="off"
-                        placeholder={country === "NG" ? "e.g. 0803 123 4567 or +234…" : "e.g. +1 555 123 4567"}
-                        value={manualPhone}
-                        onChange={(e) => setManualPhone(e.target.value)}
-                      />
-                      {contacts.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="shrink-0"
-                          onClick={() => {
-                            setRecipientMode("contact");
-                            setManualPhone("");
-                          }}
-                        >
-                          Contacts
-                        </Button>
-                      ) : null}
-                    </div>
+                    <Input
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="off"
+                      placeholder={country === "NG" ? "e.g. 0803 123 4567" : "e.g. +1 555 123 4567"}
+                      value={manualPhone}
+                      onChange={(e) => setManualPhone(e.target.value)}
+                    />
                     {manualPhone.trim() && !normalizedManual ? (
-                      <p className="text-[12px] text-ink-mute">Keep typing — we&apos;ll format the number as you go.</p>
+                      <p className="text-[14px] text-ink-mute">Keep typing — we&apos;ll format the number as you go.</p>
                     ) : null}
                   </div>
                 )}
               </Field>
 
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-paper px-3.5 py-3 text-[13px] leading-relaxed text-ink-soft">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-line accent-[#0e7a53]"
-                />
-                <span>
-                  I have this person&apos;s permission to message them on WhatsApp, and I&apos;ll honour it if they reply STOP or ask me to
-                  stop. Fastpace stores the opt-out and cancels anything pending for them.
-                </span>
-              </label>
             </div>
           </Card>
 
@@ -621,20 +663,9 @@ export default function SchedulePage() {
           <Card>
             <CardHeader
               title="Write your message"
-              description="Text plus one attachment — like a receipt, photo or menu."
-              action={<span className="text-[11.5px] tabular text-ink-mute">{text.length} / 4096</span>}
+              description="Text plus an optional photo or file — like a receipt or menu."
             />
-            <div className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
-              <Textarea
-                aria-label="Message text"
-                placeholder="Hi Ada, your order is ready for pickup. We close at 6 PM today."
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                maxLength={4096}
-                rows={5}
-                className="min-h-[132px]"
-              />
-
+            <div className="px-5 pb-5 sm:px-6 sm:pb-6">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -644,156 +675,295 @@ export default function SchedulePage() {
                 aria-label="Attach a file"
               />
 
-              {attachment ? (
-                <div className="flex items-center gap-3 rounded-lg border border-line bg-paper p-3">
-                  {attachment.previewUrl ? (
-                    <img
-                      src={attachment.previewUrl}
-                      alt={attachment.asset.filename}
-                      className="size-14 shrink-0 rounded-lg border border-line object-cover"
-                    />
-                  ) : (
-                    <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft">
-                      <MediaKindIcon kind={attachment.asset.kind} className="size-5" />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13.5px] font-semibold text-ink">{attachment.asset.filename}</div>
-                    <div className="mt-0.5 text-[12px] text-ink-mute">
-                      {attachment.asset.kind} · {formatBytes(attachment.asset.size)} · uploaded
-                    </div>
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  void handleFile(e.dataTransfer.files?.[0]);
+                }}
+                className={cn(
+                  "rounded-2xl border bg-white/[0.03] transition",
+                  dragging ? "border-white/30 bg-white/[0.06]" : "border-white/[0.07] focus-within:border-white/20",
+                )}
+              >
+                {attachment || uploading ? (
+                  <div className="px-3 pt-3">
+                    {attachment ? (
+                      <div className="flex items-center gap-3 rounded-xl bg-white/[0.05] p-2 pr-2.5">
+                        {attachment.previewUrl ? (
+                          <img
+                            src={attachment.previewUrl}
+                            alt={attachment.asset.filename}
+                            className="size-12 shrink-0 rounded-lg object-cover"
+                          />
+                        ) : (
+                          <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-ink-soft">
+                            <MediaKindIcon kind={attachment.asset.kind} className="size-5" />
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[15px] font-semibold text-ink">{attachment.asset.filename}</div>
+                          <div className="mt-0.5 text-[13.5px] text-ink-mute">{formatBytes(attachment.asset.size)}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={removeAttachment}
+                          aria-label="Remove attachment"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
+                        >
+                          <X className="size-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2.5 px-1 py-1 text-[14px] text-ink-mute">
+                        <span className="size-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+                        Uploading…
+                      </div>
+                    )}
                   </div>
+                ) : null}
+
+                <textarea
+                  aria-label="Message text"
+                  placeholder="Hi Ada, your order is ready for pickup. We close at 6 PM today."
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  maxLength={4096}
+                  rows={5}
+                  className="block min-h-[132px] w-full resize-none bg-transparent px-4 pt-4 pb-2 text-[16px] leading-relaxed text-ink placeholder:text-ink-mute/70 focus:outline-none"
+                />
+
+                <div className="flex items-center justify-between gap-2 px-3 pb-3">
                   <button
                     type="button"
-                    onClick={removeAttachment}
-                    aria-label="Remove attachment"
-                    className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-mute transition hover:bg-ink/5 hover:text-danger"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading || !!attachment}
+                    aria-label="Attach a file"
+                    title="Attach a photo or file"
+                    className="flex size-9 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <X className="size-4" />
+                    {uploading ? (
+                      <span className="size-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+                    ) : (
+                      <Paperclip className="size-[18px]" />
+                    )}
                   </button>
+                  <span className="pr-1 text-[13.5px] tabular text-ink-mute">{text.length} / 4096</span>
                 </div>
-              ) : (
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragging(false);
-                    void handleFile(e.dataTransfer.files?.[0]);
-                  }}
-                  className={cn(
-                    "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-5 text-center transition",
-                    dragging ? "border-brand bg-brand-soft/60" : "border-line bg-paper",
-                  )}
-                >
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={uploading}
-                      className={buttonClasses({ variant: "secondary", size: "sm" })}
-                    >
-                      {uploading ? <span className="size-3.5 animate-spin rounded-full border-2 border-brand/25 border-t-brand" /> : <Paperclip className="size-3.5" />}
-                      {uploading ? "Uploading…" : "Attach a file"}
-                    </button>
-                    <span className="hidden text-[12.5px] text-ink-mute sm:inline">or drop it here</span>
-                  </div>
-                  <p className="text-[11.5px] leading-relaxed text-ink-mute">
-                    Image up to 5 MB · video or audio up to 16 MB · document up to 20 MB. One attachment per message.
-                  </p>
-                </div>
-              )}
+              </div>
 
               {uploadError ? (
-                <p className="flex items-start gap-1.5 text-[12.5px] font-medium text-danger" role="alert">
+                <p className="mt-2 flex items-start gap-1.5 text-[14.5px] font-medium text-danger" role="alert">
                   <Info className="mt-0.5 size-3.5 shrink-0" /> {uploadError}
                 </p>
               ) : null}
+
+              <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
+                Image up to 5 MB · video or audio up to 16 MB · document up to 20 MB. One attachment per message.
+              </p>
             </div>
           </Card>
 
           {/* Timing */}
           <Card>
             <CardHeader title="When should it send?" description={`Times are in your workspace timezone: ${tz.replace(/_/g, " ")}.`} />
-            <div className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setMode("later")}
-                  className={cn(
-                    "flex items-start gap-2.5 rounded-lg border p-3 text-left transition",
-                    mode === "later" ? "border-brand/40 bg-brand-soft" : "border-line hover:border-ink/20",
-                  )}
+            <div className="space-y-5 px-5 pb-5 sm:px-6 sm:pb-6">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                  className="inline-flex w-full rounded-full border border-white/[0.07] bg-white/[0.03] p-1 sm:w-auto"
+                  role="group"
+                  aria-label="When to send"
                 >
-                  <CalendarClock className={cn("mt-0.5 size-4.5 shrink-0", mode === "later" ? "text-brand" : "text-ink-mute")} />
-                  <span>
-                    <span className="block text-[13.5px] font-semibold text-ink">Schedule for later</span>
-                    <span className="mt-0.5 block text-[12px] leading-snug text-ink-mute">Pick the exact day and time</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  disabled={!accountConnected}
-                  onClick={() => setMode("now")}
-                  className={cn(
-                    "flex items-start gap-2.5 rounded-lg border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-55",
-                    mode === "now" ? "border-brand/40 bg-brand-soft" : "border-line hover:border-ink/20",
-                  )}
-                >
-                  <Zap className={cn("mt-0.5 size-4.5 shrink-0", mode === "now" ? "text-brand" : "text-ink-mute")} />
-                  <span>
-                    <span className="block text-[13.5px] font-semibold text-ink">Send now</span>
-                    <span className="mt-0.5 block text-[12px] leading-snug text-ink-mute">
-                      {accountConnected ? "Starts within a few seconds" : "Needs a connected number"}
-                    </span>
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode("later")}
+                    aria-pressed={mode === "later"}
+                    className={cn(
+                      "inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[15px] font-semibold transition sm:flex-none",
+                      mode === "later" ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
+                    )}
+                  >
+                    <CalendarClock className="size-4" /> Schedule for later
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!accountConnected}
+                    onClick={() => setMode("now")}
+                    aria-pressed={mode === "now"}
+                    className={cn(
+                      "inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[15px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none",
+                      mode === "now" ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
+                    )}
+                  >
+                    <Zap className="size-4" /> Send now
+                  </button>
+                </div>
+                <span className="text-[14px] text-ink-mute">
+                  {mode === "later"
+                    ? "Pick a day and time."
+                    : accountConnected
+                      ? "Starts within a few seconds."
+                      : "Needs a connected number."}
+                </span>
               </div>
 
               {mode === "later" ? (
-                <div className="space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                    <Field label="Date & time" htmlFor="when" error={whenLocal && !whenInFuture ? "Choose a time in the future." : undefined}>
-                      <Input
-                        id="when"
-                        type="datetime-local"
-                        value={whenLocal}
-                        min={utcToZonedInput(new Date(), tz)}
-                        onChange={(e) => setWhenLocal(e.target.value)}
-                        aria-invalid={!whenInFuture}
-                      />
-                    </Field>
-                    <div className="flex flex-wrap gap-1.5 sm:pb-6">
-                      {QUICK_TIMES.map((q) => (
-                        <button
-                          key={q}
-                          type="button"
-                          onClick={() => setWhenLocal(quickScheduleLocal(q, tz))}
-                          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink-soft transition hover:border-ink/20 hover:bg-paper-deep hover:text-ink"
-                        >
-                          {quickTimeLabel(q)}
-                        </button>
-                      ))}
+                <div className="space-y-4">
+                  <div className="flex flex-wrap gap-2">
+                    {QUICK_TIMES.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => applyQuickTime(q)}
+                        className="h-9 rounded-full border border-white/[0.07] bg-white/[0.03] px-3.5 text-[14px] font-medium text-ink-soft transition hover:border-white/20 hover:bg-white/[0.07] hover:text-ink"
+                      >
+                        {quickTimeLabel(q)}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
+                    <div
+                      className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 sm:p-4"
+                      role="group"
+                      aria-label="Choose a date"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[15.5px] font-semibold text-ink">{monthLabel}</div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => shiftMonth(-1)}
+                            disabled={prevMonthDisabled}
+                            aria-label="Previous month"
+                            className="flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                          >
+                            <ChevronLeft className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => shiftMonth(1)}
+                            aria-label="Next month"
+                            className="flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-ink"
+                          >
+                            <ChevronRight className="size-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[12.5px] font-medium text-ink-mute">
+                        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+                          <div key={d} className="py-1">
+                            {d}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-1 grid grid-cols-7 gap-1">
+                        {calendarDays.map((day, i) => {
+                          if (!day) return <div key={`blank-${i}`} />;
+                          const cellUtc = Date.UTC(calMonth.year, calMonth.month - 1, day);
+                          const isPast = cellUtc < todayUtc;
+                          const isToday = cellUtc === todayUtc;
+                          const isSelected =
+                            selectedDate?.year === calMonth.year &&
+                            selectedDate?.month === calMonth.month &&
+                            selectedDate?.day === day;
+                          return (
+                            <button
+                              key={`${calMonth.year}-${calMonth.month}-${day}`}
+                              type="button"
+                              disabled={isPast}
+                              onClick={() => setWhenDate(calMonth.year, calMonth.month, day)}
+                              aria-label={`${monthLabel} ${day}`}
+                              aria-pressed={isSelected}
+                              className={cn(
+                                "flex h-9 items-center justify-center rounded-full text-[14px] transition",
+                                isSelected
+                                  ? "bg-white font-semibold text-[#0e0e0e]"
+                                  : isPast
+                                    ? "cursor-not-allowed text-ink-mute/30"
+                                    : cn(
+                                        "text-ink-soft hover:bg-white/[0.08] hover:text-white",
+                                        isToday && "font-semibold text-white",
+                                      ),
+                              )}
+                            >
+                              {day}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex min-w-0 flex-col gap-3">
+                      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 sm:p-4">
+                        <div className="text-[13.5px] font-medium text-ink-mute">Time</div>
+                        <div className="mt-2 grid grid-cols-3 gap-1.5">
+                          <select
+                            aria-label="Hour"
+                            value={hour12}
+                            onChange={(e) => {
+                              const h12 = Number(e.target.value);
+                              setWhenTime((h12 % 12) + (meridiem === "PM" ? 12 : 0), selectedMinute);
+                            }}
+                            className="h-10 w-full min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.04] px-2 text-[14.5px] text-white focus:border-white/20 focus:outline-none [&>option]:bg-[#141414] [&>option]:text-white"
+                          >
+                            {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
+                              <option key={h} value={h}>
+                                {h}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label="Minute"
+                            value={selectedMinute}
+                            onChange={(e) => setWhenTime(selectedHour, Number(e.target.value))}
+                            className="h-10 w-full min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.04] px-2 text-[14.5px] text-white focus:border-white/20 focus:outline-none [&>option]:bg-[#141414] [&>option]:text-white"
+                          >
+                            {minuteOptions.map((m) => (
+                              <option key={m} value={m}>
+                                {String(m).padStart(2, "0")}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label="AM or PM"
+                            value={meridiem}
+                            onChange={(e) => {
+                              const next = e.target.value === "PM" ? "PM" : "AM";
+                              setWhenTime((hour12 % 12) + (next === "PM" ? 12 : 0), selectedMinute);
+                            }}
+                            className="h-10 w-full min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.04] px-2 text-[14.5px] text-white focus:border-white/20 focus:outline-none [&>option]:bg-[#141414] [&>option]:text-white"
+                          >
+                            <option value="AM">AM</option>
+                            <option value="PM">PM</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 text-[14px] leading-relaxed sm:p-4">
+                        <div className="text-ink-mute">Sends</div>
+                        <div className="mt-1 font-semibold text-ink">
+                          {whenUtc && whenInFuture ? formatScheduleTime(whenUtc.toISOString(), tz) : "Pick a future time"}
+                        </div>
+                        <div className="mt-0.5 text-[13px] text-ink-mute">{tz.replace(/_/g, " ")}</div>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 rounded-lg border border-line-soft bg-paper px-3.5 py-2.5 text-[12.5px] text-ink-soft">
-                    <Clock3 className="size-3.5 shrink-0 text-brand" />
-                    {whenUtc && whenInFuture ? (
-                      <span>
-                        Sends <span className="font-semibold text-ink">{formatScheduleTime(whenUtc.toISOString(), tz)}</span>{" "}
-                        <span className="text-ink-mute">({tz.replace(/_/g, " ")})</span>
-                      </span>
-                    ) : (
-                      <span>Pick a future time and we&apos;ll show the exact send time here.</span>
-                    )}
-                  </div>
+
+                  {!whenInFuture ? (
+                    <p className="flex items-center gap-1.5 text-[14px] font-medium text-danger">
+                      <Info className="size-3.5 shrink-0" /> Choose a time in the future.
+                    </p>
+                  ) : null}
                 </div>
               ) : (
-                <div className="flex items-start gap-2.5 rounded-lg border border-line-soft bg-paper px-3.5 py-3 text-[12.5px] leading-relaxed text-ink-soft">
-                  <Send className="mt-0.5 size-3.5 shrink-0 text-brand" />
+                <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3 text-[14.5px] leading-relaxed text-ink-soft">
+                  <Send className="mt-0.5 size-3.5 shrink-0 text-ink-mute" />
                   <span>
                     We&apos;ll queue this the moment you press <span className="font-semibold text-ink">Send now</span>. It normally goes out
                     within a few seconds, after any earlier messages in the queue for {selectedAccount?.label ?? "this number"}.
@@ -804,7 +974,7 @@ export default function SchedulePage() {
           </Card>
 
           {formError ? (
-            <div className="flex items-start gap-2.5 rounded-lg border border-danger/15 bg-danger-soft px-4 py-3 text-[13px] font-medium text-danger" role="alert">
+            <div className="flex items-start gap-2.5 rounded-lg border border-danger/15 bg-danger-soft px-4 py-3 text-[15px] font-medium text-danger" role="alert">
               <Info className="mt-0.5 size-4 shrink-0" />
               <span>{formError}</span>
             </div>
@@ -825,7 +995,7 @@ export default function SchedulePage() {
                 {!submitting ? mode === "now" ? <Send className="size-4" /> : <CalendarClock className="size-4" /> : null}
                 {submitting ? (mode === "now" ? "Starting…" : "Scheduling…") : mode === "now" ? "Send now" : "Schedule message"}
               </Button>
-              <span className="text-center text-[11.5px] text-ink-mute sm:text-right">
+              <span className="text-center text-[13.5px] text-ink-mute sm:text-right">
                 {mode === "now" ? "Sends from " : "Will be sent from "}
                 {selectedAccount?.label ?? "your number"}
               </span>
@@ -835,85 +1005,75 @@ export default function SchedulePage() {
 
         {/* Live preview */}
         <div className="min-w-0 space-y-4 lg:sticky lg:top-6 lg:self-start">
-          <Card className="overflow-hidden">
-            <CardHeader
-              title="Live preview"
-              description="See how the message lands in WhatsApp."
-              action={<Badge tone="lime">Draft</Badge>}
-            />
-            <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-              <div className="overflow-hidden rounded-lg border border-line">
-                <div className="flex items-center gap-2.5 bg-[#0b141a] px-3.5 py-3 text-white">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/15">
-                    <Smartphone className="size-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-semibold">{selectedAccount?.label || "Your business"}</div>
-                    <div className="truncate text-[11px] text-white/70">
-                      {selectedAccount?.phone ? displayPhone(selectedAccount.phone) : "WhatsApp number"}
-                    </div>
-                  </div>
-                </div>
-                <div className="relative min-h-[280px] bg-[#efeae2] p-4">
-                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(11,20,26,0.05)_1px,transparent_1px)] [background-size:18px_18px]" />
-                  <div className="relative">
-                    <div className="mb-3 flex justify-center">
-                      <span className="max-w-full truncate rounded-md bg-[#fdf6e3]/95 px-2.5 py-1 text-[10.5px] font-medium text-[#6b6a63] shadow-sm">
-                        {recipientLabel ? `To ${recipientLabel}` : "Choose a recipient"}
-                      </span>
-                    </div>
-                    {text.trim() || attachment ? (
-                      <div className="ml-auto w-fit max-w-[88%] rounded-lg rounded-tr-sm bg-[#d9fdd3] px-3 py-2 shadow-[0_1px_1px_rgba(0,0,0,0.08)]">
-                        {attachment?.previewUrl ? (
-                          <img
-                            src={attachment.previewUrl}
-                            alt={attachment.asset.filename}
-                            className="mb-1.5 max-h-52 w-full rounded-lg object-cover"
-                          />
-                        ) : attachment ? (
-                          <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-black/5 px-2.5 py-2">
-                            <MediaKindIcon kind={attachment.asset.kind} className="size-5 shrink-0 text-ink-soft" />
-                            <div className="min-w-0">
-                              <div className="truncate text-[12px] font-semibold text-ink">{attachment.asset.filename}</div>
-                              <div className="text-[10.5px] text-ink-mute">{formatBytes(attachment.asset.size)}</div>
-                            </div>
-                          </div>
-                        ) : null}
-                        {text.trim() ? (
-                          <p className="whitespace-pre-wrap break-words text-[13px] leading-snug text-[#111b21]">{text}</p>
-                        ) : null}
-                        <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#667781]">
-                          <span>{previewTime}</span>
-                          <Check className="size-3" />
-                          <Check className="-ml-2 size-3" />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mx-auto mt-10 max-w-[220px] rounded-lg border border-dashed border-[#cfc9bd] bg-white/60 px-4 py-6 text-center text-[12px] leading-relaxed text-[#5f6b63]">
-                        Your message preview will appear here as you type or attach a file.
-                      </div>
-                    )}
-                  </div>
+          <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414] shadow-card">
+            <div className="flex items-center gap-2.5 bg-[#1e1e1e] px-4 py-3.5 text-white">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10">
+                <Smartphone className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15.5px] font-semibold">{selectedAccount?.label || "Your business"}</div>
+                <div className="truncate text-[13px] text-ink-mute">
+                  {selectedAccount?.phone ? displayPhone(selectedAccount.phone) : "WhatsApp number"}
                 </div>
               </div>
             </div>
-          </Card>
+            <div className="relative min-h-[340px] bg-[#171717] p-4">
+              <div className="relative">
+                <div className="mb-3 flex justify-center">
+                  <span className="max-w-full truncate rounded-md bg-white/[0.06] px-2.5 py-1 text-[12.5px] font-medium text-ink-mute">
+                    {recipientLabel ? `To ${recipientLabel}` : "Choose a recipient"}
+                  </span>
+                </div>
+                {text.trim() || attachment ? (
+                  <div className="ml-auto w-fit max-w-[88%] rounded-lg rounded-tr-sm bg-[#2a2a2a] px-3 py-2 shadow-[0_1px_1px_rgba(0,0,0,0.3)]">
+                    {attachment?.previewUrl ? (
+                      <img
+                        src={attachment.previewUrl}
+                        alt={attachment.asset.filename}
+                        className="mb-1.5 max-h-52 w-full rounded-lg object-cover"
+                      />
+                    ) : attachment ? (
+                      <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-black/20 px-2.5 py-2">
+                        <MediaKindIcon kind={attachment.asset.kind} className="size-5 shrink-0 text-white" />
+                        <div className="min-w-0">
+                          <div className="truncate text-[14px] font-semibold text-white">{attachment.asset.filename}</div>
+                          <div className="text-[12.5px] text-ink-mute">{formatBytes(attachment.asset.size)}</div>
+                        </div>
+                      </div>
+                    ) : null}
+                    {text.trim() ? (
+                      <p className="whitespace-pre-wrap break-words text-[15px] leading-snug text-white">{text}</p>
+                    ) : null}
+                    <div className="mt-1 flex items-center justify-end gap-1 text-[12px] text-ink-mute">
+                      <span>{previewTime}</span>
+                      <Check className="size-3" />
+                      <Check className="-ml-2 size-3" />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mx-auto mt-12 max-w-[220px] rounded-lg border border-white/[0.07] bg-white/[0.03] px-4 py-6 text-center text-[14px] leading-relaxed text-ink-mute">
+                    Your message preview will appear here as you type or attach a file.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
 
           <Card className="p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[13px] font-semibold text-ink">Your sending allowance</h3>
-              <Link to="/app/billing" className="text-[12px] font-semibold text-brand hover:underline">
+              <h3 className="text-[15px] font-semibold text-ink">Your sending allowance</h3>
+              <Link to="/app/billing" className="text-[14px] font-semibold text-brand-bright hover:underline">
                 {me.plan.name} plan
               </Link>
             </div>
             <UsageMeter used={me.usage.messagesSent + me.usage.pendingScheduled} limit={messagesLimit} className="mt-3" />
-            <p className="mt-2 text-[12px] leading-relaxed text-ink-mute">
+            <p className="mt-2 text-[14px] leading-relaxed text-ink-mute">
               {formatNumber(remainingMessages)} message{remainingMessages === 1 ? "" : "s"} left this month, including queued ones.{" "}
               {queueFull ? `${formatNumber(pendingLimit)} queued now.` : `${formatNumber(me.usage.pendingScheduled)} of ${formatNumber(pendingLimit)} queue slots used.`}
             </p>
           </Card>
 
-          <div className="flex items-start gap-2.5 rounded-lg border border-line bg-surface px-3.5 py-3 text-[12px] leading-relaxed text-ink-soft">
+          <div className="flex items-start gap-2.5 rounded-lg border border-white/[0.05] bg-surface px-3.5 py-3 text-[14px] leading-relaxed text-ink-soft">
             <Upload className="mt-0.5 size-3.5 shrink-0 text-ink-mute" />
             <span>
               <span className="font-semibold text-ink">Number safety:</span> messages from each number go out one at a time with a{" "}

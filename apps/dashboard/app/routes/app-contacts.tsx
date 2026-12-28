@@ -64,7 +64,7 @@ const EMPTY_FORM: ContactForm = { name: "", phone: "", email: "", consentSource:
 export default function ContactsPage() {
   const { me, refresh } = useWorkspace();
   const toast = useToast();
-  const country = me.workspace.country || "NG";
+  const country = me.workspace.country || "";
 
   const [search, setSearch] = React.useState("");
   const debouncedSearch = useDebounced(search, 300);
@@ -175,7 +175,6 @@ export default function ContactsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Contacts"
         title="People you message"
         description="Save the people you message on WhatsApp, keep track of how they gave consent, and make sure opt-outs are always respected."
         actions={
@@ -198,7 +197,7 @@ export default function ContactsPage() {
           action={
             <Link
               to="/app/billing"
-              className="inline-flex h-8 items-center justify-center rounded-lg border border-[#f0dcb5] bg-white/70 px-3 text-[13px] font-semibold text-[#7a4605] transition hover:bg-white"
+              className="inline-flex h-8 items-center justify-center rounded-full border border-warn/30 bg-white/[0.06] px-3.5 text-[15px] font-semibold text-[#fde68a] transition hover:bg-white/[0.12] hover:text-white"
             >
               View plans
             </Link>
@@ -218,28 +217,28 @@ export default function ContactsPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, phone number or email"
               aria-label="Search contacts"
-              className={cn(inputClasses, "h-10 pl-10 pr-9")}
+              className={cn(inputClasses, "h-11 pl-11 pr-10")}
             />
             {search ? (
               <button
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-mute transition hover:bg-paper hover:text-ink"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-mute transition hover:bg-paper hover:text-ink"
               >
                 <X className="size-3.5" />
               </button>
             ) : null}
           </div>
-          <div className="flex rounded-xl border border-line bg-paper/60 p-1" role="group" aria-label="Filter contacts">
+          <div className="flex h-11 items-center rounded-full border border-white/10 bg-white/[0.04] p-1" role="group" aria-label="Filter contacts">
             {FILTERS.map((f) => (
               <button
                 key={f.key}
                 type="button"
                 onClick={() => setFilter(f.key)}
                 className={cn(
-                  "rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition",
-                  filter === f.key ? "bg-surface text-ink shadow-sm" : "text-ink-mute hover:text-ink",
+                  "inline-flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-semibold transition",
+                  filter === f.key ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
                 )}
               >
                 {f.label}
@@ -249,7 +248,7 @@ export default function ContactsPage() {
         </div>
         <div className="mt-4 border-t border-line-soft pt-3">
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-            <span className="text-[12px] font-medium text-ink-mute">
+            <span className="text-[14px] font-medium text-ink-mute">
               {me.usage.contacts.toLocaleString()} of {formatNumber(maxContacts)} contacts saved on {me.plan.name}
             </span>
             <UsageMeter used={me.usage.contacts} limit={maxContacts} className="w-full sm:max-w-xs" showLabel={false} />
@@ -308,7 +307,7 @@ export default function ContactsPage() {
       ) : (
         <Card className="overflow-hidden">
           {total > contacts.length ? (
-            <div className="flex items-center justify-between gap-2 border-b border-line-soft bg-paper/60 px-5 py-2.5 text-[12px] text-ink-mute">
+            <div className="flex items-center justify-between gap-2 border-b border-line-soft bg-paper/60 px-5 py-2.5 text-[14px] text-ink-mute">
               <span>
                 Showing {contacts.length} of {total.toLocaleString()} — refine your search to find someone specific.
               </span>
@@ -320,28 +319,28 @@ export default function ContactsPage() {
                 <div className="flex min-w-0 flex-1 items-center gap-3.5">
                   <span
                     className={cn(
-                      "flex size-10 shrink-0 items-center justify-center rounded-full text-[12.5px] font-bold",
-                      c.optedOut ? "bg-paper-deep text-ink-mute" : "bg-brand-soft text-brand-deep",
+                      "flex size-10 shrink-0 items-center justify-center rounded-full text-[14.5px] font-bold",
+                      c.optedOut ? "bg-white/[0.06] text-ink-mute" : "bg-white/10 text-ink-soft",
                     )}
                   >
                     {initials(c.name || c.phone)}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="truncate text-[14px] font-semibold text-ink">{c.name || displayPhone(c.phone)}</span>
+                      <span className="truncate text-[16px] font-semibold text-ink">{c.name || displayPhone(c.phone)}</span>
                       {c.optedOut ? (
-                        <Badge tone="red" className="px-2 py-0 text-[10.5px]">
+                        <Badge tone="red" className="px-2 py-0 text-[12.5px]">
                           <BellOff className="size-3" /> Opted out
                         </Badge>
                       ) : null}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-ink-mute">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] text-ink-mute">
                       <span className="tabular">{displayPhone(c.phone)}</span>
                       {c.email ? <span className="truncate">· {c.email}</span> : null}
                       {c.consentSource ? <span className="truncate">· Consent: {c.consentSource}</span> : null}
                     </div>
                     {c.optedOut ? (
-                      <div className="mt-1 text-[11.5px] text-danger/90">
+                      <div className="mt-1 text-[13.5px] text-danger/90">
                         {c.optOutReason || "Opted out"}
                         {c.optedOutAt ? ` · ${formatDateShort(c.optedOutAt)}` : ""}
                       </div>
@@ -360,7 +359,7 @@ export default function ContactsPage() {
                       }
                     }}
                     className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-ink transition hover:bg-paper",
+                      "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[15px] font-semibold text-ink transition hover:bg-paper",
                       c.optedOut && "pointer-events-none opacity-45",
                     )}
                   >
@@ -370,9 +369,9 @@ export default function ContactsPage() {
                     type="button"
                     onClick={() => (c.optedOut ? void toggleOptOut(c) : setOptOutTarget(c))}
                     className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold transition",
+                      "inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[15px] font-semibold transition",
                       c.optedOut
-                        ? "text-brand hover:bg-brand-soft/60"
+                        ? "text-brand-bright hover:bg-brand-soft/60"
                         : "text-ink-mute hover:bg-danger-soft hover:text-danger",
                     )}
                     title={c.optedOut ? "Resubscribe" : "Mark as opted out"}
@@ -384,7 +383,7 @@ export default function ContactsPage() {
                     type="button"
                     onClick={() => setEditing(c)}
                     aria-label={`Edit ${c.name || c.phone}`}
-                    className="inline-flex size-8 items-center justify-center rounded-lg text-ink-mute transition hover:bg-ink/5 hover:text-ink"
+                    className="inline-flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-ink"
                   >
                     <Pencil className="size-3.5" />
                   </button>
@@ -392,7 +391,7 @@ export default function ContactsPage() {
                     type="button"
                     onClick={() => setDeleteTarget(c)}
                     aria-label={`Delete ${c.name || c.phone}`}
-                    className="inline-flex size-8 items-center justify-center rounded-lg text-ink-mute transition hover:bg-danger-soft hover:text-danger"
+                    className="inline-flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-danger-soft hover:text-danger"
                   >
                     <Trash2 className="size-3.5" />
                   </button>
@@ -659,7 +658,7 @@ function ContactFormModal({
           />
         </Field>
         {formError ? (
-          <div className="rounded-xl border border-[#f3c9c4] bg-danger-soft px-3.5 py-2.5 text-[12.5px] font-medium text-[#8f1c13]" role="alert">
+          <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] font-medium text-[#fecaca]" role="alert">
             {formError}
           </div>
         ) : null}

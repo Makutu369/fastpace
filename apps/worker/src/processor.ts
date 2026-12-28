@@ -3,6 +3,7 @@ import type { Database } from "@fastpace/db";
 import * as schema from "@fastpace/db/schema";
 import {
   createGatewayClient,
+  DEFAULT_TIMEZONE,
   DISCONNECTED_RECHECK_SECONDS,
   getMonthRangeUtc,
   JOB_MAX_ATTEMPTS,
@@ -132,7 +133,7 @@ async function insertOutboundMessage(
 }
 
 async function incrementUsage(tx: QueryExecutor, workspaceId: string, timezone: string | null, now: Date) {
-  const { start, end } = getMonthRangeUtc(timezone || "Africa/Lagos", now);
+  const { start, end } = getMonthRangeUtc(timezone || DEFAULT_TIMEZONE, now);
   await tx.execute(sql`
     INSERT INTO usage_counters (workspace_id, period_start, period_end, messages_sent)
     VALUES (${workspaceId}::uuid, ${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, 1)

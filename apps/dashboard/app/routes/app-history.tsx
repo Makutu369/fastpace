@@ -55,7 +55,7 @@ const PAGE_SIZE = 50;
 export default function HistoryPage() {
   const { me } = useWorkspace();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tz = me.workspace.timezone || "Africa/Lagos";
+  const tz = me.workspace.timezone || "UTC";
   const initialDirection = searchParams.get("direction");
   const direction = initialDirection === "inbound" || initialDirection === "outbound" ? initialDirection : "";
 
@@ -156,7 +156,6 @@ export default function HistoryPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="History"
         title="Message history"
         description="Every message you sent and every reply you received, with delivery status from WhatsApp."
         actions={
@@ -177,21 +176,21 @@ export default function HistoryPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by phone number or message text"
               aria-label="Search messages"
-              className={cn(inputClasses, "h-10 pl-10 pr-9")}
+              className={cn(inputClasses, "h-11 pl-11 pr-10")}
             />
             {search ? (
               <button
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-mute transition hover:bg-paper hover:text-ink"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-mute transition hover:bg-paper hover:text-ink"
               >
                 <X className="size-3.5" />
               </button>
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-line bg-paper/60 p-1" role="group" aria-label="Direction">
+            <div className="flex h-11 items-center rounded-full border border-white/10 bg-white/[0.04] p-1" role="group" aria-label="Direction">
               {[
                 { value: "", label: "All" },
                 { value: "outbound", label: "Sent" },
@@ -202,8 +201,8 @@ export default function HistoryPage() {
                   type="button"
                   onClick={() => setDirection(opt.value)}
                   className={cn(
-                    "rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition",
-                    direction === opt.value ? "bg-surface text-ink shadow-sm" : "text-ink-mute hover:text-ink",
+                    "inline-flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-semibold transition",
+                    direction === opt.value ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
                   )}
                 >
                   {opt.label}
@@ -214,7 +213,8 @@ export default function HistoryPage() {
               aria-label="Filter by status"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              wrapperClassName="w-[150px]"
+              wrapperClassName="w-[160px]"
+              className="h-11 text-[15px]"
             >
               {STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -227,7 +227,8 @@ export default function HistoryPage() {
                 aria-label="Filter by number"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                wrapperClassName="w-[170px]"
+                wrapperClassName="w-[180px]"
+                className="h-11 text-[15px]"
               >
                 <option value="">All numbers</option>
                 {accounts.map((a) => (
@@ -240,7 +241,7 @@ export default function HistoryPage() {
           </div>
         </div>
         {filtered ? (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-mute">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[14px] text-ink-mute">
             <span>
               {total.toLocaleString()} message{total === 1 ? "" : "s"}
               {hasFilters ? " match your filters" : ""}
@@ -254,7 +255,7 @@ export default function HistoryPage() {
                   setAccountId("");
                   setDirection("");
                 }}
-                className="font-semibold text-brand hover:underline"
+                className="font-semibold text-brand-bright hover:underline"
               >
                 Clear filters
               </button>
@@ -308,7 +309,7 @@ export default function HistoryPage() {
               action={
                 <Link
                   to="/app/schedule"
-                  className="inline-flex h-9 items-center justify-center rounded-xl bg-brand px-3.5 text-[13px] font-semibold text-white transition hover:bg-brand-deep"
+                  className="inline-flex h-9 items-center justify-center rounded-full bg-white px-4 text-[15px] font-semibold text-[#0e0e0e] transition hover:bg-pink hover:text-white"
                 >
                   Schedule a message
                 </Link>
@@ -319,7 +320,7 @@ export default function HistoryPage() {
       ) : (
         <>
           <Card className="overflow-hidden">
-            <div className="hidden items-center gap-4 border-b border-line-soft bg-paper/60 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-mute lg:flex">
+            <div className="hidden items-center gap-4 border-b border-line-soft bg-paper/60 px-5 py-2.5 text-[14px] font-medium text-ink-mute lg:flex">
               <span className="w-9 shrink-0" />
               <span className="w-[150px] shrink-0">Recipient</span>
               <span className="min-w-0 flex-1">Message</span>
@@ -334,51 +335,46 @@ export default function HistoryPage() {
                     <button
                       type="button"
                       onClick={() => setDetail(m)}
-                      className="flex w-full items-start gap-4 px-5 py-3.5 text-left transition hover:bg-paper/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
+                      className="flex w-full items-start gap-4 px-5 py-3.5 text-left transition hover:bg-paper/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/70"
                     >
-                      <span
-                        className={cn(
-                          "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl",
-                          inbound ? "bg-info-soft text-info" : "bg-brand-soft text-brand-deep",
-                        )}
-                      >
+                      <span className="mt-1 shrink-0 text-ink-mute">
                         {inbound ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}
                       </span>
                       <div className="hidden w-[150px] shrink-0 lg:block">
-                        <div className="truncate text-[13.5px] font-semibold text-ink">
+                        <div className="truncate text-[15.5px] font-semibold text-ink">
                           {inbound ? displayPhone(m.fromPhone || m.toPhone) : displayPhone(m.toPhone)}
                         </div>
-                        <div className="mt-0.5 text-[11.5px] text-ink-mute">
+                        <div className="mt-0.5 text-[13.5px] text-ink-mute">
                           {inbound ? "Replied" : `From ${m.accountLabel || "WhatsApp"}`}
                         </div>
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 lg:hidden">
-                          <span className="truncate text-[13px] font-semibold text-ink">
+                          <span className="truncate text-[15px] font-semibold text-ink">
                             {inbound ? displayPhone(m.fromPhone || m.toPhone) : displayPhone(m.toPhone)}
                           </span>
                         </div>
                         <div className="mt-0.5 flex items-start gap-2 lg:mt-0">
                           {m.kind && m.kind !== "text" ? (
-                            <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-md bg-paper-deep px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-ink-soft">
+                            <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-md bg-paper-deep px-1.5 py-0.5 text-[12.5px] font-semibold uppercase tracking-wide text-ink-soft">
                               <MediaKindIcon kind={m.kind} className="size-3" />
                               {m.kind}
                             </span>
                           ) : null}
-                          <p className="line-clamp-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink-soft">
+                          <p className="line-clamp-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink-soft">
                             {m.body || (m.kind && m.kind !== "text" ? `[${m.kind} attachment]` : "—")}
                           </p>
                         </div>
                         {m.error ? (
-                          <p className="mt-1 text-[12px] font-medium text-danger">{m.error}</p>
+                          <p className="mt-1 text-[14px] font-medium text-danger">{m.error}</p>
                         ) : null}
                       </div>
                       <div className="hidden w-[110px] shrink-0 lg:block">
                         <RowStatus m={m} />
                       </div>
                       <div className="hidden w-[150px] shrink-0 text-right lg:block">
-                        <div className="text-[12.5px] font-medium text-ink-soft tabular">{formatTimeAgo(m.createdAt)}</div>
-                        <div className="mt-0.5 text-[11.5px] text-ink-mute tabular">
+                        <div className="text-[14.5px] font-medium text-ink-soft tabular">{formatTimeAgo(m.createdAt)}</div>
+                        <div className="mt-0.5 text-[13.5px] text-ink-mute tabular">
                           {formatTimeOnly(m.createdAt, tz)}
                         </div>
                       </div>
@@ -390,7 +386,7 @@ export default function HistoryPage() {
           </Card>
 
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-            <span className="text-[12.5px] text-ink-mute">
+            <span className="text-[14.5px] text-ink-mute">
               Showing {rows.length.toLocaleString()} of {total.toLocaleString()}
             </span>
             {rows.length < total ? (
@@ -445,24 +441,24 @@ function MessageDetailModal({
       }
     >
       <div className="space-y-5">
-        <div className="rounded-xl border border-line bg-paper/60 p-4">
+        <div className="rounded-xl border border-white/[0.05] bg-paper/60 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <Badge tone={inbound ? "blue" : "slate"}>{inbound ? "Inbound" : "Outbound"}</Badge>
             <StatusBadge status={message.status} kind="message" />
           </div>
           {message.kind && message.kind !== "text" ? (
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[11.5px] font-semibold uppercase tracking-wide text-ink-soft">
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[13.5px] font-semibold uppercase tracking-wide text-ink-soft">
               <MediaKindIcon kind={message.kind} className="size-3.5" />
               {message.kind} attachment
             </div>
           ) : null}
           {message.body ? (
-            <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-ink">{message.body}</p>
+            <p className="whitespace-pre-wrap break-words text-[16px] leading-relaxed text-ink">{message.body}</p>
           ) : (
-            <p className="text-[13px] italic text-ink-mute">No text content.</p>
+            <p className="text-[15px] italic text-ink-mute">No text content.</p>
           )}
           {message.error ? (
-            <p className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] font-medium text-danger">{message.error}</p>
+            <p className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-[14.5px] font-medium text-danger">{message.error}</p>
           ) : null}
         </div>
 
@@ -492,12 +488,12 @@ function MessageDetailModal({
         </dl>
 
         {message.scheduledMessageId ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-line-soft bg-paper/50 px-4 py-3 text-[12.5px] text-ink-soft">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.05] bg-paper/50 px-4 py-3 text-[14.5px] text-ink-soft">
             <span>Want to send something similar later?</span>
             <Link
               to={`/app/queue?tab=all&highlight=${message.scheduledMessageId}`}
               onClick={onClose}
-              className="font-semibold text-brand hover:underline"
+              className="font-semibold text-brand-bright hover:underline"
             >
               View in queue
             </Link>

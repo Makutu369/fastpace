@@ -86,7 +86,6 @@ export default function AccountsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="WhatsApp numbers"
         title="Your WhatsApp numbers"
         description="Link your business numbers by scanning a QR code with WhatsApp — just like WhatsApp Web. Messages send from your own number, with pacing and opt-out protection built in."
         actions={
@@ -109,7 +108,7 @@ export default function AccountsPage() {
           tone="info"
           title={`Your ${me.plan.name} plan includes ${formatNumber(maxAccounts)} WhatsApp number${maxAccounts === 1 ? "" : "s"}`}
           action={
-            <Link to="/app/billing" className={buttonClasses({ variant: "secondary", size: "sm", className: "border-[#c9dcfa] bg-white/70 text-[#153f86]" })}>
+            <Link to="/app/billing" className={buttonClasses({ variant: "secondary", size: "sm", className: "border-info/30 bg-white/[0.06] text-[#c7d2fe]" })}>
               View plans
             </Link>
           }
@@ -163,12 +162,10 @@ export default function AccountsPage() {
 
       <Card className="p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-deep">
-            <ShieldCheck className="size-4.5" />
-          </span>
+          <ShieldCheck className="mt-0.5 size-5 shrink-0 text-ink-mute" />
           <div className="min-w-0">
-            <h2 className="text-[14px] font-semibold text-ink">How we keep your number safe</h2>
-            <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-ink-soft">
+            <h2 className="text-[16px] font-semibold text-ink">How we keep your number safe</h2>
+            <ul className="mt-2 space-y-1.5 text-[15px] leading-relaxed text-ink-soft">
               <li>• Messages from each number go out one at a time, with a pacing gap you control.</li>
               <li>• If your phone goes offline, the queue pauses right away and picks up when you reconnect.</li>
               <li>• Retries are conservative: anything with an unclear outcome is never sent twice automatically.</li>
@@ -180,7 +177,7 @@ export default function AccountsPage() {
 
       <AddAccountModal
         open={addOpen}
-        country={me.workspace.country || "NG"}
+        country={me.workspace.country || ""}
         onClose={() => setAddOpen(false)}
         onCreated={(account) => {
           setAddOpen(false);
@@ -210,13 +207,8 @@ function AccountCard({
   return (
     <Card className="flex flex-col overflow-hidden">
       <div className="flex items-start gap-3.5 p-5">
-        <span
-          className={cn(
-            "relative flex size-11 shrink-0 items-center justify-center rounded-2xl",
-            connected ? "bg-brand-soft text-brand-deep" : needsAttention ? "bg-danger-soft text-danger" : "bg-paper-deep text-ink-soft",
-          )}
-        >
-          <Smartphone className="size-5" />
+        <span className="relative shrink-0">
+          <Smartphone className={cn("size-5", connected ? "text-ink-mute" : needsAttention ? "text-danger" : "text-ink-mute")} />
           <span
             className={cn(
               "absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-surface",
@@ -227,42 +219,42 @@ function AccountCard({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="truncate text-[15px] font-semibold text-ink">{account.label}</h3>
+            <h3 className="truncate text-[17px] font-semibold text-ink">{account.label}</h3>
             <StatusBadge status={account.status} kind="account" />
           </div>
-          <div className="mt-0.5 text-[13px] text-ink-mute tabular">
+          <div className="mt-0.5 text-[15px] text-ink-mute tabular">
             {account.phone ? displayPhone(account.phone) : "No phone number set — you can add it when editing"}
           </div>
         </div>
       </div>
 
       {account.lastError && !connected ? (
-        <div className="mx-5 mb-3 flex items-start gap-2 rounded-xl border border-[#f3c9c4] bg-danger-soft px-3 py-2 text-[12.5px] leading-snug text-[#8f1c13]">
+        <div className="mx-5 mb-3 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[14.5px] leading-snug text-[#fecaca]">
           <Info className="mt-0.5 size-3.5 shrink-0" />
           <span>{account.lastError}</span>
         </div>
       ) : null}
       {account.status === "paused" ? (
-        <div className="mx-5 mb-3 flex items-start gap-2 rounded-xl border border-[#f0dcb5] bg-warn-soft px-3 py-2 text-[12.5px] leading-snug text-[#7a4605]">
+        <div className="mx-5 mb-3 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[14.5px] leading-snug text-[#fde68a]">
           <PauseCircle className="mt-0.5 size-3.5 shrink-0" />
           <span>{account.lastError || "Sending is paused. Scheduled messages will wait until you resume."}</span>
         </div>
       ) : null}
 
-      <dl className="mx-5 grid grid-cols-3 gap-2 rounded-xl border border-line-soft bg-paper/50 p-3 text-center sm:mx-5">
+      <dl className="mx-5 grid grid-cols-3 gap-2 rounded-xl border border-white/[0.05] bg-paper/50 p-3 text-center sm:mx-5">
         <div>
-          <dt className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-mute">Pacing</dt>
-          <dd className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-ink tabular">
+          <dt className="text-[13px] font-medium text-ink-mute">Pacing</dt>
+          <dd className="mt-0.5 inline-flex items-center gap-1 text-[15px] font-semibold text-ink tabular">
             <Clock3 className="size-3.5 text-ink-mute" /> {account.pacingSeconds}s
           </dd>
         </div>
         <div>
-          <dt className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-mute">Last seen</dt>
-          <dd className="mt-0.5 truncate text-[13px] font-semibold text-ink">{account.lastSeenAt ? formatTimeAgo(account.lastSeenAt) : "—"}</dd>
+          <dt className="text-[13px] font-medium text-ink-mute">Last seen</dt>
+          <dd className="mt-0.5 truncate text-[15px] font-semibold text-ink">{account.lastSeenAt ? formatTimeAgo(account.lastSeenAt) : "—"}</dd>
         </div>
         <div>
-          <dt className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-mute">Connected</dt>
-          <dd className="mt-0.5 truncate text-[13px] font-semibold text-ink">{account.connectedAt ? formatTimeAgo(account.connectedAt) : "—"}</dd>
+          <dt className="text-[13px] font-medium text-ink-mute">Connected</dt>
+          <dd className="mt-0.5 truncate text-[15px] font-semibold text-ink">{account.connectedAt ? formatTimeAgo(account.connectedAt) : "—"}</dd>
         </div>
       </dl>
 
@@ -279,7 +271,7 @@ function AccountCard({
           Check status
         </Button>
         {canManage && connected ? (
-          <span className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-medium text-wa">
+          <span className="ml-auto inline-flex items-center gap-1 text-[13.5px] font-medium text-wa">
             <span className="size-1.5 rounded-full bg-wa" aria-hidden /> Live
           </span>
         ) : null}
@@ -396,11 +388,11 @@ function AddAccountModal({
           />
         </Field>
         {formError ? (
-          <div className="rounded-xl border border-[#f3c9c4] bg-danger-soft px-3.5 py-2.5 text-[12.5px] font-medium text-[#8f1c13]" role="alert">
+          <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] font-medium text-[#fecaca]" role="alert">
             {formError}
           </div>
         ) : null}
-        <p className="text-[12px] leading-relaxed text-ink-mute">
+        <p className="text-[14px] leading-relaxed text-ink-mute">
           Next step: scan the QR code from WhatsApp → Linked devices → Link a device. Keep your phone online while linked.
         </p>
       </form>

@@ -6,6 +6,7 @@ import { ApiError, badRequest, conflict, notFound } from "../errors";
 import { randomToken } from "../crypto";
 import { logAudit } from "../services/audit";
 import { getPlan, getWorkspacePlan, getWorkspaceUsage } from "../services/usage";
+import { localizePlanForCountry, localizePlansForCountry } from "../services/pricing";
 import { activatePlan, findPaymentByReference, markPaymentFailed, paystackRequest, setFreePlan } from "../services/billing";
 
 const app = createApp();
@@ -42,13 +43,17 @@ export async function billingSummary(c: AppContext) {
     .from(schema.plans)
     .where(and(eq(schema.plans.isActive, true), eq(schema.plans.isPublic, true)))
     .orderBy(schema.plans.sortOrder);
+  const [pricedPlan, pricedPlans] = await Promise.all([
+    localizePlanForCountry(plan, workspace.country),
+    localizePlansForCountry(allPlans, workspace.country),
+  ]);
   const limits: PlanLimits = plan.limits;
   return c.json({
     plan: {
       code: plan.code,
       name: plan.name,
-      priceMinor: plan.priceMinor,
-      currency: plan.currency,
+      priceMinor: pricedPlan.priceMinor,
+      currency: pricedPlan.currency,
       interval: plan.interval,
       limits,
       features: plan.features,
@@ -71,7 +76,7 @@ export async function billingSummary(c: AppContext) {
       queued: { used: usage.pendingScheduled, limit: limits.maxPendingScheduled ?? 25 },
     },
     payments,
-    plans: allPlans.map((p) => ({
+    plans: pricedPlans.map((p) => ({
       code: p.code,
       name: p.name,
       description: p.description,
@@ -92,8 +97,9 @@ app.post("/billing/checkout", async (c) => {
   const body = parseInput(checkoutSchema, await c.req.json().catch(() => ({})));
   const db = c.var.db;
   const workspace = c.var.workspace;
-  const plan = await getPlan(db, body.planCode);
-  if (!plan || !plan.isActive) throw notFound("That plan is not available.", "plan_not_found");
+  const basePlan = await getPlan(db, body.planCode);
+  if (!basePlan || !basePlan.isActive) throw notFound("That plan is not available.", "plan_not_found");
+  const plan = await localizePlanForCountry(basePlan, workspace.country);
   if (plan.code === workspace.planCode) throw conflict("You're already on this plan.", "already_on_plan");
 
   if (plan.priceMinor === 0) {
@@ -144,7 +150,7 @@ app.post("/billing/checkout", async (c) => {
         reference,
         callback_url: callbackUrl,
         metadata: { workspaceId: workspace.id, planCode: plan.code, workspaceName: workspace.name },
-        ...(await paystackPlanCodeFor(db, plan.code)),
+        ...(plan.currency === basePlan.currency ? await paystackPlanCodeFor(db, plan.code) : {}),
       },
     });
     await db.update(schema.payments).set({ raw: { init: init.data } }).where(eq(schema.payments.reference, reference));

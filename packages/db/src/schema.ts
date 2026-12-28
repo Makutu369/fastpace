@@ -152,12 +152,12 @@ export const workspaces = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
-    timezone: text("timezone").notNull().default("Africa/Lagos"),
+    timezone: text("timezone").notNull().default("UTC"),
     planCode: text("plan_code").notNull().default("free"),
     ownerId: text("owner_id")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
-    country: text("country").notNull().default("NG"),
+    country: text("country").notNull().default(""),
     createdAt: now(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -301,7 +301,7 @@ export const scheduledMessages = pgTable(
     mediaSize: integer("media_size"),
     mediaKey: text("media_key"),
     scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
-    timezone: text("timezone").notNull().default("Africa/Lagos"),
+    timezone: text("timezone").notNull().default("UTC"),
     status: text("status").notNull().default("scheduled"),
     idempotencyKey: text("idempotency_key"),
     source: text("source").notNull().default("dashboard"),

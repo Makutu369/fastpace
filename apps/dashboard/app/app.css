@@ -1,41 +1,51 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #fcfcfb;
-  --color-paper-deep: #f5f5f2;
-  --color-surface: #ffffff;
-  --color-ink: #0d0d0c;
-  --color-ink-soft: #4c4c47;
-  --color-ink-mute: #84847d;
-  --color-line: #e7e6e1;
-  --color-line-soft: #f0efeb;
+  /* Postiz-inspired Obsidian dark canvas & surfaces */
+  --color-paper: #0e0e0e;
+  --color-paper-deep: #141414;
+  --color-surface: #1a1919;
+  --color-surface-raised: #242323;
+  --color-ink: #ffffff;
+  --color-ink-soft: #d1d1d1;
+  --color-ink-mute: #9d9d9d;
+  --color-line: rgba(255, 255, 255, 0.1);
+  --color-line-soft: rgba(255, 255, 255, 0.06);
 
-  --color-brand: #0e7a53;
-  --color-brand-deep: #0a5b3e;
-  --color-brand-soft: #e9f5ef;
-  --color-lime: #b9e6cf;
-  --color-sun: #d97706;
+  /* Postiz signature electric violet & hot pink accents */
+  --color-brand: #612bd3;
+  --color-brand-deep: #4c27e1;
+  --color-brand-bright: #b094ff;
+  --color-brand-soft: rgba(97, 43, 211, 0.2);
+  --color-pink: #ff4ce2;
+  --color-pink-soft: rgba(255, 76, 226, 0.16);
+  --color-lime: #7ee2b8;
+  --color-sun: #f59e0b;
 
-  --color-danger: #d92d20;
-  --color-danger-deep: #b42318;
-  --color-danger-soft: #fef3f2;
-  --color-warn: #b54708;
-  --color-warn-soft: #fffaeb;
-  --color-info: #175cd3;
-  --color-info-soft: #eff8ff;
+  /* Semantic dark-mode statuses */
+  --color-danger: #ff6b6b;
+  --color-danger-deep: #dc2626;
+  --color-danger-soft: rgba(255, 107, 107, 0.14);
+  --color-warn: #fbbf24;
+  --color-warn-soft: rgba(245, 158, 11, 0.14);
+  --color-info: #7b8fff;
+  --color-info-soft: rgba(123, 143, 255, 0.14);
   --color-wa: #25d366;
 
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Typography — Postiz Plus Jakarta Sans + DM Sans pairing */
+  --font-sans: "DM Sans", "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "DM Sans", "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --shadow-card: 0 1px 2px rgba(13, 13, 12, 0.04);
-  --shadow-lift: 0 1px 2px rgba(13, 13, 12, 0.05), 0 12px 32px -18px rgba(13, 13, 12, 0.18);
-  --shadow-pop: 0 24px 64px -20px rgba(13, 13, 12, 0.26), 0 4px 12px rgba(13, 13, 12, 0.08);
+  /* Postiz elevation & violet glow shadows */
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -16px rgba(0, 0, 0, 0.65);
+  --shadow-lift: 0 14px 30px rgba(10, 0, 40, 0.35), 0 0 0 1px rgba(176, 148, 255, 0.12);
+  --shadow-pop: 0 30px 70px rgba(10, 0, 40, 0.55), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 24px 80px -24px rgba(97, 43, 211, 0.55);
 
-  --animate-fade-up: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-up: fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade-in: fade-in 0.2s ease both;
-  --animate-pop-in: pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop-in: pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-slide-in: slide-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
 }
@@ -43,7 +53,7 @@
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -89,24 +99,207 @@
   }
 }
 
+@keyframes pacing-fill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes wave-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes typing-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@keyframes toast-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fp-progress-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes fp-drop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.93);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fp-tick-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fp-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(9px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fp-signal-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  20%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+@keyframes fp-strike-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes fp-scan {
+  0% {
+    transform: translateY(-2px);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(58px);
+    opacity: 0;
+  }
+}
+
+@keyframes fp-caret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes fp-menu-pan {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.045);
+  }
+}
+
+@keyframes fp-send-glide {
+  0% {
+    opacity: 0;
+    transform: translate(-10px, 6px) scale(0.95);
+  }
+  20%,
+  80% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0.9;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
 @layer base {
   html {
+    color-scheme: dark;
+    font-size: 17px;
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    background-color: var(--color-paper);
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 18px;
+    }
   }
 
   body {
     background-color: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-feature-settings: "ss01", "cv11";
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+
   ::selection {
-    background: #c7e8d9;
-    color: #063423;
+    background: rgba(255, 76, 226, 0.35);
+    color: #ffffff;
   }
 
   button,
@@ -115,7 +308,7 @@
   input,
   select,
   textarea {
-    outline-color: var(--color-brand);
+    outline-color: var(--color-brand-bright);
   }
 
   button:not(:disabled),
@@ -126,26 +319,30 @@
   dialog {
     color: inherit;
   }
+
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.85);
+  }
 }
 
 @layer utilities {
   .bg-dots {
-    background-image: radial-gradient(rgba(13, 13, 12, 0.1) 1px, transparent 1px);
+    background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
     background-size: 22px 22px;
   }
 
   .bg-grid {
     background-image:
-      linear-gradient(to right, rgba(13, 13, 12, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(13, 13, 12, 0.045) 1px, transparent 1px);
+      linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
     background-size: 64px 64px;
   }
 
   .bg-grid-dark {
     background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
-    background-size: 64px 64px;
+      linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 56px 56px;
   }
 
   .mask-fade-b {
@@ -172,7 +369,12 @@
   }
 
   .skeleton {
-    background: linear-gradient(90deg, rgba(13, 13, 12, 0.045) 25%, rgba(13, 13, 12, 0.085) 37%, rgba(13, 13, 12, 0.045) 63%);
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 25%,
+      rgba(255, 255, 255, 0.09) 37%,
+      rgba(255, 255, 255, 0.04) 63%
+    );
     background-size: 400% 100%;
     animation: shimmer 1.6s linear infinite;
   }
@@ -181,13 +383,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .kicker {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    color: var(--color-ink-mute);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

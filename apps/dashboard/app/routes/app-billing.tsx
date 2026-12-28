@@ -46,7 +46,7 @@ interface VerifyBanner {
 export default function BillingPage() {
   const { me, refresh } = useWorkspace();
   const toast = useToast();
-  const tz = me.workspace.timezone || "Africa/Lagos";
+  const tz = me.workspace.timezone || "UTC";
   const [searchParams, setSearchParams] = useSearchParams();
   const reference = searchParams.get("reference") || searchParams.get("trxref") || "";
 
@@ -250,9 +250,8 @@ export default function BillingPage() {
   return (
     <div className="space-y-7">
       <PageHeader
-        eyebrow="Billing & plan"
         title="Your plan and billing"
-        description="See what you're on, how much you've used this month, and switch plans whenever you need. Prices are in US dollars."
+        description="See what you're on, how much you've used this month, and switch plans whenever you need. Prices are shown in your workspace currency."
         actions={
           <Button variant="secondary" onClick={() => void load("manual")} loading={refreshing}>
             {!refreshing ? <RefreshCw className="size-4" /> : null}
@@ -263,7 +262,7 @@ export default function BillingPage() {
 
       {verifying ? (
         <Alert tone="info" title="Confirming your payment with Paystack…">
-          Hold on a moment — we&apos;re verifying reference <span className="font-mono text-[12px]">{reference}</span> and activating your plan.
+          Hold on a moment — we&apos;re verifying reference <span className="font-mono text-[14px]">{reference}</span> and activating your plan.
         </Alert>
       ) : null}
 
@@ -275,7 +274,7 @@ export default function BillingPage() {
             <button
               type="button"
               onClick={() => setVerifyBanner(null)}
-              className="text-[12.5px] font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
+              className="text-[14.5px] font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
             >
               Dismiss
             </button>
@@ -287,7 +286,7 @@ export default function BillingPage() {
 
       {!billing.paystackConfigured && hasPaidPlans ? (
         <Alert tone="warn" title="Payments aren't switched on for this deployment yet" action={null}>
-          Card and bank transfer checkout needs <span className="font-mono text-[12px]">PAYSTACK_SECRET_KEY</span> on the API worker. You can still use the
+          Card and bank transfer checkout needs <span className="font-mono text-[14px]">PAYSTACK_SECRET_KEY</span> on the API worker. You can still use the
           free Starter plan and upgrade as soon as payments are enabled.
         </Alert>
       ) : null}
@@ -296,24 +295,22 @@ export default function BillingPage() {
       <Card className="overflow-hidden">
         <div className="relative flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-deep">
-              <CreditCard className="size-5" />
-            </span>
+            <CreditCard className="mt-1 size-5 shrink-0 text-ink-mute" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-[25px] font-semibold leading-none tracking-[-0.02em] text-ink">{plan.name}</h2>
+                <h2 className="font-display text-[29px] font-semibold leading-none tracking-[-0.02em] text-ink">{plan.name}</h2>
                 <Badge tone="brand">Current plan</Badge>
                 {plan.code !== "free" && sub && !sub.cancelAtPeriodEnd ? (
                   <Badge tone="green">{sub.recurring ? "Auto-renews" : "Active"}</Badge>
                 ) : null}
                 {sub?.cancelAtPeriodEnd ? <Badge tone="amber">Cancels at period end</Badge> : null}
               </div>
-              <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+              <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
                 {currentPlanRow?.description || "Your current Fastpace plan."}
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-mute">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14.5px] text-ink-mute">
                 <span className="font-semibold text-ink">
-                  {isFree ? "$0" : money(plan.priceMinor, plan.currency)}
+                  {money(plan.priceMinor, plan.currency)}
                   <span className="font-normal text-ink-mute">{isFree ? " forever" : planIntervalLabel(plan.interval)}</span>
                 </span>
                 {!isFree && periodEnd ? (
@@ -349,7 +346,7 @@ export default function BillingPage() {
         </div>
 
         {sub?.cancelAtPeriodEnd && periodEnd && !isFree ? (
-          <div className="flex items-start gap-2.5 border-t border-[#f0dcb5] bg-warn-soft px-5 py-3 text-[12.5px] leading-relaxed text-[#7a4605] sm:px-6">
+          <div className="flex items-start gap-2.5 border-t border-warn/30 bg-warn-soft px-5 py-3 text-[14.5px] leading-relaxed text-[#fde68a] sm:px-6">
             <Info className="mt-0.5 size-4 shrink-0" />
             <span>
               Renewal is canceled. You keep {plan.name} features until <span className="font-semibold">{formatDateShort(periodEnd)}</span>, then the workspace
@@ -358,7 +355,7 @@ export default function BillingPage() {
           </div>
         ) : null}
         {!isFree && sub && !sub.recurring && !sub.cancelAtPeriodEnd && periodEnd ? (
-          <div className="flex items-start gap-2.5 border-t border-line-soft bg-paper/60 px-5 py-3 text-[12.5px] leading-relaxed text-ink-soft sm:px-6">
+          <div className="flex items-start gap-2.5 border-t border-line-soft bg-paper/60 px-5 py-3 text-[14.5px] leading-relaxed text-ink-soft sm:px-6">
             <Info className="mt-0.5 size-4 shrink-0 text-ink-mute" />
             <span>
               This plan was paid as a one-time period and doesn&apos;t renew automatically. It stays active until{" "}
@@ -402,13 +399,13 @@ export default function BillingPage() {
         <section className="space-y-4">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">Choose the right plan</h2>
-              <p className="mt-1 text-[13.5px] text-ink-soft">
+              <h2 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink">Choose the right plan</h2>
+              <p className="mt-1 text-[15.5px] text-ink-soft">
                 Switch anytime. When you move to a bigger plan, you get the higher limits right away and the new period starts today.
               </p>
             </div>
             {!billing.paystackConfigured && hasPaidPlans ? (
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-warn">
+              <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-warn">
                 <AlertTriangle className="size-3.5" /> Paid checkout needs Paystack keys
               </span>
             ) : null}
@@ -422,7 +419,7 @@ export default function BillingPage() {
               let action: React.ReactNode;
               if (current) {
                 action = (
-                  <div className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-brand/25 bg-brand-soft/50 text-[13px] font-semibold text-brand-deep">
+                  <div className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-line bg-paper/60 text-[15px] font-semibold text-ink-soft">
                     <Check className="size-4" /> Current plan
                   </div>
                 );
@@ -449,7 +446,7 @@ export default function BillingPage() {
                 action = (
                   <Button
                     variant={p.code === "starter" ? "primary" : "secondary"}
-                    className={cn("w-full", p.code === "starter" && "bg-brand")}
+                    className={cn("w-full", p.code === "starter" && "bg-white text-[#0e0e0e] hover:bg-pink hover:text-white")}
                     loading={loadingThis}
                     disabled={checkingOut !== null || canceling}
                     onClick={() => void startCheckout(p)}
@@ -470,9 +467,9 @@ export default function BillingPage() {
               );
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line-soft bg-surface/70 px-4 py-3 text-[12px] text-ink-mute">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-white/[0.05] bg-surface/70 px-4 py-3 text-[14px] text-ink-mute">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="size-3.5 text-brand" /> Payments handled securely by Paystack
+              <ShieldCheck className="size-3.5 text-brand-bright" /> Payments handled securely by Paystack
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CreditCard className="size-3.5" /> Cards, bank transfer and USSD
@@ -501,9 +498,9 @@ export default function BillingPage() {
           </div>
         ) : (
           <div className="overflow-x-auto border-t border-line-soft">
-            <table className="w-full min-w-[620px] text-left text-[13px]">
+            <table className="w-full min-w-[620px] text-left text-[15px]">
               <thead>
-                <tr className="border-b border-line-soft bg-paper/60 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-mute">
+                <tr className="border-b border-line-soft bg-paper/60 text-[14px] font-medium text-ink-mute">
                   <th className="px-5 py-2.5 font-semibold">Date</th>
                   <th className="px-5 py-2.5 font-semibold">Plan</th>
                   <th className="px-5 py-2.5 font-semibold">Reference</th>
@@ -571,13 +568,13 @@ function UsageCard({
 }) {
   return (
     <Card className="p-5">
-      <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-mute">{title}</div>
+      <div className="text-[14.5px] font-medium text-ink-soft">{title}</div>
       <div className="mt-3 flex items-baseline gap-1.5">
-        <span className="font-display text-[30px] font-semibold leading-none tracking-[-0.03em] text-ink tabular">{used.toLocaleString()}</span>
-        <span className="text-[13px] font-medium text-ink-mute tabular">/ {limit.toLocaleString()}</span>
+        <span className="font-display text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink tabular">{used.toLocaleString()}</span>
+        <span className="text-[15px] font-medium text-ink-mute tabular">/ {limit.toLocaleString()}</span>
       </div>
       <UsageMeter used={used} limit={limit} className="mt-3" showLabel={false} />
-      <div className="mt-2 text-[11.5px] text-ink-mute">{note}</div>
+      <div className="mt-2 text-[13.5px] text-ink-mute">{note}</div>
     </Card>
   );
 }
@@ -603,7 +600,7 @@ function PaymentTableRow({ payment, planName, tz }: { payment: PaymentRow; planN
         {formatFullDateTime(payment.paidAt || payment.createdAt, tz)}
       </td>
       <td className="whitespace-nowrap px-5 py-3 font-semibold text-ink">{planName}</td>
-      <td className="whitespace-nowrap px-5 py-3 font-mono text-[11.5px] text-ink-mute">{payment.reference}</td>
+      <td className="whitespace-nowrap px-5 py-3 font-mono text-[13.5px] text-ink-mute">{payment.reference}</td>
       <td className="whitespace-nowrap px-5 py-3">
         <Badge tone={statusTone[payment.status] || "slate"}>{statusLabel[payment.status] || payment.status}</Badge>
       </td>

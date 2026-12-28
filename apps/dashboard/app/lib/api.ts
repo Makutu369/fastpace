@@ -1,4 +1,4 @@
-import { getStoredWorkspaceId } from "./auth";
+import { clientTimezoneHeader, getStoredWorkspaceId } from "./auth";
 
 export class ApiError extends Error {
   status: number;
@@ -40,7 +40,11 @@ export interface ApiOptions {
  */
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const url = path.startsWith("/api/") ? path : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
-  const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...clientTimezoneHeader(),
+    ...options.headers,
+  };
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) {
     body = options.body;

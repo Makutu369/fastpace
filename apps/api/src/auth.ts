@@ -5,6 +5,7 @@ import * as schema from "@fastpace/db/schema";
 import type { Database } from "@fastpace/db";
 import type { Env } from "./env";
 import { renderResetPasswordEmail, renderVerificationEmail, sendEmail } from "./email";
+import { resolveRequestLocation } from "./location";
 import { provisionWorkspaceForUser } from "./services/workspaces";
 
 const authCache = new WeakMap<object, ReturnType<typeof createAuthInstance>>();
@@ -38,9 +39,16 @@ function createAuthInstance(env: Env, db: Database) {
     databaseHooks: {
       user: {
         create: {
-          after: async (createdUser) => {
+          after: async (createdUser, context) => {
             try {
-              await provisionWorkspaceForUser(db, { id: createdUser.id, name: createdUser.name, email: createdUser.email });
+              const location = await resolveRequestLocation(context?.request, context?.headers, {
+                allowEgressLookup: env.ENVIRONMENT !== "production",
+              });
+              await provisionWorkspaceForUser(
+                db,
+                { id: createdUser.id, name: createdUser.name, email: createdUser.email },
+                location,
+              );
             } catch (err) {
               console.error("Failed to provision workspace for user", createdUser.id, err);
             }

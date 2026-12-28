@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_TIMEZONE } from "./timezone";
 
 const optionalTrimmed = (max: number) =>
   z
@@ -26,7 +27,7 @@ export const createScheduledSchema = z
     to: z.string().trim().min(3).max(80),
     text: optionalTrimmed(4096),
     scheduledFor: z.string().datetime({ offset: true }).or(z.string().datetime()),
-    timezone: z.string().trim().min(1).max(80).default("Africa/Lagos"),
+    timezone: z.string().trim().min(1).max(80).default(DEFAULT_TIMEZONE),
     idempotencyKey: optionalTrimmed(120),
   })
   .and(mediaFieldsSchema);
@@ -55,7 +56,7 @@ export const createAccountSchema = z.object({
 
 export const createWorkspaceSchema = z.object({
   name: z.string().trim().min(2).max(80),
-  timezone: z.string().trim().min(1).max(80).default("Africa/Lagos"),
+  timezone: z.string().trim().min(1).max(80).default(DEFAULT_TIMEZONE),
 });
 
 export const updateWorkspaceSchema = z.object({

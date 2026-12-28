@@ -11,11 +11,22 @@ interface ProxyEnv {
   API_ORIGIN?: string;
 }
 
+interface CfProperties {
+  country?: string;
+  timezone?: string;
+}
+
 function withForwardedHeaders(request: Request): Request {
   const headers = new Headers(request.headers);
   const url = new URL(request.url);
   if (!headers.has("x-forwarded-host")) headers.set("x-forwarded-host", url.host);
   if (!headers.has("x-forwarded-proto")) headers.set("x-forwarded-proto", url.protocol.replace(":", ""));
+
+  // Preserve Cloudflare's IP geolocation across the service-binding hop.
+  const cf = (request as Request & { cf?: CfProperties }).cf;
+  if (cf?.country && /^[A-Z]{2}$/.test(cf.country)) headers.set("cf-ipcountry", cf.country);
+  if (cf?.timezone) headers.set("x-fastpace-ip-timezone", cf.timezone);
+
   return new Request(request, { headers });
 }
 

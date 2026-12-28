@@ -124,14 +124,12 @@ export default function InvitePage() {
             </Card>
           ) : !signedIn ? (
             <Card className="p-7 text-center sm:p-8">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                <Mail className="size-6" />
-              </div>
-              <p className="mt-5 text-[12px] font-semibold uppercase tracking-[0.16em] text-brand">Workspace invitation</p>
-              <h1 className="mt-2 font-display text-[30px] font-semibold leading-[1.1] tracking-[-0.025em] text-ink">
+              <Mail className="mx-auto size-7 text-ink-mute" />
+              <p className="mt-4 text-[14.5px] font-medium text-ink-mute">Workspace invitation</p>
+              <h1 className="mt-2 font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.025em] text-ink">
                 You’ve been invited to a team on Fastpace.
               </h1>
-              <p className="mt-3 text-[14.5px] leading-relaxed text-ink-soft">
+              <p className="mt-3 text-[16.5px] leading-relaxed text-ink-soft">
                 Log in or create an account with the email address the invitation was sent to, and you’ll be able to join the workspace
                 right away.
               </p>
@@ -146,11 +144,9 @@ export default function InvitePage() {
             </Card>
           ) : loadError || !details ? (
             <Card className="p-7 text-center">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-danger-soft text-danger">
-                <AlertCircle className="size-6" />
-              </div>
-              <h1 className="mt-4 font-display text-[26px] font-semibold tracking-[-0.02em] text-ink">Invitation not available</h1>
-              <p className="mt-2 text-[14px] leading-relaxed text-ink-soft">{loadError || "This invitation link is not valid."}</p>
+              <AlertCircle className="mx-auto size-7 text-danger" />
+              <h1 className="mt-3 font-display text-[30px] font-semibold tracking-[-0.02em] text-ink">Invitation not available</h1>
+              <p className="mt-2 text-[16px] leading-relaxed text-ink-soft">{loadError || "This invitation link is not valid."}</p>
               <Link to="/app" className={buttonClasses({ variant: "primary", className: "mt-5" })}>
                 Go to your workspace
               </Link>
@@ -158,19 +154,17 @@ export default function InvitePage() {
           ) : (
             <Card className="p-7 sm:p-8">
               <div className="flex items-center gap-3">
-                <div className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                  <Mail className="size-6" />
-                </div>
+                <Mail className="size-6 shrink-0 text-ink-mute" />
                 <div>
-                  <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-brand">Workspace invitation</p>
-                  <p className="text-[13px] text-ink-mute">Sent to {details.invite.email}</p>
+                  <p className="text-[14.5px] font-medium text-ink-soft">Workspace invitation</p>
+                  <p className="text-[15px] text-ink-mute">Sent to {details.invite.email}</p>
                 </div>
               </div>
 
-              <h1 className="mt-5 font-display text-[28px] font-semibold leading-[1.1] tracking-[-0.025em] text-ink">
+              <h1 className="mt-5 font-display text-[32px] font-semibold leading-[1.1] tracking-[-0.025em] text-ink">
                 Join {details.invite.workspaceName}
               </h1>
-              <p className="mt-2 text-[14.5px] leading-relaxed text-ink-soft">
+              <p className="mt-2 text-[16.5px] leading-relaxed text-ink-soft">
                 <span className="font-semibold text-ink">{details.invite.inviterName}</span> invited you to join as{" "}
                 <Badge tone="brand" className="align-middle">
                   {details.invite.role}
@@ -178,11 +172,11 @@ export default function InvitePage() {
                 . You’ll be able to see the queue, schedule messages and work with the team.
               </p>
 
-              <div className="mt-5 rounded-xl border border-line bg-paper/60 px-4 py-3 text-[13px] text-ink-soft">
+              <div className="mt-5 rounded-xl border border-white/[0.05] bg-paper/60 px-4 py-3 text-[15px] text-ink-soft">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-ink">Signed in as</span> {details.currentUser.email}
                 </div>
-                <div className="mt-1 flex items-center gap-1.5 text-[12px] text-ink-mute">
+                <div className="mt-1 flex items-center gap-1.5 text-[14px] text-ink-mute">
                   <Clock3 className="size-3.5" /> Invitation expires {new Date(details.invite.expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                 </div>
               </div>

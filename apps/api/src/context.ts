@@ -7,6 +7,7 @@ import type { WorkspaceRole } from "@fastpace/shared";
 import type { Env } from "./env";
 import { getDb } from "./db";
 import { getSessionUser } from "./auth";
+import { resolveRequestLocation } from "./location";
 import { ensureUserWorkspace } from "./services/workspaces";
 import { ApiError, badRequest, forbidden, unauthorized } from "./errors";
 
@@ -48,7 +49,11 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const session = await getSessionUser(c.env, db, c.req.raw.headers);
   if (!session) throw unauthorized();
   const user = session.user as unknown as AuthUser;
-  await ensureUserWorkspace(db, user);
+  await ensureUserWorkspace(db, user, () =>
+    resolveRequestLocation(c.req.raw, null, {
+      allowEgressLookup: c.env.ENVIRONMENT !== "production",
+    }),
+  );
   c.set("user", user);
   await next();
 };

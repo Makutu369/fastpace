@@ -103,18 +103,18 @@ export function WorkspaceProvider({ children, onUnauthorized }: { children: Reac
   if (state.status === "error") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper px-6">
-        <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-center shadow-card">
+        <div className="w-full max-w-sm rounded-2xl border border-white/[0.05] bg-surface p-6 text-center shadow-card">
           <h1 className="font-display text-2xl font-semibold text-ink">We couldn't load your workspace</h1>
           <p className="mt-2 text-sm text-ink-soft">{state.message}</p>
           <div className="mt-5 flex justify-center gap-2">
             <button
               type="button"
               onClick={() => void load("initial")}
-              className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-deep"
+              className="h-10 rounded-full bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-deep"
             >
               Try again
             </button>
-            <a href="/login" className="flex h-10 items-center rounded-xl border border-line px-4 text-sm font-semibold text-ink hover:bg-paper">
+            <a href="/login" className="flex h-10 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink hover:bg-paper">
               Sign in
             </a>
           </div>

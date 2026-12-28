@@ -10,7 +10,7 @@ export class PhoneError extends Error {
  * Normalize a phone number to E.164. Handles international numbers with "+" or
  * "00", Nigerian local numbers starting with "0", and bare national numbers.
  */
-export function normalizePhone(raw: string, defaultCountryCode = "234"): string {
+export function normalizePhone(raw: string, defaultCountryCode = ""): string {
   if (typeof raw !== "string") throw new PhoneError("Phone number is required");
   const trimmed = raw.trim();
   if (!trimmed) throw new PhoneError("Phone number is required");
@@ -48,7 +48,8 @@ const DIAL_CODES: Record<string, string> = {
 
 /** Default international dial code (without +) for a workspace country. */
 export function dialCodeForCountry(country: string | null | undefined): string {
-  return DIAL_CODES[(country || "NG").toUpperCase()] ?? "234";
+  if (!country) return "";
+  return DIAL_CODES[country.toUpperCase()] ?? "";
 }
 
 /** Digits-only form expected by the WhatsApp gateway. */

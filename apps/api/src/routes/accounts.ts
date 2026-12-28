@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
-import { createGatewayClient, createAccountSchema, normalizePhone, PhoneError, isConnectedStatus } from "@fastpace/shared";
+import { createGatewayClient, createAccountSchema, dialCodeForCountry, normalizePhone, PhoneError, isConnectedStatus } from "@fastpace/shared";
 import type { GatewayClient } from "@fastpace/shared";
 import * as schema from "@fastpace/db/schema";
 import { z } from "zod";
@@ -78,7 +78,7 @@ app.post("/", async (c) => {
   let phone: string | null = null;
   if (body.phone) {
     try {
-      phone = normalizePhone(body.phone, workspace.country === "NG" ? "234" : "234");
+      phone = normalizePhone(body.phone, dialCodeForCountry(workspace.country));
     } catch (err) {
       if (err instanceof PhoneError) throw badRequest(err.message, "invalid_phone");
       throw err;

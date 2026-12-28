@@ -2,9 +2,20 @@ import { createAuthClient } from "better-auth/react";
 
 const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:5173";
 
+export function clientTimezoneHeader(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return timeZone ? { "x-client-timezone": timeZone } : {};
+  } catch {
+    return {};
+  }
+}
+
 export const authClient = createAuthClient({
   baseURL: origin,
   basePath: "/api/auth",
+  fetchOptions: { headers: clientTimezoneHeader() },
 });
 
 export interface SessionUser {

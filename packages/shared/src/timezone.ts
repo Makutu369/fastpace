@@ -1,4 +1,4 @@
-export const DEFAULT_TIMEZONE = "Africa/Lagos";
+export const DEFAULT_TIMEZONE = "UTC";
 
 export function isValidTimeZone(tz: string): boolean {
   if (!tz || typeof tz !== "string") return false;

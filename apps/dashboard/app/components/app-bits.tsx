@@ -14,10 +14,8 @@ export function LoadError({
 }) {
   return (
     <Card className={cn("p-8 text-center", className)}>
-      <div className="mx-auto flex size-10 items-center justify-center rounded-lg border border-danger/15 bg-danger-soft text-danger">
-        <AlertTriangle className="size-4.5" />
-      </div>
-      <p className="mt-3 text-[14px] font-medium text-ink">{message}</p>
+      <AlertTriangle className="mx-auto size-6 text-danger" />
+      <p className="mt-3 text-[16px] font-medium text-white">{message}</p>
       {onRetry ? (
         <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
           <RefreshCw className="size-3.5" /> Try again
@@ -56,11 +54,11 @@ export function MediaChip({
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-paper px-2 py-1 text-[11.5px] font-medium text-ink-soft",
+        "inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/10 bg-paper-deep px-2.5 py-1 text-[13.5px] font-medium text-ink-soft",
         className,
       )}
     >
-      <MediaKindIcon kind={kind} className="size-3.5 shrink-0" />
+      <MediaKindIcon kind={kind} className="size-3.5 shrink-0 text-brand-bright" />
       <span className="truncate">{filename || kind || "Attachment"}</span>
       {size ? <span className="shrink-0 text-ink-mute">· {formatBytes(size)}</span> : null}
     </span>
@@ -79,14 +77,22 @@ export function UsageMeter({
   showLabel?: boolean;
 }) {
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const bar = pct >= 90 ? "bg-danger" : pct >= 75 ? "bg-sun" : "bg-brand";
+  const bar =
+    pct >= 90
+      ? "bg-danger"
+      : pct >= 75
+        ? "bg-warn"
+        : "bg-brand";
   return (
     <div className={className}>
-      <div className="h-1.5 overflow-hidden rounded-full bg-line">
-        <div className={cn("h-full rounded-full transition-all", bar)} style={{ width: `${Math.max(pct, used > 0 ? 3 : 0)}%` }} />
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div
+          className={cn("h-full rounded-full transition-all", bar)}
+          style={{ width: `${Math.max(pct, used > 0 ? 3 : 0)}%` }}
+        />
       </div>
       {showLabel ? (
-        <div className="mt-1.5 flex items-center justify-between font-mono text-[10.5px] tabular text-ink-mute">
+        <div className="mt-1.5 flex items-center justify-between font-mono text-[12.5px] tabular text-ink-mute">
           <span>{pct}% used</span>
           <span>
             {used.toLocaleString()} / {limit.toLocaleString()}
@@ -108,8 +114,8 @@ export function DetailRow({
 }) {
   return (
     <div className="flex flex-col gap-0.5 border-b border-line-soft py-2.5 last:border-b-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <dt className="shrink-0 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-ink-mute">{label}</dt>
-      <dd className={cn("min-w-0 break-words text-[13px] text-ink sm:text-right", mono && "font-mono text-[12px]")}>
+      <dt className="shrink-0 text-[13.5px] font-medium text-ink-mute">{label}</dt>
+      <dd className={cn("min-w-0 break-words text-[15px] text-white sm:text-right", mono && "font-mono text-[14px] text-ink-soft")}>
         {children}
       </dd>
     </div>

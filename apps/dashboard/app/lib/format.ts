@@ -7,12 +7,18 @@ import {
   PhoneError,
 } from "@fastpace/shared";
 
+const CURRENCY_LOCALES: Record<string, string> = {
+  GHS: "en-GH",
+  USD: "en-US",
+};
+
 export function money(amountMinor: number, currency = "USD"): string {
   const value = amountMinor / 100;
+  const code = (currency || "USD").toUpperCase();
   try {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(CURRENCY_LOCALES[code] ?? "en-US", {
       style: "currency",
-      currency: currency || "USD",
+      currency: code,
       minimumFractionDigits: value % 1 === 0 ? 0 : 2,
       maximumFractionDigits: 2,
     }).format(value);
@@ -89,7 +95,7 @@ export function formatTimeOnly(iso: string | Date | null | undefined, timeZone?:
 }
 
 /** Preview how a phone number will be stored (returns null when not valid). */
-export function previewPhone(raw: string, country = "NG"): string | null {
+export function previewPhone(raw: string, country = ""): string | null {
   if (!raw || raw.trim().length < 5) return null;
   try {
     return normalizePhone(raw, dialCodeForCountry(country));
@@ -118,6 +124,7 @@ export function planIntervalLabel(interval: string): string {
 export const COMMON_TIMEZONES = [
   "Africa/Lagos",
   "Africa/Accra",
+  "UTC",
   "Africa/Abidjan",
   "Africa/Nairobi",
   "Africa/Johannesburg",

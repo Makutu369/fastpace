@@ -9,28 +9,29 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "danger-soft
 type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-ink text-white hover:bg-ink/85 active:bg-ink",
-  secondary: "bg-surface text-ink border border-line hover:bg-paper-deep hover:border-ink/15",
-  ghost: "bg-transparent text-ink-soft hover:bg-paper-deep hover:text-ink",
-  danger: "bg-danger text-white hover:bg-danger-deep",
-  "danger-soft": "bg-danger-soft text-danger border border-danger/15 hover:bg-danger/10",
-  lime: "bg-brand text-white hover:bg-brand-deep",
-  light: "bg-white text-ink hover:bg-white/90",
-  link: "bg-transparent text-brand hover:text-brand-deep underline-offset-4 hover:underline px-0 h-auto",
+  // Postiz signature: crisp white pill that flips to electric hot pink on hover
+  primary: "bg-white text-[#0e0e0e] hover:bg-pink hover:text-white active:bg-pink/90 shadow-[0_6px_20px_-8px_rgba(255,255,255,0.35)]",
+  secondary: "bg-white/[0.04] text-white border border-white/15 hover:bg-white/[0.1] hover:border-white/30",
+  ghost: "bg-transparent text-ink-soft hover:bg-white/[0.07] hover:text-white",
+  danger: "bg-[#e5484d] text-white hover:bg-[#dc2626]",
+  "danger-soft": "bg-danger-soft text-danger border border-danger/25 hover:bg-danger/20",
+  lime: "bg-brand text-white hover:bg-brand-deep ring-1 ring-inset ring-white/15",
+  light: "bg-white text-[#0e0e0e] hover:bg-pink hover:text-white",
+  link: "bg-transparent text-brand-bright hover:text-pink underline-offset-4 hover:underline px-0 h-auto",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-[13px] rounded-lg gap-1.5",
-  md: "h-9.5 px-3.5 text-[13.5px] rounded-lg gap-1.5",
-  lg: "h-11 px-5 text-[14.5px] rounded-[10px] gap-2",
-  icon: "h-9.5 w-9.5 rounded-lg",
-  "icon-sm": "h-8 w-8 rounded-lg",
+  sm: "h-10 px-4.5 text-[15px] rounded-full gap-2",
+  md: "h-11.5 px-5.5 text-[15.5px] rounded-full gap-2",
+  lg: "h-14 px-8 text-[17.5px] rounded-full gap-2.5",
+  icon: "h-11.5 w-11.5 rounded-full",
+  "icon-sm": "h-10 w-10 rounded-full",
 };
 
 export function buttonClasses(options: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
   const { variant = "primary", size = "md", className } = options;
   return cn(
-    "inline-flex items-center justify-center font-medium tracking-[-0.005em] whitespace-nowrap select-none transition-all duration-150 active:scale-[0.985] disabled:opacity-45 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+    "inline-flex items-center justify-center font-semibold tracking-[-0.01em] whitespace-nowrap select-none transition-all duration-200 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70",
     variant !== "link" && buttonSizes[size],
     buttonVariants[variant],
     className,
@@ -64,18 +65,24 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
 /* ------------------------------------------------------------------ Inputs */
 
 export const inputClasses =
-  "w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-mute/60 transition focus:border-ink/30 focus:ring-4 focus:ring-ink/5 focus:outline-none disabled:bg-paper-deep/60 disabled:text-ink-mute aria-invalid:border-danger/50 aria-invalid:ring-danger/10";
+  "w-full rounded-full border border-white/10 bg-white/[0.04] px-4.5 text-sm text-white placeholder:text-ink-mute/70 transition focus:border-white/35 focus:bg-white/[0.06] focus:ring-4 focus:ring-white/10 focus:outline-none disabled:border-white/[0.07] disabled:bg-white/[0.03] disabled:text-ink-mute aria-invalid:border-danger/60 aria-invalid:ring-danger/15";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={cn(inputClasses, "h-9.5", className)} {...props} />;
+  return <input ref={ref} className={cn(inputClasses, "h-11.5 text-[16px]", className)} {...props} />;
 });
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, ...props }, ref) {
-    return <textarea ref={ref} className={cn(inputClasses, "min-h-[120px] py-2.5 leading-relaxed resize-y", className)} {...props} />;
+    return (
+      <textarea
+        ref={ref}
+        className={cn(inputClasses, "min-h-[120px] resize-y rounded-2xl px-4 py-3 leading-relaxed", className)}
+        {...props}
+      />
+    );
   },
 );
 
@@ -89,11 +96,15 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(function 
 ) {
   return (
     <div className={cn("relative", wrapperClassName)}>
-      <select ref={ref} className={cn(inputClasses, "h-9.5 appearance-none pr-9 cursor-pointer", className)} {...props}>
+      <select
+        ref={ref}
+        className={cn(inputClasses, "h-11.5 cursor-pointer appearance-none pr-11 text-[16px] [&>option]:bg-[#141414] [&>option]:text-white [&>optgroup]:bg-[#141414] [&>optgroup]:text-ink-mute", className)}
+        {...props}
+      >
         {children}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-mute"
+        className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-ink-mute"
         aria-hidden
       />
     </div>
@@ -125,9 +136,9 @@ export function Field({
     <div className={cn("space-y-1.5", className)}>
       {label ? (
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink">
+          <label htmlFor={htmlFor} className="text-[15px] font-medium text-ink">
             {label}
-            {required ? <span className="ml-0.5 text-danger">*</span> : null}
+            {required ? <span className="ml-0.5 text-pink">*</span> : null}
             {optional ? <span className="ml-1.5 font-normal text-ink-mute">optional</span> : null}
           </label>
           {action}
@@ -135,11 +146,11 @@ export function Field({
       ) : null}
       {children}
       {error ? (
-        <p className="text-[12.5px] font-medium text-danger" role="alert">
+        <p className="text-[14.5px] font-medium text-danger" role="alert">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-[12.5px] leading-relaxed text-ink-mute">{hint}</p>
+        <p className="text-[14.5px] leading-relaxed text-ink-mute">{hint}</p>
       ) : null}
     </div>
   );
@@ -168,14 +179,14 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-[22px] w-10 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50",
-        checked ? "border-brand bg-brand" : "border-line bg-paper-deep",
+        "relative inline-flex h-[24px] w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 disabled:opacity-50",
+        checked ? "border-brand bg-brand" : "border-white/15 bg-white/10",
       )}
     >
       <span
         className={cn(
-          "inline-block size-4 rounded-full bg-white shadow-sm transition-transform",
-          checked ? "translate-x-[20px]" : "translate-x-[2px]",
+          "inline-block size-4.5 rounded-full bg-white shadow-sm transition-transform",
+          checked ? "translate-x-[21px]" : "translate-x-[2px]",
         )}
       />
     </button>
@@ -190,7 +201,7 @@ export function Card({
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & { children: React.ReactNode }) {
   return (
-    <div className={cn("rounded-xl border border-line bg-surface shadow-card", className)} {...props}>
+    <div className={cn("rounded-2xl border border-white/[0.05] bg-surface shadow-card", className)} {...props}>
       {children}
     </div>
   );
@@ -208,10 +219,10 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4 px-5 pt-5 pb-4 sm:px-6 sm:pt-5", className)}>
+    <div className={cn("flex items-start justify-between gap-4 px-5 pt-5 pb-4 sm:px-6", className)}>
       <div className="min-w-0">
-        <h2 className="text-[14.5px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
-        {description ? <p className="mt-0.5 text-[13px] leading-relaxed text-ink-mute">{description}</p> : null}
+        <h2 className="font-display text-[15.5px] font-semibold tracking-[-0.015em] text-white">{title}</h2>
+        {description ? <p className="mt-0.5 text-[15px] leading-relaxed text-ink-mute">{description}</p> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
@@ -223,13 +234,13 @@ export function CardHeader({
 export type BadgeTone = "green" | "amber" | "red" | "blue" | "slate" | "brand" | "lime";
 
 const badgeTones: Record<BadgeTone, string> = {
-  green: "bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]",
-  amber: "bg-warn-soft text-warn border-[#fde68a]",
-  red: "bg-danger-soft text-danger border-[#fecaca]",
-  blue: "bg-info-soft text-info border-[#bfdbfe]",
-  slate: "bg-paper-deep text-ink-soft border-line",
-  brand: "bg-brand-soft text-brand-deep border-[#a7f3d0]",
-  lime: "bg-brand-soft text-brand-deep border-[#a7f3d0]",
+  green: "bg-[#10b981]/15 text-[#6ee7b7] border-[#10b981]/30",
+  amber: "bg-warn-soft text-warn border-warn/30",
+  red: "bg-danger-soft text-danger border-danger/30",
+  blue: "bg-info-soft text-info border-info/30",
+  slate: "bg-white/[0.06] text-ink-soft border-white/10",
+  brand: "bg-brand-soft text-brand-bright border-brand-bright/30",
+  lime: "bg-pink-soft text-[#ff9bf0] border-pink/30",
 };
 
 export function Badge({
@@ -246,7 +257,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-medium tracking-[0.005em] whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13.5px] font-medium tracking-[0.005em] whitespace-nowrap",
         badgeTones[tone],
         className,
       )}
@@ -258,8 +269,8 @@ export function Badge({
 }
 
 const TONE_BAR: Record<string, string> = {
-  green: "bg-[#059669]",
-  amber: "bg-sun",
+  green: "bg-[#34d399]",
+  amber: "bg-warn",
   red: "bg-danger",
   blue: "bg-info",
   slate: "bg-ink-mute",
@@ -276,7 +287,11 @@ export function StatusBadge({
 }) {
   const tone = statusTone(status);
   const label =
-    kind === "account" ? accountStatusLabel(status) : kind === "scheduled" ? scheduledStatusLabel(status) : messageStatusLabel(status);
+    kind === "account"
+      ? accountStatusLabel(status)
+      : kind === "scheduled"
+        ? scheduledStatusLabel(status)
+        : messageStatusLabel(status);
   return (
     <Badge tone={tone as BadgeTone} className={className}>
       <span className={cn("size-1.5 rounded-full", TONE_BAR[tone] ?? "bg-ink-mute")} aria-hidden />
@@ -288,7 +303,7 @@ export function StatusBadge({
 /* ----------------------------------------------------------------- Spinner */
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cn("size-5 animate-spin text-brand", className)} aria-hidden />;
+  return <Loader2 className={cn("size-5 animate-spin text-brand-bright", className)} aria-hidden />;
 }
 
 export function LoadingBlock({ label = "Loading…", className }: { label?: string; className?: string }) {
@@ -301,7 +316,7 @@ export function LoadingBlock({ label = "Loading…", className }: { label?: stri
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("skeleton rounded-lg", className)} aria-hidden />;
+  return <div className={cn("skeleton rounded-xl", className)} aria-hidden />;
 }
 
 /* --------------------------------------------------------------- EmptyState */
@@ -321,13 +336,9 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-14 text-center", className)}>
-      {icon ? (
-        <div className="mb-4 flex size-10 items-center justify-center rounded-lg border border-line bg-paper text-ink-soft">
-          {icon}
-        </div>
-      ) : null}
-      <h3 className="text-[14.5px] font-semibold text-ink">{title}</h3>
-      {description ? <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-ink-mute">{description}</p> : null}
+      {icon ? <div className="mb-4 text-ink-mute [&>svg]:size-6">{icon}</div> : null}
+      <h3 className="font-display text-[15.5px] font-semibold text-white">{title}</h3>
+      {description ? <p className="mt-1.5 max-w-sm text-[15px] leading-relaxed text-ink-mute">{description}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
@@ -371,32 +382,32 @@ export function Modal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" role="presentation">
-      <div className="absolute inset-0 animate-fade-in bg-ink/40 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 animate-fade-in bg-black/75 backdrop-blur-sm" onClick={onClose} aria-hidden />
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-xl border border-line bg-surface shadow-pop animate-pop-in sm:rounded-xl",
+          "relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-pop animate-pop-in sm:rounded-2xl",
           widths[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line-soft px-5 py-4 sm:px-5">
+        <div className="flex items-start justify-between gap-4 border-b border-line-soft px-5 py-4 sm:px-6">
           <div className="min-w-0">
-            <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-ink">{title}</h2>
-            {description ? <p className="mt-1 text-[13px] leading-relaxed text-ink-mute">{description}</p> : null}
+            <h2 className="font-display text-[19px] font-semibold tracking-[-0.015em] text-white">{title}</h2>
+            {description ? <p className="mt-1 text-[15px] leading-relaxed text-ink-mute">{description}</p> : null}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-1 -mt-1 rounded-md p-1.5 text-ink-mute transition hover:bg-paper-deep hover:text-ink"
+            className="-mr-1 -mt-1 rounded-full p-1.5 text-ink-mute transition hover:bg-white/10 hover:text-white"
           >
             <X className="size-4.5" />
           </button>
         </div>
-        {children ? <div className="overflow-y-auto px-5 py-5">{children}</div> : null}
+        {children ? <div className="overflow-y-auto px-5 py-5 sm:px-6">{children}</div> : null}
         {footer ? (
-          <div className="flex flex-col-reverse gap-2 border-t border-line-soft bg-paper px-5 py-3.5 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 border-t border-line-soft bg-paper-deep px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
             {footer}
           </div>
         ) : null}
@@ -438,7 +449,11 @@ export function ConfirmDialog({
           <Button variant="secondary" onClick={onClose} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button variant={tone === "danger" ? "danger" : "primary"} onClick={() => void onConfirm()} loading={loading}>
+          <Button
+            variant={tone === "danger" ? "danger" : "primary"}
+            onClick={() => void onConfirm()}
+            loading={loading}
+          >
             {confirmLabel}
           </Button>
         </>
@@ -487,7 +502,7 @@ export function CopyButton({
 
   return (
     <button type="button" onClick={() => void copy()} className={buttonClasses({ variant, size, className })}>
-      {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      {copied ? <Check className="size-3.5 text-lime" /> : <Copy className="size-3.5" />}
       {copied ? "Copied" : label}
     </button>
   );
@@ -499,23 +514,20 @@ export function PageHeader({
   title,
   description,
   actions,
-  eyebrow,
   className,
 }: {
   title: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
-  eyebrow?: React.ReactNode;
   className?: string;
 }) {
   return (
     <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
-        {eyebrow ? <div className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-ink-mute">{eyebrow}</div> : null}
-        <h1 className="text-[26px] font-semibold leading-[1.15] tracking-[-0.035em] text-ink sm:text-[28px]">
+        <h1 className="font-display text-[32px] font-bold leading-[1.12] tracking-[-0.035em] text-white sm:text-[36px]">
           {title}
         </h1>
-        {description ? <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed text-ink-soft">{description}</p> : null}
+        {description ? <p className="mt-1.5 max-w-2xl text-[16px] leading-relaxed text-ink-soft">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -538,15 +550,21 @@ export function Alert({
   className?: string;
 }) {
   const tones = {
-    info: "border-[#bfdbfe] bg-info-soft text-[#1e40af]",
-    warn: "border-[#fde68a] bg-warn-soft text-[#92400e]",
-    danger: "border-[#fecaca] bg-danger-soft text-[#991b1b]",
-    success: "border-[#a7f3d0] bg-brand-soft text-[#065f46]",
+    info: "border-info/30 bg-info-soft text-[#c7d2fe]",
+    warn: "border-warn/30 bg-warn-soft text-[#fde68a]",
+    danger: "border-danger/30 bg-danger-soft text-[#fecaca]",
+    success: "border-[#10b981]/30 bg-[#10b981]/14 text-[#a7f3d0]",
   } as const;
   return (
-    <div className={cn("flex flex-col gap-2 rounded-lg border px-3.5 py-3 text-[13px] leading-relaxed sm:flex-row sm:items-center sm:justify-between", tones[tone], className)}>
+    <div
+      className={cn(
+        "flex flex-col gap-2 rounded-2xl border px-4 py-3.5 text-[15px] leading-relaxed sm:flex-row sm:items-center sm:justify-between",
+        tones[tone],
+        className,
+      )}
+    >
       <div className="min-w-0">
-        {title ? <div className="font-semibold">{title}</div> : null}
+        {title ? <div className="font-semibold text-white">{title}</div> : null}
         {children ? <div className={cn(title && "mt-0.5", "opacity-90")}>{children}</div> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
@@ -561,8 +579,8 @@ export function Avatar({ name, size = "md" }: { name: string | null | undefined;
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full border border-line bg-paper-deep font-semibold text-ink-soft",
-        size === "sm" ? "size-7 text-[11px]" : "size-9 text-[13px]",
+        "inline-flex shrink-0 items-center justify-center rounded-full bg-white/10 font-bold text-ink-soft",
+        size === "sm" ? "size-7 text-[13px]" : "size-9 text-[15px]",
       )}
       aria-hidden
     >

@@ -1,5 +1,6 @@
 import { and, count, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import {
+  DEFAULT_TIMEZONE,
   getMonthRangeUtc,
   type PlanLimits,
 } from "@fastpace/shared";
@@ -69,7 +70,7 @@ export async function getWorkspaceUsage(
   workspace: { id: string; timezone: string },
   now = new Date(),
 ): Promise<WorkspaceUsage> {
-  const { start, end } = getMonthRangeUtc(workspace.timezone || "Africa/Lagos", now);
+  const { start, end } = getMonthRangeUtc(workspace.timezone || DEFAULT_TIMEZONE, now);
   const [counterRows, pendingRows, accountRows, contactRows] = await Promise.all([
     db
       .select({ messagesSent: schema.usageCounters.messagesSent })
@@ -108,7 +109,7 @@ export async function incrementMessagesSent(
   by = 1,
   now = new Date(),
 ): Promise<void> {
-  const { start, end } = getMonthRangeUtc(workspace.timezone || "Africa/Lagos", now);
+  const { start, end } = getMonthRangeUtc(workspace.timezone || DEFAULT_TIMEZONE, now);
   await db.execute(sql`
     INSERT INTO usage_counters (workspace_id, period_start, period_end, messages_sent)
     VALUES (${workspace.id}::uuid, ${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, ${by})
@@ -123,7 +124,7 @@ export async function getMonthlySentCount(
   workspace: { id: string; timezone: string },
   now = new Date(),
 ): Promise<number> {
-  const { start } = getMonthRangeUtc(workspace.timezone || "Africa/Lagos", now);
+  const { start } = getMonthRangeUtc(workspace.timezone || DEFAULT_TIMEZONE, now);
   const rows = await db
     .select({ messagesSent: schema.usageCounters.messagesSent })
     .from(schema.usageCounters)

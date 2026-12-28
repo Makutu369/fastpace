@@ -3,6 +3,8 @@ import * as schema from "@fastpace/db/schema";
 import { createApp, requireAuth, requireWorkspace, type AppContext } from "../context";
 import { getWorkspacePlan, getWorkspaceUsage } from "../services/usage";
 import { listScheduledView } from "./scheduled";
+import { resolveRequestLocation } from "../location";
+import { localizePlansForCountry } from "../services/pricing";
 
 const app = createApp();
 
@@ -13,8 +15,12 @@ app.get("/plans", async (c) => {
     .from(schema.plans)
     .where(and(eq(schema.plans.isActive, true), eq(schema.plans.isPublic, true)))
     .orderBy(schema.plans.sortOrder);
+  const location = await resolveRequestLocation(c.req.raw, null, {
+    allowEgressLookup: c.env.ENVIRONMENT !== "production",
+  });
+  const priced = await localizePlansForCountry(rows, location.country);
   return c.json({
-    plans: rows.map((p) => ({
+    plans: priced.map((p) => ({
       code: p.code,
       name: p.name,
       description: p.description,

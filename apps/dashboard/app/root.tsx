@@ -19,16 +19,22 @@ import { buttonClasses } from "./components/ui";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#fafafa" />
+        <meta name="theme-color" content="#0e0e0e" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
         <Meta />
         <Links />
       </head>
-      <body className="min-h-screen bg-paper text-ink">
+      <body className="min-h-screen bg-paper text-ink antialiased">
         {children}
         <ScrollRestoration />
         <Scripts />
@@ -59,13 +65,12 @@ export function ErrorBoundary() {
   }, [error, notFound]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-paper px-6 py-16">
-      <div className="w-full max-w-md text-center">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-paper px-6 py-16">
+      <div className="relative w-full max-w-md text-center">
         <Logo className="justify-center" />
-        <p className="mt-8 text-[12px] font-semibold uppercase tracking-[0.18em] text-brand">{notFound ? "404" : "Error"}</p>
-        <h1 className="mt-2 font-display text-4xl font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">{detail}</p>
-        <div className="mt-7 flex flex-wrap justify-center gap-2">
+        <h1 className="mt-8 font-display text-4xl font-bold leading-tight tracking-[-0.03em] text-ink">{title}</h1>
+        <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">{detail}</p>
+        <div className="mt-7 flex flex-wrap justify-center gap-2.5">
           <Link to="/" className={buttonClasses({ variant: "primary" })}>
             Go to homepage
           </Link>
