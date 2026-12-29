@@ -292,7 +292,8 @@ export const scheduledMessages = pgTable(
       .notNull()
       .references(() => whatsappAccounts.id, { onDelete: "restrict" }),
     contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
-    toPhone: text("to_phone").notNull(),
+    // Null for WhatsApp Status jobs (broadcast to contacts instead of one recipient).
+    toPhone: text("to_phone"),
     body: text("body"),
     mediaAssetId: uuid("media_asset_id").references(() => mediaAssets.id, { onDelete: "set null" }),
     mediaKind: text("media_kind"),
@@ -300,6 +301,12 @@ export const scheduledMessages = pgTable(
     mediaFilename: text("media_filename"),
     mediaSize: integer("media_size"),
     mediaKey: text("media_key"),
+    /** Status-only options: audience JIDs and text styling. */
+    statusMeta: jsonb("status_meta").$type<{
+      recipients?: string[] | null;
+      backgroundColor?: string | null;
+      font?: number | null;
+    }>(),
     scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
     timezone: text("timezone").notNull().default("UTC"),
     status: text("status").notNull().default("scheduled"),

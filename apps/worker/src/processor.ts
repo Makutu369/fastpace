@@ -61,12 +61,18 @@ interface ScheduledContext {
   id: string;
   workspace_id: string;
   account_id: string;
-  to_phone: string;
+  /** Null for WhatsApp Status jobs. */
+  to_phone: string | null;
   body: string | null;
   media_key: string | null;
   media_kind: string | null;
   media_mime: string | null;
   media_filename: string | null;
+  status_meta: {
+    recipients?: string[] | null;
+    backgroundColor?: string | null;
+    font?: number | null;
+  } | null;
   status: string;
   gateway_tenant_id: string;
   account_phone: string | null;
@@ -424,6 +430,85 @@ export async function computeFollowUpDelay(db: Database, now: Date): Promise<num
   return Math.max(1, minDelay);
 }
 
+async function sendStatusJob(
+  client: GatewayClient,
+  env: WorkerEnv,
+  ctx: ScheduledContext,
+): Promise<GatewaySendResult> {
+  const meta = ctx.status_meta && typeof ctx.status_meta === "object" ? ctx.status_meta : {};
+  // recipients === null/undefined means "all contacts" (the gateway default).
+  // An explicitly stored empty or malformed list must never fall back to everyone.
+  let recipients: string[] | undefined;
+  if (meta.recipients !== undefined && meta.recipients !== null) {
+    const valid =
+      Array.isArray(meta.recipients) &&
+      meta.recipients.length > 0 &&
+      meta.recipients.every((value): value is string => typeof value === "string" && value.trim().length > 0);
+    if (!valid) {
+      return {
+        ok: false,
+        status: 0,
+        outcome: "not_sent",
+        code: "invalid_recipient",
+        error: "Status audience is empty or invalid",
+      };
+    }
+    recipients = meta.recipients.map((value) => value.trim());
+  }
+  const body = (ctx.body ?? "").trim();
+  const kind = ctx.media_kind === "image" || ctx.media_kind === "video" ? ctx.media_kind : "text";
+  try {
+    if (kind === "text") {
+      if (!body) {
+        return { ok: false, status: 0, outcome: "not_sent", code: "empty_message", error: "Status has no text" };
+      }
+      return await client.sendStatus(ctx.gateway_tenant_id, {
+        type: "text",
+        text: body,
+        ...(typeof meta.backgroundColor === "string" && meta.backgroundColor ? { backgroundColor: meta.backgroundColor } : {}),
+        ...(typeof meta.font === "number" ? { font: meta.font } : {}),
+        ...(recipients ? { recipients } : {}),
+      });
+    }
+
+    if (!ctx.media_key) {
+      return { ok: false, status: 0, outcome: "not_sent", code: "media_missing", error: "Status media not found in storage" };
+    }
+    let bytes: ArrayBuffer | null = null;
+    if (env.MEDIA_BUCKET) {
+      try {
+        const object = await env.MEDIA_BUCKET.get(ctx.media_key);
+        if (object) bytes = await object.arrayBuffer();
+      } catch (err) {
+        console.error("Failed to read status media from R2", ctx.media_key, err);
+      }
+    }
+    if (!bytes) {
+      return { ok: false, status: 0, outcome: "not_sent", code: "media_missing", error: "Status media not found in storage" };
+    }
+    const mime = ctx.media_mime || (kind === "video" ? "video/mp4" : "image/jpeg");
+    return await client.sendStatus(ctx.gateway_tenant_id, {
+      type: kind,
+      ...(body ? { caption: body } : {}),
+      ...(recipients ? { recipients } : {}),
+      media: {
+        data: bytes,
+        mimeType: mime,
+        fileName: ctx.media_filename || `status.${kind === "video" ? "mp4" : "jpg"}`,
+      },
+    });
+  } catch (err) {
+    console.error("Unexpected error sending status", err);
+    return {
+      ok: false,
+      status: 0,
+      outcome: "unknown",
+      code: "send_exception",
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
 async function processJob(
   db: Database,
   env: WorkerEnv,
@@ -437,7 +522,7 @@ async function processJob(
     db,
     sql`
       SELECT sm.id, sm.workspace_id, sm.account_id, sm.to_phone, sm.body, sm.media_key, sm.media_kind, sm.media_mime, sm.media_filename,
-             sm.status, a.gateway_tenant_id, a.phone AS account_phone, a.status AS account_status, a.archived_at,
+             sm.status_meta, sm.status, a.gateway_tenant_id, a.phone AS account_phone, a.status AS account_status, a.archived_at,
              w.timezone AS workspace_timezone,
              (SELECT c.opted_out FROM contacts c WHERE c.workspace_id = sm.workspace_id AND c.phone = sm.to_phone LIMIT 1) AS contact_opted_out
       FROM scheduled_messages sm
@@ -516,20 +601,26 @@ async function processJob(
     summary.failed += 1;
   };
 
+  const isStatus = !ctx.to_phone;
+  const idempotencyKey = job.id;
+
   // Respect opt-outs at send time as well (the contact may have opted out after scheduling).
-  if (ctx.contact_opted_out === true) {
+  // Status broadcasts aren't addressed to a single contact, so this does not apply.
+  if (!isStatus && ctx.contact_opted_out === true) {
     await failPermanently("recipient_opted_out", "Recipient opted out of WhatsApp messages");
     return;
   }
 
   await markProcessing();
 
-  // ---- Send through the gateway, using the job id as the stable idempotency key.
+  // ---- Send through the gateway. Status jobs broadcast via status@broadcast (no single
+  //      recipient); regular messages are addressed to the recipient phone.
   let result: GatewaySendResult;
-  const to = ctx.to_phone.includes("@") ? ctx.to_phone : phoneDigits(ctx.to_phone);
-  const idempotencyKey = job.id;
+  const to = isStatus ? "" : ctx.to_phone!.includes("@") ? ctx.to_phone! : phoneDigits(ctx.to_phone!);
 
-  if (ctx.media_key) {
+  if (isStatus) {
+    result = await sendStatusJob(client, env, ctx);
+  } else if (ctx.media_key) {
     let bytes: ArrayBuffer | null = null;
     if (env.MEDIA_BUCKET) {
       try {
@@ -582,61 +673,6 @@ async function processJob(
     }
   }
 
-  // Send WhatsApp Status if this is a status message (no recipient phone; sent to account broadcast)
-  if (!ctx.to_phone && result.outcome !== "sent") {
-    const statusBody = ctx.body ?? "";
-    const isTextStatus = ctx.media_kind === "text" || !ctx.media_key;
-    let sendResult: GatewaySendResult;
-    try {
-      if (isTextStatus) {
-        // Text status: send with background color and font from the scheduled message metadata
-        // The backgroundColor and font are stored in the scheduled_messages table metadata
-        // but for now we'll send plain text status
-        sendResult = await client.sendStatus(ctx.gateway_tenant_id, {
-          type: "text",
-          text: typeof statusBody === "string" && statusBody.length > 0 ? statusBody : "WhatsApp Status",
-        });
-      } else if (ctx.media_key) {
-        // Image/Video status: retrieve media from R2 and send
-        let bytes: ArrayBuffer | null = null;
-        if (env.MEDIA_BUCKET) {
-          try {
-            const object = await env.MEDIA_BUCKET.get(ctx.media_key);
-            if (object) bytes = await object.arrayBuffer();
-          } catch (err) {
-            console.error("Failed to read status media from R2", ctx.media_key, err);
-          }
-        }
-        if (!bytes) {
-          sendResult = { ok: false, status: 0, outcome: "not_sent", code: "media_missing", error: "Status media not found in storage" };
-        } else {
-          const kind = ctx.media_kind || "image";
-          const mime = ctx.media_mime || "image/jpeg";
-          try {
-            sendResult = await client.sendStatus(ctx.gateway_tenant_id, {
-              type: kind,
-              caption: typeof statusBody === "string" && statusBody.length > 0 ? statusBody : undefined,
-              media: {
-                data: new Blob([bytes], { type: mime }),
-                mimeType: mime,
-                fileName: ctx.media_filename || "status.jpg",
-              },
-            });
-          } catch (err) {
-            console.error("Unexpected error sending status media", err);
-            sendResult = { ok: false, status: 0, outcome: "unknown", code: "send_exception", error: err instanceof Error ? err.message : String(err) };
-          }
-        }
-      } else {
-        sendResult = { ok: false, status: 0, outcome: "not_sent", code: "status_unsupported", error: "No media key available for status" };
-      }
-    } catch (err) {
-      console.error("Unexpected error sending status", err);
-      sendResult = { ok: false, status: 0, outcome: "unknown", code: "send_exception", error: err instanceof Error ? err.message : String(err) };
-    }
-    result = sendResult;
-  }
-
   // ---- Apply the outcome.
   if (result.ok || result.outcome === "sent") {
     const waMessageId = result.waMessageId ?? null;
@@ -658,28 +694,30 @@ async function processJob(
         .update(schema.scheduledMessages)
         .set({ status: "sent", sentAt: now, failureCode: null, failureReason: null, updatedAt: now })
         .where(eq(schema.scheduledMessages.id, ctx.id));
-      await insertOutboundMessage(tx, {
-        workspaceId: ctx.workspace_id,
-        accountId: ctx.account_id,
-        scheduledMessageId: ctx.id,
-        toPhone: ctx.to_phone,
-        fromPhone: ctx.account_phone,
-        waMessageId,
-        kind: ctx.media_kind || "text",
-        body: ctx.body,
-        mediaKey: ctx.media_key,
-        status: "sent",
-        sentAt: now,
-        now,
-      });
+      if (!isStatus) {
+        await insertOutboundMessage(tx, {
+          workspaceId: ctx.workspace_id,
+          accountId: ctx.account_id,
+          scheduledMessageId: ctx.id,
+          toPhone: ctx.to_phone!,
+          fromPhone: ctx.account_phone,
+          waMessageId,
+          kind: ctx.media_kind || "text",
+          body: ctx.body,
+          mediaKey: ctx.media_key,
+          status: "sent",
+          sentAt: now,
+          now,
+        });
+      }
       await incrementUsage(tx, ctx.workspace_id, ctx.workspace_timezone, now);
       await tx.insert(schema.auditLog).values({
         workspaceId: ctx.workspace_id,
         actorUserId: null,
-        action: "message.sent",
+        action: isStatus ? "status.sent" : "message.sent",
         targetType: "scheduled_message",
         targetId: ctx.id,
-        metadata: { jobId: job.id, waMessageId, accountId: ctx.account_id, attempt: job.attempts },
+        metadata: { jobId: job.id, waMessageId, accountId: ctx.account_id, attempt: job.attempts, status: isStatus },
       });
     });
     summary.sent += 1;
@@ -845,21 +883,23 @@ async function processJob(
       .update(schema.scheduledMessages)
       .set({ status: "unknown", failureCode: code, failureReason: UNKNOWN_REASON, updatedAt: now })
       .where(eq(schema.scheduledMessages.id, ctx.id));
-    await insertOutboundMessage(tx, {
-      workspaceId: ctx.workspace_id,
-      accountId: ctx.account_id,
-      scheduledMessageId: ctx.id,
-      toPhone: ctx.to_phone,
-      fromPhone: ctx.account_phone,
-      waMessageId: null,
-      kind: ctx.media_kind || "text",
-      body: ctx.body,
-      mediaKey: ctx.media_key,
-      status: "unknown",
-      error: errorMessage,
-      sentAt: null,
-      now,
-    });
+    if (!isStatus) {
+      await insertOutboundMessage(tx, {
+        workspaceId: ctx.workspace_id,
+        accountId: ctx.account_id,
+        scheduledMessageId: ctx.id,
+        toPhone: ctx.to_phone!,
+        fromPhone: ctx.account_phone,
+        waMessageId: null,
+        kind: ctx.media_kind || "text",
+        body: ctx.body,
+        mediaKey: ctx.media_key,
+        status: "unknown",
+        error: errorMessage,
+        sentAt: null,
+        now,
+      });
+    }
     await tx.insert(schema.auditLog).values({
       workspaceId: ctx.workspace_id,
       actorUserId: null,

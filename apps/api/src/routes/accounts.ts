@@ -1,9 +1,9 @@
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
-import { createGatewayClient, createAccountSchema, dialCodeForCountry, normalizePhone, PhoneError, isConnectedStatus } from "@fastpace/shared";
+import { createGatewayClient, createAccountSchema, dialCodeForCountry, normalizePhone, PhoneError, isConnectedStatus, JOB_MAX_ATTEMPTS } from "@fastpace/shared";
 import type { GatewayClient } from "@fastpace/shared";
 import * as schema from "@fastpace/db/schema";
 import { z } from "zod";
-import { createApp, parseInput, requireAuth, requireRole, requireWorkspace, type AppContext } from "../context";
+import { createApp, parseInput, requireAuth, requireRole, requireWorkspace, wakeWorker, type AppContext } from "../context";
 import { ApiError, badRequest, conflict, notFound } from "../errors";
 import { logAudit } from "../services/audit";
 import { applyGatewayStatus } from "../services/gateway-status";
@@ -419,148 +419,264 @@ app.get("/:id/wa-groups", async (c) => {
   }
 });
 
+type StatusInput = {
+  kind: "text" | "image" | "video";
+  text?: string;
+  caption?: string;
+  backgroundColor?: string;
+  font?: number;
+  recipients?: string[];
+  file?: { bytes: ArrayBuffer; mime: string; name: string; size: number };
+  scheduledFor?: string;
+};
+
+/**
+ * Normalizes an optional status audience. Omitted (undefined/null) means
+ * "all contacts" (the gateway falls back to its cached contact list). A
+ * provided-but-empty or invalid list is rejected so it can never silently
+ * become a broadcast to everyone.
+ */
+function normalizeStatusRecipients(raw: unknown): string[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  let values: unknown[];
+  if (Array.isArray(raw)) {
+    values = raw;
+  } else if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      throw badRequest("Pick at least one contact, or switch the audience back to all contacts.", "empty_recipients");
+    }
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (!Array.isArray(parsed)) throw new Error("not an array");
+        values = parsed;
+      } catch {
+        throw badRequest("Recipient list is not valid.", "invalid_recipients");
+      }
+    } else {
+      values = trimmed.split(/[\n,;]+/);
+    }
+  } else {
+    throw badRequest("Recipient list is not valid.", "invalid_recipients");
+  }
+
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of values) {
+    if (typeof item !== "string") {
+      throw badRequest("Recipient list must contain phone numbers or WhatsApp IDs.", "invalid_recipient");
+    }
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    let normalized: string;
+    if (trimmed.includes("@")) {
+      if (!/^[^\s@]+@[^\s@]+$/.test(trimmed)) {
+        throw badRequest(`Invalid recipient: ${trimmed}`, "invalid_recipient");
+      }
+      normalized = trimmed;
+    } else {
+      const digits = trimmed.replace(/\D/g, "");
+      if (digits.length < 6 || digits.length > 15) {
+        throw badRequest(`Invalid recipient phone number: ${trimmed}`, "invalid_recipient");
+      }
+      normalized = digits;
+    }
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      out.push(normalized);
+    }
+  }
+  if (out.length === 0) {
+    throw badRequest("Pick at least one contact, or switch the audience back to all contacts.", "empty_recipients");
+  }
+  return out;
+}
+
+function statusFileExtension(filename: string, mime: string): string {
+  const match = /\.([a-zA-Z0-9]{1,10})$/.exec(filename || "");
+  if (match) return `.${match[1].toLowerCase()}`;
+  const map: Record<string, string> = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+    "video/mp4": ".mp4",
+    "video/quicktime": ".mov",
+  };
+  return map[mime.toLowerCase()] ?? ".bin";
+}
+
+async function parseStatusInput(c: AppContext): Promise<StatusInput> {
+  const contentType = c.req.header("content-type") || "";
+  if (contentType.includes("multipart/form-data")) {
+    let form: FormData;
+    try {
+      form = await c.req.formData();
+    } catch {
+      throw badRequest("Could not read the uploaded file.", "invalid_upload");
+    }
+    const fileValue = form.get("file");
+    if (!(fileValue instanceof File)) throw badRequest("Attach an image or video file.", "missing_file");
+    const mime = (fileValue.type || "image/jpeg").toLowerCase();
+    const kind: "image" | "video" = mime.startsWith("video/") ? "video" : "image";
+    const caption = String(form.get("caption") || "").trim() || undefined;
+    const scheduledFor = String(form.get("scheduledFor") || "").trim() || undefined;
+    const recipients = normalizeStatusRecipients(form.get("recipients"));
+    const bytes = await fileValue.arrayBuffer();
+    return {
+      kind,
+      caption,
+      recipients,
+      scheduledFor,
+      file: { bytes, mime, name: fileValue.name || "status", size: fileValue.size },
+    };
+  }
+
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const text = String(body.text || "").trim();
+  if (!text) throw badRequest("Write your status text first.", "empty_status");
+  if (text.length > 700) throw badRequest("Status text is too long (max 700 characters).", "status_too_long");
+  const backgroundColor =
+    typeof body.backgroundColor === "string" && body.backgroundColor.trim()
+      ? body.backgroundColor.trim().slice(0, 32)
+      : undefined;
+  const font =
+    typeof body.font === "number" && Number.isInteger(body.font) && body.font >= 0 && body.font <= 5
+      ? body.font
+      : undefined;
+  const recipients = normalizeStatusRecipients(body.recipients);
+  const scheduledFor = typeof body.scheduledFor === "string" && body.scheduledFor.trim() ? body.scheduledFor.trim() : undefined;
+  return { kind: "text", text, backgroundColor, font, recipients, scheduledFor };
+}
+
+function parseStatusScheduledFor(raw: string | undefined, now: Date): Date {
+  if (!raw) throw badRequest("Pick a date and time to schedule this status.", "scheduled_for_required");
+  const scheduledAt = new Date(raw);
+  if (Number.isNaN(scheduledAt.getTime())) throw badRequest("Invalid scheduled time", "invalid_scheduled_for");
+  if (scheduledAt.getTime() < now.getTime() - 30_000) {
+    throw badRequest("Choose a time in the future to schedule this status.", "scheduled_in_past");
+  }
+  return scheduledAt;
+}
+
 app.post("/:id/status", async (c) => {
   requireRole(c.var.role, ["owner", "admin", "member"]);
   const account = await loadAccount(c, c.req.param("id"));
   if (account.archivedAt) throw badRequest("This number has been archived", "account_archived");
-  const contentType = c.req.header("content-type") || "";
+  const input = await parseStatusInput(c);
 
-  // Check if this is a schedule request
-  const body = await c.req.json().catch(() => ({})) as {
-    text?: string;
-    backgroundColor?: string;
-    font?: number;
-    scheduledFor?: string;
-  };
-  const isScheduled = body?.scheduledFor ? true : false;
-
-  if (contentType.includes("multipart/form-data")) {
-    const form = await c.req.formData();
-    const file = form.get("file");
-    if (!(file instanceof File)) throw badRequest("Attach an image or video file.", "missing_file");
-    const kind = file.type.startsWith("video/") ? "video" : "image";
-    const caption = String(form.get("caption") || "").trim() || undefined;
-    const bytes = await file.arrayBuffer();
-
-    if (isScheduled && body.scheduledFor) {
-      // Schedule the status - do NOT send immediately, store for worker to send later
-      const db = c.var.db;
-      const workspace = c.var.workspace;
-      const now = new Date();
-      const scheduledAt = new Date(body.scheduledFor);
-
-      if (Number.isNaN(scheduledAt.getTime())) throw badRequest("Invalid scheduled time", "invalid_scheduled_for");
-      if (scheduledAt.getTime() < now.getTime() - 30_000) {
-        throw badRequest("Choose a time in the future to schedule this status.", "scheduled_in_past");
-      }
-
-      // Insert as a scheduled status message (no immediate send)
-      const scheduledId = await db
-        .insert(schema.scheduledMessages)
-        .values({
-          workspaceId: workspace.id,
-          accountId: account.id,
-          toPhone: null,
-          body: "",
-          mediaAssetId: null,
-          mediaKind: kind,
-          mediaMime: file.type || "image/jpeg",
-          mediaFilename: file.name || "status.jpg",
-          mediaSize: file.size ?? null,
-          mediaKey: null,
-          scheduledFor: scheduledAt,
-          timezone: workspace.timezone || "UTC",
-          status: "scheduled",
-          idempotencyKey: `status-${account.id}-${Date.now()}`,
-          source: "dashboard",
-          createdBy: c.var.user.id,
-        })
-        .returning({ id: schema.scheduledMessages.id });
-
-      await db.insert(schema.messageJobs).values({
-        scheduledMessageId: scheduledId.id,
-        workspaceId: workspace.id,
-        accountId: account.id,
-        status: "pending",
-        attempts: 0,
-        maxAttempts: JOB_MAX_ATTEMPTS,
-        nextAttemptAt: scheduledAt,
-      });
-
-      return c.json({ ok: true, scheduled: scheduledId.id });
-    } else {
-      // Post status immediately
-      result = await gateway(c).sendStatus(account.gatewayTenantId, {
-        type: kind,
-        caption,
-        media: { data: bytes, mimeType: file.type || "image/jpeg", fileName: file.name || "status.jpg" },
-      });
-    }
-  } else {
-    const text = String(body.text || "").trim();
-    if (!text) throw badRequest("Write your status text first.", "empty_status");
-
-    if (isScheduled && body.scheduledFor) {
-      // Schedule the status - do NOT send immediately, store for worker to send later
-      const db = c.var.db;
-      const workspace = c.var.workspace;
-      const now = new Date();
-      const scheduledAt = new Date(body.scheduledFor);
-
-      if (Number.isNaN(scheduledAt.getTime())) throw badRequest("Invalid scheduled time", "invalid_scheduled_for");
-      if (scheduledAt.getTime() < now.getTime() - 30_000) {
-        throw badRequest("Choose a time in the future to schedule this status.", "scheduled_in_past");
-      }
-
-      // Insert as a scheduled status message (no immediate send)
-      const scheduledId = await db
-        .insert(schema.scheduledMessages)
-        .values({
-          workspaceId: workspace.id,
-          accountId: account.id,
-          toPhone: null,
-          body: text,
-          mediaAssetId: null,
-          mediaKind: "text",
-          mediaMime: "text/plain",
-          mediaFilename: "status.txt",
-          mediaSize: null,
-          mediaKey: null,
-          scheduledFor: scheduledAt,
-          timezone: workspace.timezone || "UTC",
-          status: "scheduled",
-          idempotencyKey: `status-${account.id}-${Date.now()}`,
-          source: "dashboard",
-          createdBy: c.var.user.id,
-        })
-        .returning({ id: schema.scheduledMessages.id });
-
-      await db.insert(schema.messageJobs).values({
-        scheduledMessageId: scheduledId.id,
-        workspaceId: workspace.id,
-        accountId: account.id,
-        status: "pending",
-        attempts: 0,
-        maxAttempts: JOB_MAX_ATTEMPTS,
-        nextAttemptAt: scheduledAt,
-      });
-
-      return c.json({ ok: true, scheduled: scheduledId.id });
-    } else {
-      // Post status immediately
-      result = await gateway(c).sendStatus(account.gatewayTenantId, {
-        type: "text",
-        text,
-        backgroundColor: typeof body.backgroundColor === "string" ? body.backgroundColor : undefined,
-        font: typeof body.font === "number" ? body.font : undefined,
-      });
-    }
+  let result;
+  try {
+    result = await gateway(c).sendStatus(account.gatewayTenantId, {
+      type: input.kind,
+      ...(input.kind === "text"
+        ? { text: input.text, backgroundColor: input.backgroundColor, font: input.font }
+        : {
+            caption: input.caption,
+            ...(input.file
+              ? {
+                  media: {
+                    data: input.file.bytes,
+                    mimeType: input.file.mime,
+                    fileName: input.file.name,
+                  },
+                }
+              : {}),
+          }),
+      ...(input.recipients ? { recipients: input.recipients } : {}),
+    });
+  } catch (err) {
+    mapGatewayError(err);
   }
 
   if (!result.ok) {
-    throw new ApiError(result.status >= 400 && result.status < 500 ? result.status : 502, result.code || "status_failed", result.error || "Couldn't post WhatsApp status.");
+    throw new ApiError(
+      result.status >= 400 && result.status < 500 ? result.status : 502,
+      result.code || "status_failed",
+      result.error || "Couldn't post WhatsApp status.",
+    );
   }
-  return c.json({ ok: true, messageId: result.waMessageId ?? null });
+  return c.json({ ok: true, messageId: result.waMessageId ?? null, recipientCount: input.recipients?.length ?? null });
+});
+
+app.post("/:id/status/schedule", async (c) => {
+  requireRole(c.var.role, ["owner", "admin", "member"]);
+  const account = await loadAccount(c, c.req.param("id"));
+  if (account.archivedAt) throw badRequest("This number has been archived", "account_archived");
+  const input = await parseStatusInput(c);
+  const now = new Date();
+  const scheduledAt = parseStatusScheduledFor(input.scheduledFor, now);
+
+  const db = c.var.db;
+  const workspace = c.var.workspace;
+  let mediaKey: string | null = null;
+  if (input.file) {
+    const bucket = c.env.MEDIA_BUCKET;
+    if (!bucket) {
+      throw new ApiError(503, "media_not_configured", "Media storage is not configured (MEDIA_BUCKET binding missing).");
+    }
+    mediaKey = `ws/${workspace.id}/status-${crypto.randomUUID()}${statusFileExtension(input.file.name, input.file.mime)}`;
+    await bucket.put(mediaKey, input.file.bytes, { httpMetadata: { contentType: input.file.mime } });
+  }
+
+  const scheduledId = await db.transaction(async (tx) => {
+    const [scheduled] = await tx
+      .insert(schema.scheduledMessages)
+      .values({
+        workspaceId: workspace.id,
+        accountId: account.id,
+        contactId: null,
+        toPhone: null,
+        body: input.kind === "text" ? input.text ?? null : input.caption ?? null,
+        mediaAssetId: null,
+        mediaKind: input.kind,
+        mediaMime: input.file?.mime ?? "text/plain",
+        mediaFilename: input.file?.name ?? "status.txt",
+        mediaSize: input.file?.size ?? null,
+        mediaKey,
+        statusMeta: {
+          recipients: input.recipients ?? null,
+          backgroundColor: input.backgroundColor ?? null,
+          font: input.font ?? null,
+        },
+        scheduledFor: scheduledAt,
+        timezone: workspace.timezone || "UTC",
+        status: "scheduled",
+        idempotencyKey: `status-${account.id}-${crypto.randomUUID()}`,
+        source: "dashboard",
+        createdBy: c.var.user.id,
+      })
+      .returning({ id: schema.scheduledMessages.id });
+
+    await tx.insert(schema.messageJobs).values({
+      scheduledMessageId: scheduled.id,
+      workspaceId: workspace.id,
+      accountId: account.id,
+      status: "pending",
+      attempts: 0,
+      maxAttempts: JOB_MAX_ATTEMPTS,
+      nextAttemptAt: scheduledAt,
+    });
+    return scheduled.id;
+  });
+
+  await logAudit(db, {
+    workspaceId: workspace.id,
+    actorUserId: c.var.user.id,
+    action: "status.scheduled",
+    targetType: "scheduled_message",
+    targetId: scheduledId,
+    metadata: {
+      accountId: account.id,
+      kind: input.kind,
+      scheduledFor: scheduledAt.toISOString(),
+      recipientCount: input.recipients?.length ?? null,
+    },
+  });
+
+  if (scheduledAt.getTime() <= now.getTime() + 120_000) wakeWorker(c);
+  return c.json({ ok: true, scheduled: scheduledId }, 201);
 });
 
 export default app;

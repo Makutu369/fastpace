@@ -37,6 +37,7 @@ const env: Env = {
 
   GATEWAY_URL: process.env.GATEWAY_URL ?? "http://127.0.0.1:8090",
   GATEWAY_API_KEY: process.env.GATEWAY_API_KEY ?? "dev-api-key",
+  GATEWAY_PROVIDER: process.env.GATEWAY_PROVIDER,
   CF_ACCESS_CLIENT_ID: process.env.CF_ACCESS_CLIENT_ID,
   CF_ACCESS_CLIENT_SECRET: process.env.CF_ACCESS_CLIENT_SECRET,
   GATEWAY_WEBHOOK_SECRET: process.env.GATEWAY_WEBHOOK_SECRET ?? "dev-webhook-secret",

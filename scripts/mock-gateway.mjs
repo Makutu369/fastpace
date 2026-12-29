@@ -211,6 +211,231 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
+// ---------------------------------------------------------------------------
+// neon-baileys style API (used when GATEWAY_PROVIDER=neon-baileys in dev)
+// ---------------------------------------------------------------------------
+const MOCK_CONTACTS = [
+  { id: "2348012345678@s.whatsapp.net", name: "Ada Lovelace", notify: "Ada" },
+  { id: "2348098765432@s.whatsapp.net", name: "Chinedu Okafor", notify: "Chinedu" },
+  { id: "2347011223344@s.whatsapp.net", name: "Fatima Bello", notify: "Fatima" },
+  { id: "2348123456789@s.whatsapp.net", name: "Tunde Adeyemi", notify: "Tunde" },
+];
+/** @type {Map<string, { size: number }>} */
+const mockMedia = new Map();
+/** @type {Array<any>} */
+const statusLog = [];
+
+function ensureNeonTenant(id) {
+  let tenant = tenants.get(id);
+  if (!tenant) {
+    tenant = {
+      id,
+      name: id,
+      webhook_url: "",
+      status: "unpaired",
+      last_error: "",
+      device_jid: "",
+      connected: false,
+      pairing: false,
+      halted: false,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+      latest_qr: null,
+      pairingTimer: null,
+    };
+    tenants.set(id, tenant);
+  }
+  return tenant;
+}
+
+function neonState(tenant) {
+  return tenant.connected ? "open" : tenant.pairing ? "connecting" : "close";
+}
+
+function normalizeMockJid(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return "";
+  if (trimmed.includes("@")) return trimmed;
+  const digits = trimmed.replace(/\D/g, "");
+  return digits ? `${digits}@s.whatsapp.net` : "";
+}
+
+async function handleNeonApi(req, res, url, rawBody) {
+  const pathname = url.pathname;
+  const method = req.method ?? "GET";
+
+  if (pathname === "/api/status" && method === "GET") {
+    const tenant = ensureNeonTenant(String(url.searchParams.get("session") ?? "").trim());
+    return sendJson(res, 200, {
+      session: tenant.id,
+      state: neonState(tenant),
+      connected: !!tenant.connected,
+      hasCredentials: !!tenant.connected,
+      user: tenant.connected ? { id: tenant.device_jid || DEVICE_JID } : null,
+      qr: tenant.latest_qr?.code ?? null,
+      hasQr: !!tenant.latest_qr,
+      lastDisconnectReason: tenant.last_error || undefined,
+    });
+  }
+
+  if (pathname === "/api/sessions" && method === "GET") {
+    return sendJson(res, 200, {
+      sessions: [...tenants.values()].map((t) => ({
+        session: t.id,
+        state: neonState(t),
+        connected: !!t.connected,
+        hasCredentials: !!t.connected,
+        user: t.connected ? { id: t.device_jid || DEVICE_JID } : null,
+      })),
+    });
+  }
+
+  if (pathname === "/api/auth/qr" && method === "GET") {
+    const tenant = ensureNeonTenant(String(url.searchParams.get("session") ?? "").trim());
+    if (tenant.connected) return sendJson(res, 200, { state: "open" });
+    schedulePairing(tenant);
+    return sendJson(res, 200, {
+      state: "connecting",
+      qr: tenant.latest_qr?.code ?? null,
+      qrDataUrl: null,
+    });
+  }
+
+  if (pathname === "/api/auth/pairing-code" && method === "POST") {
+    let data = {};
+    try {
+      data = JSON.parse(rawBody.toString("utf8") || "{}");
+    } catch {
+      return sendJson(res, 400, { error: "invalid JSON" });
+    }
+    const tenant = ensureNeonTenant(String(data.sessionId ?? "").trim());
+    if (!tenant.connected) schedulePairing(tenant);
+    return sendJson(res, 200, { pairingCode: `${PHONE.slice(-4)}-MOCK` });
+  }
+
+  if (pathname === "/api/auth/logout" && method === "POST") {
+    let data = {};
+    try {
+      data = JSON.parse(rawBody.toString("utf8") || "{}");
+    } catch {
+      return sendJson(res, 400, { error: "invalid JSON" });
+    }
+    const tenant = ensureNeonTenant(String(data.sessionId ?? "").trim());
+    if (tenant.pairingTimer) clearInterval(tenant.pairingTimer);
+    if (tenant.connectTimer) clearTimeout(tenant.connectTimer);
+    tenant.pairingTimer = null;
+    tenant.connectTimer = null;
+    tenant.connected = false;
+    tenant.pairing = false;
+    tenant.halted = true;
+    tenant.status = "logged_out";
+    tenant.device_jid = "";
+    tenant.latest_qr = null;
+    tenant.updated_at = nowIso();
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === "/api/contacts" && method === "GET") {
+    const session = String(url.searchParams.get("session") ?? "").trim();
+    ensureNeonTenant(session);
+    const search = (url.searchParams.get("search") ?? "").trim().toLowerCase();
+    const contacts = MOCK_CONTACTS.filter(
+      (c) =>
+        !search ||
+        c.id.toLowerCase().includes(search) ||
+        c.name.toLowerCase().includes(search) ||
+        c.notify.toLowerCase().includes(search),
+    );
+    return sendJson(res, 200, { session, count: contacts.length, contacts });
+  }
+
+  if (pathname === "/api/groups" && method === "GET") {
+    return sendJson(res, 200, { groups: [] });
+  }
+
+  if (pathname === "/api/media/upload" && method === "POST") {
+    const raw = rawBody.toString("utf8");
+    const sessionMatch = /name="sessionId"\r?\n\r?\n([^\r\n]+)/.exec(raw);
+    const session = sessionMatch?.[1]?.trim() ?? "";
+    const mediaKey = `mock/${session || "session"}/${crypto.randomUUID()}`;
+    mockMedia.set(mediaKey, { size: rawBody.length });
+    return sendJson(res, 200, { mediaKey, size: rawBody.length });
+  }
+
+  if (pathname === "/api/status/send" && method === "POST") {
+    let data;
+    try {
+      data = JSON.parse(rawBody.toString("utf8") || "{}");
+    } catch {
+      return sendJson(res, 400, { error: "invalid JSON body", code: "invalid_request", outcome: "not_sent" });
+    }
+    const tenant = ensureNeonTenant(String(data.sessionId ?? "").trim());
+    if (!tenant.connected) {
+      return sendJson(res, 409, { error: "session is not connected", code: "session_not_connected", outcome: "not_sent" });
+    }
+    const type = String(data.type ?? "text");
+    if (!["text", "image", "video"].includes(type)) {
+      return sendJson(res, 400, { error: "unsupported status type", code: "invalid_request", outcome: "not_sent" });
+    }
+    if (type === "text" && !String(data.text ?? "").trim()) {
+      return sendJson(res, 400, { error: "`text` is required for text statuses", code: "invalid_request", outcome: "not_sent" });
+    }
+    if (type !== "text" && !data.mediaKey && !data.mediaUrl) {
+      return sendJson(res, 400, { error: "`mediaKey` is required for media statuses", code: "invalid_request", outcome: "not_sent" });
+    }
+    const explicit = Array.isArray(data.statusJidList) && data.statusJidList.length > 0;
+    const recipients = explicit
+      ? data.statusJidList.map(normalizeMockJid).filter(Boolean)
+      : MOCK_CONTACTS.map((c) => c.id);
+    const messageId = `MOCK-STATUS-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
+    const entry = {
+      messageId,
+      session: tenant.id,
+      type,
+      text: data.text ?? null,
+      caption: data.caption ?? null,
+      backgroundColor: data.backgroundColor ?? null,
+      font: typeof data.font === "number" ? data.font : null,
+      mediaKey: data.mediaKey ?? null,
+      statusJidListProvided: explicit,
+      recipients,
+      createdAt: nowIso(),
+    };
+    statusLog.unshift(entry);
+    if (statusLog.length > 50) statusLog.length = 50;
+    log(
+      `STATUS sent ${messageId} type=${type} audience=${explicit ? `explicit (${recipients.length})` : `all contacts (${recipients.length})`} -> ${recipients.join(", ")}`,
+    );
+    return sendJson(res, 200, { success: true, session: tenant.id, messageId, result: { key: { id: messageId } } });
+  }
+
+  if (pathname === "/api/dev/statuses" && method === "GET") {
+    return sendJson(res, 200, { statuses: statusLog });
+  }
+
+  if (pathname === "/api/messages/send" && method === "POST") {
+    let data;
+    try {
+      data = JSON.parse(rawBody.toString("utf8") || "{}");
+    } catch {
+      return sendJson(res, 400, { error: "invalid JSON body", code: "invalid_request", outcome: "not_sent" });
+    }
+    const tenant = ensureNeonTenant(String(data.sessionId ?? "").trim());
+    if (!tenant.connected) {
+      return sendJson(res, 409, { error: "session is not connected", code: "session_not_connected", outcome: "not_sent" });
+    }
+    const to = normalizeMockJid(data.to);
+    if (!to) {
+      return sendJson(res, 400, { error: "to is required", code: "invalid_recipient", outcome: "not_sent" });
+    }
+    const messageId = `MOCK-MSG-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
+    log(`sent ${data.type ?? "text"} ${messageId} -> ${to} (session ${tenant.id})`);
+    return sendJson(res, 200, { success: true, session: tenant.id, messageId, result: { key: { id: messageId } } });
+  }
+
+  return null;
+}
+
 async function handleSend(req, res, tenant, rawBody, isMedia) {
   if (!tenant.connected) {
     return sendJson(res, 409, { error: "tenant session is not connected", code: "session_not_connected", outcome: "not_sent" });
@@ -266,8 +491,15 @@ const server = http.createServer(async (req, res) => {
     const pathname = url.pathname;
 
     if (pathname === "/healthz" || pathname === "/readyz") return sendJson(res, 200, { ok: true });
-    if (pathname.startsWith("/v1/") && req.headers["x-api-key"] !== API_KEY) {
+    if ((pathname.startsWith("/v1/") || pathname.startsWith("/api/")) && req.headers["x-api-key"] !== API_KEY) {
       return sendJson(res, 401, { error: "invalid or missing API key" });
+    }
+
+    if (pathname.startsWith("/api/")) {
+      const raw = req.method === "GET" || req.method === "HEAD" ? Buffer.alloc(0) : await readBody(req);
+      const handled = await handleNeonApi(req, res, url, raw);
+      if (handled !== null) return;
+      return sendJson(res, 404, { error: "not found" });
     }
 
     // POST /v1/tenants

@@ -327,6 +327,7 @@ export class GatewayClient {
       caption?: string;
       backgroundColor?: string;
       font?: number;
+      recipients?: string[];
       media?: { data: Blob | ArrayBuffer | Uint8Array; mimeType: string; fileName: string };
     },
   ): Promise<GatewaySendResult> {
@@ -358,6 +359,7 @@ export class GatewayClient {
             ...(input.caption ? { caption: input.caption } : {}),
             ...(input.backgroundColor ? { backgroundColor: input.backgroundColor } : {}),
             ...(typeof input.font === "number" ? { font: input.font } : {}),
+            ...(input.recipients?.length ? { statusJidList: input.recipients } : {}),
             ...(mediaKey ? { mediaKey } : {}),
           }),
         },

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   createScheduledSchema,
   JOB_MAX_ATTEMPTS,
@@ -79,7 +79,11 @@ export async function listScheduledView(
   c: AppContext,
   opts: { upcomingOnly?: boolean; limit?: number; offset?: number; statuses?: ScheduledStatus[] },
 ) {
-  const conditions = [eq(schema.scheduledMessages.workspaceId, c.var.workspace.id)];
+  const conditions = [
+    eq(schema.scheduledMessages.workspaceId, c.var.workspace.id),
+    // Status broadcasts live in the same table (to_phone IS NULL); keep them out of the regular queue.
+    isNotNull(schema.scheduledMessages.toPhone),
+  ];
   if (opts.upcomingOnly) {
     conditions.push(inArray(schema.scheduledMessages.status, ["scheduled", "processing", "paused"]));
   } else if (opts.statuses?.length) {
@@ -138,6 +142,7 @@ app.get("/", async (c) => {
     const conditions = [
       eq(schema.scheduledMessages.workspaceId, c.var.workspace.id),
       eq(schema.scheduledMessages.accountId, accountId),
+      isNotNull(schema.scheduledMessages.toPhone),
     ];
     if (upcomingOnly) conditions.push(inArray(schema.scheduledMessages.status, ["scheduled", "processing", "paused"]));
     else if (statuses?.length) conditions.push(inArray(schema.scheduledMessages.status, statuses));
@@ -436,13 +441,15 @@ app.post("/:id/retry", async (c) => {
   if (!account || account.status !== "connected" || account.archivedAt) {
     throw conflict("Reconnect your WhatsApp number before retrying.", "account_not_connected");
   }
-  const contactRows = await db
-    .select({ optedOut: schema.contacts.optedOut })
-    .from(schema.contacts)
-    .where(and(eq(schema.contacts.workspaceId, c.var.workspace.id), eq(schema.contacts.phone, scheduled.toPhone)))
-    .limit(1);
-  if (contactRows[0]?.optedOut) {
-    throw conflict("This contact has opted out of WhatsApp messages.", "recipient_opted_out");
+  if (scheduled.toPhone) {
+    const contactRows = await db
+      .select({ optedOut: schema.contacts.optedOut })
+      .from(schema.contacts)
+      .where(and(eq(schema.contacts.workspaceId, c.var.workspace.id), eq(schema.contacts.phone, scheduled.toPhone)))
+      .limit(1);
+    if (contactRows[0]?.optedOut) {
+      throw conflict("This contact has opted out of WhatsApp messages.", "recipient_opted_out");
+    }
   }
   const plan = await getWorkspacePlan(db, c.var.workspace);
   const sent = await getMonthlySentCount(db, c.var.workspace, now);

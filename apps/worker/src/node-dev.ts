@@ -16,6 +16,7 @@ const env: WorkerEnv = {
   WORKER_ID: process.env.WORKER_ID ?? `local-${process.pid}`,
   GATEWAY_URL: process.env.GATEWAY_URL ?? "http://127.0.0.1:8090",
   GATEWAY_API_KEY: process.env.GATEWAY_API_KEY,
+  GATEWAY_PROVIDER: process.env.GATEWAY_PROVIDER,
   CF_ACCESS_CLIENT_ID: process.env.CF_ACCESS_CLIENT_ID,
   CF_ACCESS_CLIENT_SECRET: process.env.CF_ACCESS_CLIENT_SECRET,
   MEDIA_BUCKET: new LocalR2Bucket(process.env.MEDIA_DIR ?? ".local/media"),

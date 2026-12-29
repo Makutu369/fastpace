@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import * as schema from "@fastpace/db/schema";
 import { createApp, requireAuth, requireWorkspace, type AppContext } from "../context";
 import { getWorkspacePlan, getWorkspaceUsage } from "../services/usage";
@@ -103,7 +103,13 @@ async function overviewPayload(c: AppContext) {
     db
       .select({ status: schema.scheduledMessages.status, n: count() })
       .from(schema.scheduledMessages)
-      .where(eq(schema.scheduledMessages.workspaceId, workspace.id))
+      .where(
+        and(
+          eq(schema.scheduledMessages.workspaceId, workspace.id),
+          // Keep Status broadcasts (to_phone IS NULL) out of the regular message counts.
+          isNotNull(schema.scheduledMessages.toPhone),
+        ),
+      )
       .groupBy(schema.scheduledMessages.status),
     db
       .select({ status: schema.messages.status, n: count() })
