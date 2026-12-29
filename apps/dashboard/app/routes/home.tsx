@@ -139,7 +139,7 @@ export default function HomePage() {
               type="button"
               onClick={() => setShowcaseMode("queue")}
               className={cn(
-                "font-medium transition",
+                "rounded-full px-2.5 py-1 font-medium transition hover:bg-white/[0.06]",
                 showcaseMode === "queue" ? "text-white" : "text-ink-mute hover:text-ink-soft",
               )}
             >
@@ -164,7 +164,7 @@ export default function HomePage() {
               type="button"
               onClick={() => setShowcaseMode("timeline")}
               className={cn(
-                "font-medium transition",
+                "rounded-full px-2.5 py-1 font-medium transition hover:bg-white/[0.06]",
                 showcaseMode === "timeline" ? "text-white" : "text-ink-mute hover:text-ink-soft",
               )}
             >

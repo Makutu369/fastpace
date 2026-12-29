@@ -244,7 +244,7 @@ export default function ContactsPage() {
 
       {/* Directory switcher: Saved / WhatsApp contacts / Groups */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-0.5 rounded-xl bg-white/[0.06] p-1" role="tablist" aria-label="Directory">
+        <div className="inline-flex items-center gap-0.5 rounded-full bg-white/[0.06] p-1" role="tablist" aria-label="Directory">
           {(
             [
               { id: "saved", label: "Saved contacts" },
@@ -259,7 +259,7 @@ export default function ContactsPage() {
               aria-selected={directoryTab === t.id}
               onClick={() => setDirectoryTab(t.id)}
               className={cn(
-                "rounded-lg px-3.5 py-1.5 text-[13.5px] font-medium transition",
+                "rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition",
                 directoryTab === t.id
                   ? "bg-surface-raised text-white shadow-xs ring-1 ring-white/[0.08]"
                   : "text-ink-mute hover:text-ink-soft",
@@ -293,7 +293,7 @@ export default function ContactsPage() {
               title="No WhatsApp number connected"
               description="Connect a WhatsApp number first to browse your contacts and groups."
               action={
-                <Link to="/app/accounts" className="inline-flex h-9 items-center rounded-lg bg-white px-3.5 text-[13.5px] font-semibold text-[#0e0e0e]">
+                <Link to="/app/accounts" className="inline-flex h-9 items-center rounded-full bg-white px-3.5 text-[13.5px] font-semibold text-[#0e0e0e]">
                   Connect number
                 </Link>
               }
@@ -345,7 +345,7 @@ export default function ContactsPage() {
                       </div>
                       <Link
                         to={`/app/schedule?to=${encodeURIComponent(sendTo)}&name=${encodeURIComponent(label)}&accountId=${encodeURIComponent(selectedAccountId)}`}
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-medium text-white transition hover:bg-surface-raised"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12.5px] font-medium text-white transition hover:bg-surface-raised"
                       >
                         <MessageSquareText className="size-3.5" /> Message
                       </Link>
@@ -380,7 +380,7 @@ export default function ContactsPage() {
                   </div>
                   <Link
                     to={`/app/schedule?to=${encodeURIComponent(g.id)}&name=${encodeURIComponent(g.subject)}&accountId=${encodeURIComponent(selectedAccountId)}`}
-                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-medium text-white transition hover:bg-surface-raised"
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12.5px] font-medium text-white transition hover:bg-surface-raised"
                   >
                     <MessageSquareText className="size-3.5" /> Message group
                   </Link>

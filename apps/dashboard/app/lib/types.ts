@@ -111,6 +111,49 @@ export interface ScheduledItem {
   jobGatewayMessageId: string | null;
 }
 
+export interface StatusMeta {
+  recipients?: string[] | null;
+  backgroundColor?: string | null;
+  font?: number | null;
+}
+
+export interface StatusItem {
+  id: string;
+  accountId: string;
+  accountLabel: string | null;
+  accountPhone: string | null;
+  body: string | null;
+  mediaKind: string | null;
+  mediaMime: string | null;
+  mediaFilename: string | null;
+  mediaSize: number | null;
+  hasMedia: boolean;
+  statusMeta: StatusMeta | null;
+  scheduledFor: string;
+  timezone: string;
+  status: string;
+  source: string;
+  sentAt: string | null;
+  canceledAt: string | null;
+  failureReason: string | null;
+  failureCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StatusesResponse {
+  items: StatusItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  counts: {
+    all: number;
+    published: number;
+    scheduled: number;
+    attention: number;
+  };
+}
+
 export interface MessageRow {
   id: string;
   accountId: string;

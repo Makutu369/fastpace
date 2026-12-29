@@ -35,21 +35,21 @@ type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm";
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary: "bg-white text-[#0e0e0e] hover:bg-white/90 active:bg-white/80",
-  secondary: "bg-surface text-white border border-line hover:bg-surface-raised hover:border-white/20",
+  secondary: "bg-surface text-white border border-transparent hover:bg-surface-raised",
   ghost: "bg-transparent text-ink-soft hover:bg-white/[0.06] hover:text-white",
   danger: "bg-[#d94449] text-white hover:bg-[#c53a3f]",
   "danger-soft": "bg-danger-soft text-danger border border-danger/20 hover:bg-danger/20",
-  lime: "bg-surface-raised text-white border border-line hover:bg-white/10",
+  lime: "bg-surface-raised text-white border border-transparent hover:bg-white/10",
   light: "bg-white text-[#0e0e0e] hover:bg-white/90",
   link: "bg-transparent text-ink-soft hover:text-white underline-offset-4 hover:underline px-0 h-auto",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-9 px-3.5 text-[13.5px] rounded-lg gap-1.5",
-  md: "h-10 px-4 text-[14px] rounded-xl gap-2",
-  lg: "h-12 px-6 text-[15px] rounded-xl gap-2",
-  icon: "h-10 w-10 rounded-xl",
-  "icon-sm": "h-9 w-9 rounded-lg",
+  sm: "h-9 px-3.5 text-[13.5px] rounded-full gap-1.5",
+  md: "h-10 px-4 text-[14px] rounded-full gap-2",
+  lg: "h-12 px-6 text-[15px] rounded-full gap-2",
+  icon: "h-10 w-10 rounded-full",
+  "icon-sm": "h-9 w-9 rounded-full",
 };
 
 export function buttonClasses(options: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
@@ -89,7 +89,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
 /* ------------------------------------------------------------------ Inputs */
 
 export const inputClasses =
-  "w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-white placeholder:text-ink-mute/70 transition focus:border-white/30 focus:bg-surface-raised focus:ring-2 focus:ring-white/10 focus:outline-none disabled:border-white/[0.07] disabled:bg-white/[0.03] disabled:text-ink-mute aria-invalid:border-danger/60 aria-invalid:ring-danger/15";
+  "w-full rounded-full border border-line-soft bg-surface px-4 text-sm text-white placeholder:text-ink-mute/70 transition focus:border-line focus:bg-surface-raised focus:ring-2 focus:ring-white/10 focus:outline-none disabled:border-transparent disabled:bg-white/[0.03] disabled:text-ink-mute aria-invalid:border-danger/60 aria-invalid:ring-danger/15";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },

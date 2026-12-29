@@ -7,9 +7,11 @@ import {
   MailCheck,
   MailPlus,
   MailWarning,
+  Moon,
   RefreshCw,
   Save,
   Shield,
+  Sun,
   Trash2,
   UserMinus,
   UserPlus,
@@ -86,6 +88,15 @@ export default function SettingsPage() {
   const isOwner = me.role === "owner";
 
   // Workspace details
+  const [theme, setTheme] = React.useState<"dark" | "light">(() => {
+    if (typeof window === "undefined") return "dark";
+    return window.localStorage.getItem("fastpace-theme") === "light" ? "light" : "dark";
+  });
+  const applyTheme = (next: "dark" | "light") => {
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    window.localStorage.setItem("fastpace-theme", next);
+  };
   const [name, setName] = React.useState(me.workspace.name);
   const [timezone, setTimezone] = React.useState(me.workspace.timezone);
   const [savingWorkspace, setSavingWorkspace] = React.useState(false);
@@ -287,6 +298,39 @@ export default function SettingsPage() {
         title="Workspace settings"
         description="Your workspace details, who's on the team, and a record of important actions."
       />
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+          <div>
+            <h2 className="font-display text-[17px] font-semibold tracking-[-0.015em] text-white">Appearance</h2>
+            <p className="mt-0.5 text-[14px] text-ink-mute">Choose how Fastpace looks on this device.</p>
+          </div>
+          <div className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] p-1" role="group" aria-label="Theme">
+            <button
+              type="button"
+              onClick={() => applyTheme("dark")}
+              aria-pressed={theme === "dark"}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition",
+                theme === "dark" ? "bg-surface-raised text-white" : "text-ink-mute hover:text-ink-soft",
+              )}
+            >
+              <Moon className="size-3.5" /> Dark
+            </button>
+            <button
+              type="button"
+              onClick={() => applyTheme("light")}
+              aria-pressed={theme === "light"}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition",
+                theme === "light" ? "bg-surface-raised text-white" : "text-ink-mute hover:text-ink-soft",
+              )}
+            >
+              <Sun className="size-3.5" /> Light
+            </button>
+          </div>
+        </div>
+      </Card>
 
       {!canManage ? (
         <Alert tone="info" title="You have member access">

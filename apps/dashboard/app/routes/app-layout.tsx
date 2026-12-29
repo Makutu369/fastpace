@@ -57,7 +57,7 @@ function tabForPath(pathname: string): SidebarTab {
 
 const navItemClass = (isActive: boolean) =>
   cn(
-    "group flex h-[38px] items-center gap-2.5 rounded-xl px-3 text-[14px] font-medium transition",
+    "group flex h-[38px] items-center gap-2.5 rounded-full px-3 text-[14px] font-medium transition",
     isActive
       ? "bg-white/[0.1] text-white"
       : "text-ink-soft hover:bg-white/[0.05] hover:text-white",
@@ -144,7 +144,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             title={needsAttention > 0 ? `${needsAttention} message(s) need attention` : "Message queue"}
             aria-label={needsAttention > 0 ? `${needsAttention} messages need attention` : "Message queue"}
-            className="relative flex size-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-white/[0.07] hover:text-white"
+            className="relative flex size-8 items-center justify-center rounded-full text-ink-soft transition hover:bg-white/[0.07] hover:text-white"
           >
             <Bell className="size-4" />
             {needsAttention > 0 ? (
@@ -156,7 +156,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             title="New message"
             aria-label="New message"
-            className="flex size-8 items-center justify-center rounded-lg border border-line bg-surface text-white transition hover:border-white/20 hover:bg-surface-raised"
+            className="flex size-8 items-center justify-center rounded-full border border-line bg-surface text-white transition hover:border-white/20 hover:bg-surface-raised"
           >
             <Plus className="size-4" strokeWidth={2.2} />
           </Link>
@@ -168,7 +168,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Link
           to="/app/schedule"
           onClick={onNavigate}
-          className="flex h-[38px] w-full items-center gap-2 rounded-xl bg-white px-3.5 text-[13.5px] font-semibold text-[#0e0e0e] transition hover:bg-white/90"
+          className="flex h-[38px] w-full items-center gap-2 rounded-full bg-white px-3.5 text-[13.5px] font-semibold text-[#0e0e0e] transition hover:bg-white/90"
         >
           <Plus className="size-4 shrink-0" strokeWidth={2.4} />
           <span className="flex-1 text-left">New message</span>
@@ -178,7 +178,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* 3-tab segmented switcher */}
       <div className="px-4 pb-3">
-        <div className="grid grid-cols-3 gap-0.5 rounded-xl bg-white/[0.06] p-1" role="tablist" aria-label="Sidebar sections">
+        <div className="grid grid-cols-3 gap-0.5 rounded-full bg-white/[0.06] p-1" role="tablist" aria-label="Sidebar sections">
           {(
             [
               { id: "schedule", label: "Schedule" },
@@ -195,7 +195,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 aria-selected={active}
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  "rounded-lg py-1.5 text-[12.5px] font-medium transition",
+                  "rounded-full py-1.5 text-[12.5px] font-medium transition",
                   active
                     ? "bg-surface-raised text-white shadow-xs ring-1 ring-white/[0.08]"
                     : "text-ink-mute hover:text-ink-soft",
@@ -309,7 +309,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               <Link
                 to="/app/accounts"
                 onClick={onNavigate}
-                className="flex h-[36px] items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.05] hover:text-white"
+                className="flex h-[36px] items-center gap-2.5 rounded-full px-3 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.05] hover:text-white"
               >
                 <Plus className="size-3.5" />
                 <span>Connect number</span>
@@ -370,9 +370,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 onNavigate?.();
               }
             }}
-            className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.04]"
+            className="flex w-full items-center gap-2.5 rounded-full px-2 py-1.5 text-left transition hover:bg-white/[0.04]"
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface">
               <MessageCircle
                 className={cn(
                   "size-3.5",
@@ -412,7 +412,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 key={seg.key}
                 to={seg.to}
                 onClick={onNavigate}
-                className="relative flex h-[30px] items-center gap-2.5 rounded-lg px-2 text-[13px] transition hover:bg-white/[0.04]"
+                className="relative flex h-[30px] items-center gap-2.5 rounded-full px-2 text-[13px] transition hover:bg-white/[0.04]"
               >
                 <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-line-soft" aria-hidden="true" />
                 <span className={cn("size-1.5 shrink-0 rounded-full", seg.dot)} />
@@ -447,7 +447,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     key={item.id}
                     to="/app/queue"
                     onClick={onNavigate}
-                    className="flex items-center gap-2.5 rounded-xl px-1 py-1 transition hover:bg-white/[0.04]"
+                    className="flex items-center gap-2.5 rounded-full px-1 py-1 transition hover:bg-white/[0.04]"
                   >
                     <Avatar name={name} size="sm" />
                     <div className="min-w-0 flex-1">
@@ -470,7 +470,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               <Link
                 to="/app/schedule"
                 onClick={onNavigate}
-                className="mt-1 inline-flex text-[12px] font-medium text-ink-soft transition hover:text-white"
+                className="mt-1 inline-flex items-center rounded-full px-2 py-1 text-[12px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
               >
                 Schedule a message →
               </Link>
@@ -555,7 +555,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             onClick={() => void signOut()}
             title="Sign out"
             aria-label="Sign out"
-            className="flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
+            className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
           >
             <LogOut className="size-3.5" />
           </button>
@@ -590,6 +590,13 @@ function AppShell() {
   }, [location.pathname]);
 
   React.useEffect(() => {
+    const saved = window.localStorage.getItem("fastpace-theme");
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  }, []);
+
+  React.useEffect(() => {
     if (!menuOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -599,19 +606,19 @@ function AppShell() {
   }, [menuOpen]);
 
   return (
-    <div className="min-h-screen bg-paper text-white">
+    <div className="min-h-screen bg-paper-deep text-white lg:h-screen lg:overflow-hidden">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[288px] border-r border-line-soft bg-paper-deep lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[288px] bg-paper-deep lg:block">
         <SidebarContent />
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line-soft bg-paper/90 px-4 backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line-soft bg-paper-deep px-4 lg:hidden">
         <button
           type="button"
           onClick={() => setMenuOpen(true)}
           aria-label="Open navigation"
-          className="flex size-8 items-center justify-center rounded-lg border border-line-soft bg-surface text-white transition hover:bg-surface-raised"
+          className="flex size-8 items-center justify-center rounded-full border border-line-soft bg-surface text-white transition hover:bg-surface-raised"
         >
           <Menu className="size-4" />
         </button>
@@ -621,7 +628,7 @@ function AppShell() {
         <Link
           to="/app/schedule"
           aria-label="New message"
-          className="flex size-8 items-center justify-center rounded-lg bg-white text-[#0e0e0e] transition hover:bg-white/90"
+          className="flex size-8 items-center justify-center rounded-full bg-white text-[#0e0e0e] transition hover:bg-white/90"
         >
           <Plus className="size-4" strokeWidth={2.4} />
         </Link>
@@ -636,7 +643,7 @@ function AppShell() {
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Close navigation"
-              className="absolute right-3 top-4 z-10 flex size-8 items-center justify-center rounded-lg text-ink-mute transition hover:bg-white/10 hover:text-white"
+              className="absolute right-3 top-4 z-10 flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/10 hover:text-white"
             >
               <X className="size-4" />
             </button>
@@ -646,9 +653,9 @@ function AppShell() {
       ) : null}
 
       {/* Main */}
-      <div className="flex min-h-screen flex-col lg:pl-[288px]">
-        {/* Desktop minimal top bar */}
-        <header className="sticky top-0 z-20 hidden h-12 items-center justify-between border-b border-line-soft bg-paper/80 px-10 backdrop-blur-md lg:flex">
+      <div className="flex min-h-screen flex-col bg-paper-deep lg:h-screen lg:min-h-0 lg:overflow-hidden lg:pl-[288px]">
+        {/* Desktop minimal opaque top bar */}
+        <header className="hidden h-12 shrink-0 items-center justify-between bg-paper-deep px-8 lg:flex">
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[13px]">
             <Link to="/app" className="text-ink-mute transition hover:text-ink-soft">
               {me.workspace.name}
@@ -658,26 +665,29 @@ function AppShell() {
           </nav>
           <div className="flex items-center gap-3 text-[12px] text-ink-mute">
             <span className="font-mono tabular">{me.workspace.timezone.replace(/_/g, " ")}</span>
-            <span className="rounded-md border border-line-soft bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-soft">
+            <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink-soft">
               {me.plan.name}
             </span>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1200px] flex-1 px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-8">
-          <Outlet />
-        </main>
+        {/* Curved inset main canvas (scrolls independently so the corner stays curved) */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden bg-paper lg:overflow-y-auto lg:rounded-tl-2xl lg:border-l lg:border-t lg:border-line-soft">
+          <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 sm:px-8 sm:py-8 lg:px-10 lg:py-8">
+            <Outlet />
+          </main>
 
-        <footer className="mx-auto w-full max-w-[1200px] border-t border-line-soft px-5 py-5 text-[12.5px] text-ink-mute sm:px-8 lg:px-10">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {me.workspace.name} · {me.workspace.timezone.replace(/_/g, " ")}
-            </span>
-            <a href="mailto:hello@fastpace.app" className="transition hover:text-white">
-              Need a hand? hello@fastpace.app
-            </a>
-          </div>
-        </footer>
+          <footer className="mx-auto w-full max-w-[1200px] border-t border-line-soft px-5 py-5 text-[12.5px] text-ink-mute sm:px-8 lg:px-10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {me.workspace.name} · {me.workspace.timezone.replace(/_/g, " ")}
+              </span>
+              <a href="mailto:hello@fastpace.app" className="transition hover:text-white">
+                Need a hand? hello@fastpace.app
+              </a>
+            </div>
+          </footer>
+        </div>
       </div>
     </div>
   );

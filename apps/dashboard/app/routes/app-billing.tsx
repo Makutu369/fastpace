@@ -281,7 +281,7 @@ export default function BillingPage() {
             <button
               type="button"
               onClick={() => setVerifyBanner(null)}
-              className="text-[14.5px] font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
+              className="inline-flex h-8 items-center rounded-full bg-white/[0.08] px-3.5 text-[13.5px] font-semibold text-white transition hover:bg-white/[0.15]"
             >
               Dismiss
             </button>

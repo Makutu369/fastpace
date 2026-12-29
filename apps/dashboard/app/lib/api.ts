@@ -34,17 +34,28 @@ export interface ApiOptions {
   headers?: Record<string, string>;
 }
 
-/**
- * Calls the Fastpace API. Paths starting with "/api/" are used as-is (auth
- * routes); anything else is treated as a relative /api/v1 resource path.
- */
-export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const url = path.startsWith("/api/") ? path : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+function apiUrl(path: string): string {
+  return path.startsWith("/api/") ? path : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+function requestHeaders(url: string, options: ApiOptions = {}): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...clientTimezoneHeader(),
     ...options.headers,
   };
+  const workspaceId = options.workspaceId === undefined ? getStoredWorkspaceId() : options.workspaceId;
+  if (workspaceId && url.startsWith("/api/v1")) headers["X-Workspace-Id"] = workspaceId;
+  return headers;
+}
+
+/**
+ * Calls the Fastpace API. Paths starting with "/api/" are used as-is (auth
+ * routes); anything else is treated as a relative /api/v1 resource path.
+ */
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const url = apiUrl(path);
+  const headers = requestHeaders(url, options);
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) {
     body = options.body;
@@ -52,8 +63,6 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
-  const workspaceId = options.workspaceId === undefined ? getStoredWorkspaceId() : options.workspaceId;
-  if (workspaceId && url.startsWith("/api/v1")) headers["X-Workspace-Id"] = workspaceId;
 
   let res: Response;
   try {
@@ -90,6 +99,23 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     throw new ApiError(res.status, payload.code || `http_${res.status}`, message, payload.details);
   }
   return data as T;
+}
+
+/** Fetches a binary API resource (e.g. status media) with auth and workspace headers. */
+export async function apiBlob(path: string, options: { signal?: AbortSignal } = {}): Promise<Blob> {
+  const url = apiUrl(path);
+  const headers = requestHeaders(url);
+  let res: Response;
+  try {
+    res = await fetch(url, { headers, credentials: "include", signal: options.signal });
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") throw err;
+    throw new ApiError(0, "network_error", "Can't reach Fastpace right now. Check your connection and try again.");
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, `http_${res.status}`, `Couldn't load this file (${res.status}).`);
+  }
+  return res.blob();
 }
 
 export function errorMessage(err: unknown, fallback = "Something went wrong. Please try again."): string {

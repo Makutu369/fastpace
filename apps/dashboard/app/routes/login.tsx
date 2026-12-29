@@ -140,7 +140,7 @@ export default function LoginPage() {
                       type="button"
                       onClick={() => void resendVerification()}
                       disabled={resending}
-                      className="mt-1 font-semibold underline underline-offset-2 hover:no-underline disabled:opacity-60"
+                      className="mt-1 inline-flex items-center rounded-full px-2 py-1 font-semibold text-ink-soft transition hover:bg-white/[0.06] hover:text-white disabled:opacity-60"
                     >
                       {resending ? "Sending…" : "Resend confirmation email"}
                     </button>

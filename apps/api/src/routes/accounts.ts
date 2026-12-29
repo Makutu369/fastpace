@@ -560,11 +560,82 @@ function parseStatusScheduledFor(raw: string | undefined, now: Date): Date {
   return scheduledAt;
 }
 
+function statusMetaFor(input: StatusInput) {
+  return {
+    recipients: input.recipients ?? null,
+    backgroundColor: input.backgroundColor ?? null,
+    font: input.font ?? null,
+  };
+}
+
+async function uploadStatusMedia(c: AppContext, input: StatusInput): Promise<string | null> {
+  if (!input.file) return null;
+  const bucket = c.env.MEDIA_BUCKET;
+  if (!bucket) {
+    throw new ApiError(503, "media_not_configured", "Media storage is not configured (MEDIA_BUCKET binding missing).");
+  }
+  const key = `ws/${c.var.workspace.id}/status-${crypto.randomUUID()}${statusFileExtension(input.file.name, input.file.mime)}`;
+  await bucket.put(key, input.file.bytes, { httpMetadata: { contentType: input.file.mime } });
+  return key;
+}
+
+/**
+ * Records an immediate status in `scheduled_messages` (to_phone IS NULL) so it
+ * appears in status history alongside scheduled statuses. Best-effort: history
+ * recording must never turn an already-delivered status into a client error.
+ */
+async function recordImmediateStatus(
+  c: AppContext,
+  accountId: string,
+  input: StatusInput,
+  mediaKey: string | null,
+  outcome: {
+    status: "sent" | "failed";
+    failureCode?: string | null;
+    failureReason?: string | null;
+    now: Date;
+  },
+): Promise<string | null> {
+  try {
+    const [row] = await c.var.db
+      .insert(schema.scheduledMessages)
+      .values({
+        workspaceId: c.var.workspace.id,
+        accountId,
+        contactId: null,
+        toPhone: null,
+        body: input.kind === "text" ? input.text ?? null : input.caption ?? null,
+        mediaAssetId: null,
+        mediaKind: input.kind,
+        mediaMime: input.file?.mime ?? "text/plain",
+        mediaFilename: input.file?.name ?? "status.txt",
+        mediaSize: input.file?.size ?? null,
+        mediaKey,
+        statusMeta: statusMetaFor(input),
+        scheduledFor: outcome.now,
+        timezone: c.var.workspace.timezone || "UTC",
+        status: outcome.status,
+        source: "dashboard",
+        createdBy: c.var.user.id,
+        sentAt: outcome.status === "sent" ? outcome.now : null,
+        failureCode: outcome.failureCode ?? null,
+        failureReason: outcome.failureReason ?? null,
+      })
+      .returning({ id: schema.scheduledMessages.id });
+    return row?.id ?? null;
+  } catch (err) {
+    console.error("Failed to record immediate status history", err);
+    return null;
+  }
+}
+
 app.post("/:id/status", async (c) => {
   requireRole(c.var.role, ["owner", "admin", "member"]);
   const account = await loadAccount(c, c.req.param("id"));
   if (account.archivedAt) throw badRequest("This number has been archived", "account_archived");
   const input = await parseStatusInput(c);
+  const now = new Date();
+  const mediaKey = await uploadStatusMedia(c, input);
 
   let result;
   try {
@@ -587,17 +658,68 @@ app.post("/:id/status", async (c) => {
       ...(input.recipients ? { recipients: input.recipients } : {}),
     });
   } catch (err) {
+    const e = err as { code?: string; message?: string };
+    const statusId = await recordImmediateStatus(c, account.id, input, mediaKey, {
+      status: "failed",
+      failureCode: e.code || "gateway_error",
+      failureReason: e.message || "Couldn't post WhatsApp status.",
+      now,
+    });
+    await logAudit(c.var.db, {
+      workspaceId: c.var.workspace.id,
+      actorUserId: c.var.user.id,
+      action: "status.failed",
+      targetType: "scheduled_message",
+      targetId: statusId,
+      metadata: { accountId: account.id, kind: input.kind, code: e.code || "gateway_error" },
+    });
     mapGatewayError(err);
   }
 
   if (!result.ok) {
+    const code = result.code || "status_failed";
+    const message = result.error || "Couldn't post WhatsApp status.";
+    const statusId = await recordImmediateStatus(c, account.id, input, mediaKey, {
+      status: "failed",
+      failureCode: code,
+      failureReason: message,
+      now,
+    });
+    await logAudit(c.var.db, {
+      workspaceId: c.var.workspace.id,
+      actorUserId: c.var.user.id,
+      action: "status.failed",
+      targetType: "scheduled_message",
+      targetId: statusId,
+      metadata: { accountId: account.id, kind: input.kind, code },
+    });
     throw new ApiError(
       result.status >= 400 && result.status < 500 ? result.status : 502,
-      result.code || "status_failed",
-      result.error || "Couldn't post WhatsApp status.",
+      code,
+      message,
     );
   }
-  return c.json({ ok: true, messageId: result.waMessageId ?? null, recipientCount: input.recipients?.length ?? null });
+
+  const statusId = await recordImmediateStatus(c, account.id, input, mediaKey, { status: "sent", now });
+  await logAudit(c.var.db, {
+    workspaceId: c.var.workspace.id,
+    actorUserId: c.var.user.id,
+    action: "status.sent",
+    targetType: "scheduled_message",
+    targetId: statusId,
+    metadata: {
+      accountId: account.id,
+      kind: input.kind,
+      waMessageId: result.waMessageId ?? null,
+      recipientCount: input.recipients?.length ?? null,
+    },
+  });
+  return c.json({
+    ok: true,
+    messageId: result.waMessageId ?? null,
+    recipientCount: input.recipients?.length ?? null,
+    statusId,
+  });
 });
 
 app.post("/:id/status/schedule", async (c) => {
@@ -610,15 +732,7 @@ app.post("/:id/status/schedule", async (c) => {
 
   const db = c.var.db;
   const workspace = c.var.workspace;
-  let mediaKey: string | null = null;
-  if (input.file) {
-    const bucket = c.env.MEDIA_BUCKET;
-    if (!bucket) {
-      throw new ApiError(503, "media_not_configured", "Media storage is not configured (MEDIA_BUCKET binding missing).");
-    }
-    mediaKey = `ws/${workspace.id}/status-${crypto.randomUUID()}${statusFileExtension(input.file.name, input.file.mime)}`;
-    await bucket.put(mediaKey, input.file.bytes, { httpMetadata: { contentType: input.file.mime } });
-  }
+  const mediaKey = await uploadStatusMedia(c, input);
 
   const scheduledId = await db.transaction(async (tx) => {
     const [scheduled] = await tx
@@ -635,11 +749,7 @@ app.post("/:id/status/schedule", async (c) => {
         mediaFilename: input.file?.name ?? "status.txt",
         mediaSize: input.file?.size ?? null,
         mediaKey,
-        statusMeta: {
-          recipients: input.recipients ?? null,
-          backgroundColor: input.backgroundColor ?? null,
-          font: input.font ?? null,
-        },
+        statusMeta: statusMetaFor(input),
         scheduledFor: scheduledAt,
         timezone: workspace.timezone || "UTC",
         status: "scheduled",

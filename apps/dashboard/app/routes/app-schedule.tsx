@@ -47,6 +47,7 @@ import {
   inputClasses,
 } from "~/components/ui";
 import { LoadError, MediaKindIcon, UsageMeter } from "~/components/app-bits";
+import { RepeatPicker, computeRepeatDates, type RepeatFrequency } from "~/components/repeat-picker";
 import { useToast } from "~/components/Toast";
 
 export function meta() {
@@ -112,6 +113,8 @@ export default function SchedulePage() {
   });
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [repeatFreq, setRepeatFreq] = React.useState<RepeatFrequency>("none");
+  const [repeatCount, setRepeatCount] = React.useState(3);
   const [idempotencyKey, setIdempotencyKey] = React.useState(() => newIdempotencyKey());
 
   const load = React.useCallback(async () => {
@@ -359,19 +362,34 @@ export default function SchedulePage() {
 
     setSubmitting(true);
     try {
-      const res = await api<{ scheduled: ScheduledItem; deduplicated?: boolean }>("/scheduled", {
-        method: "POST",
-        body: {
-          accountId: selectedAccount.id,
-          to,
-          text: text.trim() ? text.trim() : undefined,
-          mediaAssetId: attachment?.asset.id,
-          scheduledFor,
-          timezone: tz,
-          idempotencyKey,
-        },
-      });
-      let scheduled = res.scheduled;
+      const targetDates =
+        mode === "later" && whenUtc && repeatFreq !== "none"
+          ? computeRepeatDates(whenUtc, repeatFreq, repeatCount)
+          : [new Date(scheduledFor)];
+
+      let firstScheduled: ScheduledItem | null = null;
+      let deduplicated = false;
+      for (let i = 0; i < targetDates.length; i++) {
+        const dt = targetDates[i];
+        const key = i === 0 ? idempotencyKey : `${idempotencyKey}_${i}`;
+        const res = await api<{ scheduled: ScheduledItem; deduplicated?: boolean }>("/scheduled", {
+          method: "POST",
+          body: {
+            accountId: selectedAccount.id,
+            to,
+            text: text.trim() ? text.trim() : undefined,
+            mediaAssetId: attachment?.asset.id,
+            scheduledFor: dt.toISOString(),
+            timezone: tz,
+            idempotencyKey: key,
+          },
+        });
+        if (!firstScheduled) {
+          firstScheduled = res.scheduled;
+          deduplicated = Boolean(res.deduplicated);
+        }
+      }
+      let scheduled = firstScheduled!;
       let immediateNote: string | null = null;
       if (mode === "now") {
         try {
@@ -390,9 +408,11 @@ export default function SchedulePage() {
         toast.info(`Message queued. ${immediateNote}`);
       } else if (mode === "now") {
         toast.success("Sending now — watch the queue for delivery.");
+      } else if (targetDates.length > 1) {
+        toast.success(`Scheduled ${targetDates.length} repeating messages starting ${formatScheduleTime(scheduled.scheduledFor, tz)}.`);
       } else {
         toast.success(`Scheduled for ${formatScheduleTime(scheduled.scheduledFor, tz)}.`);
-        if (res.deduplicated) toast.info("We noticed this was a duplicate click, so only one copy was scheduled.");
+        if (deduplicated) toast.info("We noticed this was a duplicate click, so only one copy was scheduled.");
       }
       navigate(`/app/queue?tab=all&highlight=${scheduled.id}`);
     } catch (err) {
@@ -518,7 +538,7 @@ export default function SchedulePage() {
                 label="Send to"
                 action={
                   <div
-                    className="inline-flex rounded-lg border border-line-soft bg-white/[0.03] p-0.5"
+                    className="inline-flex rounded-full border border-line-soft bg-white/[0.03] p-0.5"
                     role="group"
                     aria-label="Recipient type"
                   >
@@ -531,7 +551,7 @@ export default function SchedulePage() {
                       }}
                       aria-pressed={recipientMode === "contact"}
                       className={cn(
-                        "inline-flex h-7 items-center rounded-md px-2.5 text-[12.5px] font-semibold transition",
+                        "inline-flex h-7 items-center rounded-full px-2.5 text-[12.5px] font-semibold transition",
                         recipientMode === "contact"
                           ? "bg-white text-[#0e0e0e]"
                           : "text-ink-mute hover:text-ink",
@@ -555,7 +575,7 @@ export default function SchedulePage() {
                       }}
                       aria-pressed={recipientMode === "group"}
                       className={cn(
-                        "inline-flex h-7 items-center rounded-md px-2.5 text-[12.5px] font-semibold transition",
+                        "inline-flex h-7 items-center rounded-full px-2.5 text-[12.5px] font-semibold transition",
                         recipientMode === "group"
                           ? "bg-white text-[#0e0e0e]"
                           : "text-ink-mute hover:text-ink",
@@ -572,7 +592,7 @@ export default function SchedulePage() {
                       }}
                       aria-pressed={recipientMode === "manual"}
                       className={cn(
-                        "inline-flex h-7 items-center rounded-md px-2.5 text-[12.5px] font-semibold transition",
+                        "inline-flex h-7 items-center rounded-full px-2.5 text-[12.5px] font-semibold transition",
                         recipientMode === "manual"
                           ? "bg-white text-[#0e0e0e]"
                           : "text-ink-mute hover:text-ink",
@@ -636,7 +656,7 @@ export default function SchedulePage() {
                             .catch(() => setGroups([]))
                             .finally(() => setGroupsLoading(false));
                         }}
-                        className="font-medium text-ink-soft transition hover:text-white"
+                        className="inline-flex h-7 items-center rounded-full px-2.5 font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
                       >
                         {groupsLoading ? "Syncing…" : "Sync groups"}
                       </button>
@@ -658,7 +678,7 @@ export default function SchedulePage() {
                         setNamedRecipient(null);
                         setManualPhone("");
                       }}
-                      className="text-[12px] font-medium text-ink-mute transition hover:text-white"
+                      className="inline-flex h-7 items-center rounded-full px-2.5 text-[12px] font-medium text-ink-mute transition hover:bg-white/[0.06] hover:text-white"
                     >
                       Change
                     </button>
@@ -673,7 +693,7 @@ export default function SchedulePage() {
                       }}
                       aria-haspopup="listbox"
                       aria-expanded={pickerOpen}
-                      className={cn(inputClasses, "flex h-11.5 items-center justify-between gap-2.5 text-left", !selectedContact && "text-ink-mute")}
+                      className={cn(inputClasses, "flex h-11.5 items-center justify-between gap-2.5 rounded-full text-left", !selectedContact && "text-ink-mute")}
                     >
                       {selectedContact ? (
                         <span className="flex min-w-0 items-center gap-2.5">
@@ -719,7 +739,7 @@ export default function SchedulePage() {
                                     setPickerOpen(false);
                                   }}
                                   className={cn(
-                                    "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[15px] transition",
+                                    "flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-[15px] transition",
                                     c.optedOut ? "cursor-not-allowed opacity-55" : "hover:bg-white/[0.06]",
                                     active && "bg-white/[0.08]",
                                   )}
@@ -926,6 +946,16 @@ export default function SchedulePage() {
 
               {mode === "later" ? (
                 <div className="space-y-4">
+                  <RepeatPicker
+                    frequency={repeatFreq}
+                    count={repeatCount}
+                    onChange={({ frequency, count }) => {
+                      setRepeatFreq(frequency);
+                      setRepeatCount(count);
+                    }}
+                    startDate={whenUtc}
+                    timeZone={tz}
+                  />
                   <div className="flex flex-wrap gap-2">
                     {QUICK_TIMES.map((q) => (
                       <button
