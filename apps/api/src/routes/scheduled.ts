@@ -92,15 +92,17 @@ export async function listScheduledView(
   const limit = opts.limit ?? 50;
   const offset = opts.offset ?? 0;
 
-  const items = await baseScheduledQuery(c)
-    .where(and(...conditions))
-    .orderBy(opts.upcomingOnly ? schema.scheduledMessages.scheduledFor : desc(schema.scheduledMessages.createdAt))
-    .limit(limit)
-    .offset(offset);
-  const totalRows = await c.var.db
-    .select({ n: count() })
-    .from(schema.scheduledMessages)
-    .where(and(...conditions));
+  const [items, totalRows] = await Promise.all([
+    baseScheduledQuery(c)
+      .where(and(...conditions))
+      .orderBy(opts.upcomingOnly ? schema.scheduledMessages.scheduledFor : desc(schema.scheduledMessages.createdAt))
+      .limit(limit)
+      .offset(offset),
+    c.var.db
+      .select({ n: count() })
+      .from(schema.scheduledMessages)
+      .where(and(...conditions)),
+  ]);
   return { items, total: Number(totalRows[0]?.n ?? 0), limit, offset };
 }
 

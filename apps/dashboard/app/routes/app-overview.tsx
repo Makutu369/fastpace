@@ -1,20 +1,23 @@
 import * as React from "react";
-import { Link } from "react-router";
+import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   ArrowRight,
   ArrowUpRight,
   CalendarClock,
-  CheckCheck,
+  ChevronRight,
   Clock3,
   Inbox,
   Plus,
   RefreshCw,
+  Send,
   Smartphone,
   WifiOff,
 } from "lucide-react";
 import { api, errorMessage, isAbort } from "~/lib/api";
 import { useInterval } from "~/lib/hooks";
+import { cn, formatNumber } from "~/lib/utils";
 import type { OverviewResponse, ScheduledItem } from "~/lib/types";
+import { serverApi, ServerApiError } from "~/lib/server-api";
 import { useWorkspace } from "~/lib/workspace";
 import {
   displayPhone,
@@ -25,32 +28,42 @@ import {
 } from "~/lib/format";
 import {
   Alert,
+  Avatar,
   Button,
   Card,
   CardHeader,
   EmptyState,
   PageHeader,
-  Skeleton,
   Status,
   StatusBadge,
   buttonClasses,
 } from "~/components/ui";
-import { LoadError, MediaChip, UsageMeter } from "~/components/app-bits";
+import { LoadError, MediaChip } from "~/components/app-bits";
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  try {
+    const overview = await serverApi<OverviewResponse>(request, "/overview");
+    return { overview, error: null as string | null };
+  } catch (err) {
+    if (err instanceof ServerApiError) return { overview: null, error: err.message };
+    throw err;
+  }
+}
 
 export function meta() {
   return [{ title: "Overview — Fastpace" }];
 }
 
 export default function OverviewPage() {
+  const initialData = useLoaderData<typeof loader>();
   const { me, refresh } = useWorkspace();
-  const [data, setData] = React.useState<OverviewResponse | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [data, setData] = React.useState<OverviewResponse | null>(() => initialData.overview);
+  const [error, setError] = React.useState<string | null>(() => initialData.error);
   const [refreshing, setRefreshing] = React.useState(false);
   const tz = data?.workspace.timezone || me.workspace.timezone;
 
   const load = React.useCallback(
-    async (mode: "initial" | "silent" | "manual", signal?: AbortSignal) => {
-      if (mode === "initial") setError(null);
+    async (mode: "retry" | "silent" | "manual", signal?: AbortSignal) => {
       if (mode === "manual") setRefreshing(true);
       try {
         const res = await api<OverviewResponse>("/overview", { signal });
@@ -66,60 +79,65 @@ export default function OverviewPage() {
     [],
   );
 
-  React.useEffect(() => {
-    const controller = new AbortController();
-    void load("initial", controller.signal);
-    return () => controller.abort();
-  }, [load]);
-
   useInterval(() => {
-    void load("silent");
+    if (document.visibilityState === "visible") {
+      void load("silent");
+    }
   }, 15000);
 
   async function manualRefresh() {
     await Promise.all([load("manual"), refresh()]);
   }
 
-  if (!data && !error) {
-    return (
-      <div className="space-y-6">
-        <div className="space-y-3">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-4 w-96 max-w-full" />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-[128px]" />
-          ))}
-        </div>
-        <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
-          <Skeleton className="h-[380px]" />
-          <Skeleton className="h-[380px]" />
-        </div>
-      </div>
-    );
+  if (!data) {
+    return error ? <LoadError message={error} onRetry={() => void load("retry")} /> : null;
   }
 
-  if (error && !data) {
-    return <LoadError message={error} onRetry={() => void load("initial")} />;
-  }
-  if (!data) return null;
-
-  const { counts, quota, plan } = data;
+  const { counts, quota } = data;
   const firstName = (me.user.name || "").trim().split(/\s+/)[0] || "there";
   const greeting = greetingForNow(tz);
   const noAccounts = counts.accounts === 0;
   const allDisconnected = !noAccounts && counts.connectedAccounts === 0;
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       <PageHeader
         title={`${greeting}, ${firstName}.`}
-        description="Here's what's happening with your WhatsApp queue today."
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span>Here&apos;s what&apos;s happening with your WhatsApp queue today.</span>
+            <Link
+              to="/app/accounts"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line-soft bg-surface px-2.5 py-0.5 text-[12.5px] font-medium text-ink-soft transition hover:border-line hover:text-ink"
+            >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full",
+                  counts.connectedAccounts > 0
+                    ? "bg-lime"
+                    : allDisconnected
+                      ? "bg-warn"
+                      : "bg-ink-mute",
+                )}
+                aria-hidden="true"
+              />
+              {counts.connectedAccounts > 0
+                ? `${counts.connectedAccounts} of ${counts.accounts} number${counts.accounts === 1 ? "" : "s"} live`
+                : allDisconnected
+                  ? "Numbers offline"
+                  : "No numbers connected"}
+            </Link>
+          </span>
+        }
         actions={
           <>
-            <Button variant="secondary" size="md" onClick={() => void manualRefresh()} loading={refreshing} aria-label="Refresh overview">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => void manualRefresh()}
+              loading={refreshing}
+              aria-label="Refresh overview"
+            >
               {!refreshing ? <RefreshCw className="size-3.5" /> : null}
               Refresh
             </Button>
@@ -129,6 +147,20 @@ export default function OverviewPage() {
           </>
         }
       />
+
+      {error ? (
+        <Alert
+          tone="danger"
+          title="Couldn't refresh overview"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => void manualRefresh()}>
+              Try again
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      ) : null}
 
       {noAccounts ? (
         <OnboardingCard />
@@ -160,168 +192,129 @@ export default function OverviewPage() {
         </Alert>
       ) : null}
 
-      {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-[14.5px] font-medium text-ink-soft">Messages this month</div>
-            <Inbox className="size-4 text-ink-mute/70" />
-          </div>
-          <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
-              {quota.monthly.used.toLocaleString()}
-            </span>
-            <span className="text-[15px] font-medium text-ink-mute tabular">/ {quota.monthly.limit.toLocaleString()}</span>
-          </div>
-          <UsageMeter used={quota.monthly.used} limit={quota.monthly.limit} className="mt-4" showLabel={false} />
-          <div className="mt-2.5 flex items-center justify-between text-[14px] text-ink-mute">
-            <span>{quota.monthly.remaining.toLocaleString()} left on {plan.name}</span>
-            {plan.code === "free" ? (
-              <Link to="/app/billing" className="font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright">
-                Upgrade
-              </Link>
-            ) : null}
-          </div>
-        </Card>
-
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-[14.5px] font-medium text-ink-soft">In the queue</div>
-            <CalendarClock className="size-4 text-ink-mute/70" />
-          </div>
-          <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
-              {counts.upcoming.toLocaleString()}
-            </span>
-            <span className="text-[15px] font-medium text-ink-mute">waiting</span>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-mute">
-            <span>{counts.scheduled} scheduled</span>
-            {counts.processing > 0 ? <span className="text-warn">{counts.processing} sending</span> : null}
-            {counts.paused > 0 ? <span className="text-warn">{counts.paused} paused</span> : null}
-          </div>
-          <Link
-            to="/app/queue"
-            className="mt-2.5 inline-flex items-center gap-1 text-[14px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
-          >
-            Open queue <ArrowRight className="size-3" />
-          </Link>
-        </Card>
-
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-[14.5px] font-medium text-ink-soft">Delivered</div>
-            <CheckCheck className="size-4 text-ink-mute/70" />
-          </div>
-          <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
-              {counts.delivered.toLocaleString()}
-            </span>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-mute">
-            <span>{counts.sentThisMonth} sent this month</span>
-            <span>{counts.read} read</span>
-          </div>
-          <Link
-            to="/app/history"
-            className="mt-2.5 inline-flex items-center gap-1 text-[14px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
-          >
-            View history <ArrowRight className="size-3" />
-          </Link>
-        </Card>
-
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-[14.5px] font-medium text-ink-soft">WhatsApp numbers</div>
-            <Smartphone className="size-4 text-ink-mute/70" />
-          </div>
-          <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-ink tabular">
-              {counts.connectedAccounts}
-            </span>
-            <span className="text-[15px] font-medium text-ink-mute tabular">/ {quota.accounts.limit} connected</span>
-          </div>
-          <div className="mt-4 text-[14px] text-ink-mute">
-            {counts.inboundThisMonth} repl{counts.inboundThisMonth === 1 ? "y" : "ies"} received this month
-          </div>
-          <Link
-            to="/app/accounts"
-            className="mt-2.5 inline-flex items-center gap-1 text-[14px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
-          >
-            Manage numbers <ArrowRight className="size-3" />
-          </Link>
-        </Card>
-      </div>
+      {/* KPI summary strip */}
 
       <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
-        {/* Upcoming */}
-        <Card className="overflow-hidden">
-          <CardHeader
-            title="Up next"
-            description="Your next scheduled messages, in the order they'll go out."
-            action={
-              <Link
-                to="/app/queue"
-                className="inline-flex items-center gap-1 text-[14.5px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
-              >
-                View queue <ArrowRight className="size-3" />
-              </Link>
-            }
-          />
-          {data.upcoming.items.length === 0 ? (
-            <EmptyState
-              icon={<CalendarClock className="size-4.5" />}
-              title="Nothing scheduled yet"
-              description="Write a reminder, receipt or follow-up now and Fastpace will send it at the right moment."
+        {/* Primary left column: Activity + Up next */}
+        <div className="min-w-0 space-y-5">
+          <OverviewActivityCard data={data} />
+
+          {/* Up next */}
+          <Card className="overflow-hidden">
+            <CardHeader
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <span>Up next</span>
+                  {data.upcoming.total > 0 ? (
+                    <span className="rounded-full bg-white/[0.07] px-2 py-0.5 font-mono text-[11px] font-medium tabular text-ink-soft">
+                      {formatNumber(data.upcoming.total)}
+                    </span>
+                  ) : null}
+                </span>
+              }
+              description="Your next scheduled messages, in the order they'll go out."
               action={
-                <Link to="/app/schedule" className={buttonClasses({ variant: "primary", size: "sm" })}>
-                  <Plus className="size-3.5" /> New message
+                <Link
+                  to="/app/queue"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-ink"
+                >
+                  View queue <ArrowRight className="size-3.5" />
                 </Link>
               }
             />
-          ) : (
-            <ul className="divide-y divide-line-soft border-t border-line-soft">
-              {data.upcoming.items.map((item) => (
-                <UpcomingRow key={item.id} item={item} tz={tz} />
-              ))}
-            </ul>
-          )}
-        </Card>
+            {data.upcoming.items.length === 0 ? (
+              <EmptyState
+                className="border-t border-line-soft py-10"
+                icon={<CalendarClock className="size-5" />}
+                title="Nothing scheduled yet"
+                description="Write a reminder, receipt or follow-up now and Fastpace will send it at the right moment."
+                action={
+                  <Link to="/app/schedule" className={buttonClasses({ variant: "primary", size: "sm" })}>
+                    <Plus className="size-3.5" /> New message
+                  </Link>
+                }
+              />
+            ) : (
+              <ul className="divide-y divide-line-soft border-t border-line-soft">
+                {data.upcoming.items.map((item) => (
+                  <UpcomingRow key={item.id} item={item} tz={tz} />
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
 
-        <div className="space-y-5">
+        {/* Secondary right column: Numbers + Recent feed */}
+        <div className="min-w-0 space-y-5">
           {/* Numbers */}
           <Card className="overflow-hidden">
             <CardHeader
-              title="Your numbers"
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <span>Your numbers</span>
+                  <span className="font-mono text-[11.5px] font-normal tabular text-ink-mute">
+                    {counts.connectedAccounts}/{quota.accounts.limit} live
+                  </span>
+                </span>
+              }
               action={
                 <Link
                   to="/app/accounts"
-                  className="text-[14.5px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-ink"
                 >
-                  Manage
+                  Manage <ArrowRight className="size-3.5" />
                 </Link>
               }
             />
             {data.accounts.length === 0 ? (
-              <div className="border-t border-line-soft px-5 py-5 text-[15px] text-ink-mute">No WhatsApp numbers yet.</div>
+              <div className="flex flex-col items-center gap-3 border-t border-line-soft px-5 py-7 text-center">
+                <span className="flex size-10 items-center justify-center rounded-xl border border-line-soft bg-white/[0.04] text-ink-mute">
+                  <Smartphone className="size-4.5" />
+                </span>
+                <div className="text-[14px] text-ink-mute">No WhatsApp numbers connected yet.</div>
+                <Link to="/app/accounts" className={buttonClasses({ variant: "secondary", size: "sm" })}>
+                  <Plus className="size-3.5" /> Connect a number
+                </Link>
+              </div>
             ) : (
               <ul className="divide-y divide-line-soft border-t border-line-soft">
-                {data.accounts.map((a) => (
-                  <li key={a.id}>
-                    <Link to={`/app/accounts/${a.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-paper">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-ink-soft">
-                        <Smartphone className="size-3.5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[15px] font-medium text-ink">{a.label}</div>
-                        <div className="truncate text-[13.5px] text-ink-mute">
-                          {a.phone ? displayPhone(a.phone) : "Phone not set"} · {a.pacingSeconds}s pacing
+                {data.accounts.map((a) => {
+                  const isConnected = a.status === "connected";
+                  const isPairing = a.status === "pairing";
+                  return (
+                    <li key={a.id}>
+                      <Link
+                        to={`/app/accounts/${a.id}`}
+                        className="group flex items-center gap-3 px-5 py-3.5 transition hover:bg-white/[0.035]"
+                      >
+                        <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl border border-line-soft bg-white/[0.04] text-ink-soft">
+                          <Smartphone className="size-4" />
+                          <span
+                            className={cn(
+                              "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-surface",
+                              isConnected
+                                ? "bg-lime"
+                                : isPairing
+                                  ? "bg-warn"
+                                  : "bg-ink-mute/70",
+                            )}
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[14.5px] font-medium text-ink">{a.label}</div>
+                          <div className="mt-0.5 truncate font-mono text-[12px] text-ink-mute">
+                            {a.phone ? displayPhone(a.phone) : "Phone not set"} · {a.pacingSeconds}s
+                          </div>
+                          {!isConnected && a.lastError ? (
+                            <div className="mt-0.5 truncate text-[12px] text-danger/90">{a.lastError}</div>
+                          ) : null}
                         </div>
-                      </div>
-                      <StatusBadge status={a.status} kind="account" />
-                    </Link>
-                  </li>
-                ))}
+                        <StatusBadge status={a.status} kind="account" className="shrink-0 text-[12.5px]" />
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </Card>
@@ -333,37 +326,59 @@ export default function OverviewPage() {
               action={
                 <Link
                   to="/app/history"
-                  className="text-[14.5px] font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-ink"
                 >
-                  All history
+                  All history <ArrowRight className="size-3.5" />
                 </Link>
               }
             />
             {data.recentMessages.length === 0 ? (
-              <div className="border-t border-line-soft px-5 py-6 text-center text-[15px] text-ink-mute">
-                Messages you send and replies you receive will show up here.
+              <div className="flex flex-col items-center gap-2 border-t border-line-soft px-5 py-8 text-center">
+                <Send className="size-4.5 text-ink-mute" />
+                <div className="text-[14px] text-ink-mute">
+                  Messages you send and replies you receive will show up here.
+                </div>
               </div>
             ) : (
               <ul className="divide-y divide-line-soft border-t border-line-soft">
                 {data.recentMessages.slice(0, 6).map((m) => {
                   const inbound = m.direction === "inbound";
+                  const phone = inbound ? displayPhone(m.fromPhone || m.toPhone) : displayPhone(m.toPhone);
                   return (
-                    <li key={m.id} className="flex items-start gap-3 px-5 py-3">
-                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border border-line bg-paper text-ink-mute">
-                        {inbound ? <Inbox className="size-3" /> : <ArrowUpRight className="size-3" />}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-[14.5px] font-medium text-ink">
-                            {inbound ? displayPhone(m.fromPhone || m.toPhone) : displayPhone(m.toPhone)}
-                          </span>
-                          <span className="shrink-0 font-mono text-[12px] text-ink-mute">{formatTimeAgo(m.createdAt)}</span>
+                    <li key={m.id}>
+                      <Link
+                        to="/app/history"
+                        className="flex items-start gap-3 px-5 py-3 transition hover:bg-white/[0.035]"
+                      >
+                        <span
+                          className={cn(
+                            "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-line-soft",
+                            inbound
+                              ? "bg-white/[0.09] text-ink"
+                              : "bg-white/[0.04] text-ink-soft",
+                          )}
+                          aria-hidden="true"
+                        >
+                          {inbound ? <Inbox className="size-3.5" /> : <ArrowUpRight className="size-3.5" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[14px] font-medium text-ink">{phone}</span>
+                            <span className="shrink-0 font-mono text-[11.5px] tabular text-ink-mute">
+                              {formatTimeAgo(m.createdAt)}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 line-clamp-1 text-[13.5px] text-ink-soft">
+                            {m.body || (m.kind && m.kind !== "text" ? `[${m.kind}]` : "—")}
+                          </div>
+                          <div className="mt-1.5 flex items-center justify-between gap-2">
+                            <span className="truncate text-[12px] text-ink-mute">
+                              {m.accountLabel || (inbound ? "Inbound" : "Outbound")}
+                            </span>
+                            <StatusBadge status={m.status} kind="message" className="shrink-0 text-[12px]" />
+                          </div>
                         </div>
-                        <div className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-ink-soft">
-                          {m.body || (m.kind && m.kind !== "text" ? `[${m.kind}]` : "—")}
-                        </div>
-                      </div>
-                      <StatusBadge status={m.status} kind="message" className="mt-0.5 shrink-0 text-[12.5px]" />
+                      </Link>
                     </li>
                   );
                 })}
@@ -376,50 +391,369 @@ export default function OverviewPage() {
   );
 }
 
+/* --------------------------------------------------------- Activity chart */
+
+function activityDateLabel(key: string, includeYear = false): string {
+  const [year, month, day] = key.split("-").map(Number);
+  const date = new Date(Date.UTC(year || 1970, (month || 1) - 1, day || 1, 12));
+  if (Number.isNaN(date.getTime())) return key;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    ...(includeYear ? { year: "numeric" } : {}),
+  }).format(date);
+}
+
+function niceAxisMax(value: number): number {
+  const target = Math.max(value, 4);
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  for (const mult of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) {
+    const candidate = Math.ceil(mult * magnitude);
+    if (candidate >= target && candidate % 2 === 0) return candidate;
+  }
+  return Math.ceil(target / 2) * 2;
+}
+
+function OverviewActivityCard({ data }: { data: OverviewResponse }) {
+  const activity = data.activity ?? [];
+  const [range, setRange] = React.useState<14 | 30 | 90>(30);
+  const [activeDate, setActiveDate] = React.useState<string | null>(null);
+
+  const days = React.useMemo(() => activity.slice(-range), [activity, range]);
+
+  const totals = React.useMemo(() => {
+    let sent = 0;
+    let delivered = 0;
+    let replies = 0;
+    let failed = 0;
+    for (const day of days) {
+      sent += day.sent;
+      delivered += day.delivered;
+      replies += day.replies;
+      failed += day.failed;
+    }
+    return { sent, delivered, replies, failed, total: sent + replies + failed };
+  }, [days]);
+
+  const maxDayTotal = React.useMemo(
+    () => days.reduce((max, day) => Math.max(max, day.sent + day.replies), 0),
+    [days],
+  );
+  const yMax = niceAxisMax(maxDayTotal);
+  const deliveryPct = totals.sent > 0 ? Math.round((totals.delivered / totals.sent) * 100) : null;
+  const activeDay = activeDate ? days.find((d) => d.date === activeDate) ?? null : null;
+
+  const axisDates = React.useMemo(() => {
+    if (days.length === 0) return [];
+    if (days.length <= 4) return days.map((d) => d.date);
+    const idxs = [
+      0,
+      Math.round((days.length - 1) / 3),
+      Math.round(((days.length - 1) * 2) / 3),
+      days.length - 1,
+    ];
+    return Array.from(new Set(idxs)).map((i) => days[i]!.date);
+  }, [days]);
+
+  return (
+    <Card className="overflow-hidden p-5 sm:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-[15.5px] font-semibold tracking-[-0.015em] text-ink">
+              Message activity
+            </h2>
+            {deliveryPct !== null ? (
+              <span className="rounded-full bg-[#3fbf8f]/12 px-2 py-0.5 font-mono text-[11px] font-medium tabular text-[#3fbf8f]">
+                {deliveryPct}% delivered
+              </span>
+            ) : null}
+          </div>
+
+          <div className="mt-1 min-h-[20px] text-[13px] text-ink-mute">
+            {activeDay ? (
+              activeDay.sent + activeDay.replies + activeDay.failed === 0 ? (
+                <span>
+                  <span className="font-medium text-ink">{activityDateLabel(activeDay.date, true)}</span> — no
+                  messages
+                </span>
+              ) : (
+                <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                  <span className="font-medium text-ink">{activityDateLabel(activeDay.date, true)}</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-1.5 rounded-full bg-brand-bright" aria-hidden="true" />
+                    <span className="font-mono tabular text-ink">{formatNumber(activeDay.sent)}</span> sent
+                    {activeDay.delivered > 0 ? ` (${formatNumber(activeDay.delivered)} delivered)` : ""}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-1.5 rounded-full bg-[#3fbf8f]" aria-hidden="true" />
+                    <span className="font-mono tabular text-ink">{formatNumber(activeDay.replies)}</span>{" "}
+                    {activeDay.replies === 1 ? "reply" : "replies"}
+                  </span>
+                  {activeDay.failed > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 text-danger">
+                      <span className="size-1.5 rounded-full bg-danger" aria-hidden="true" />
+                      <span className="font-mono tabular">{formatNumber(activeDay.failed)}</span> failed
+                    </span>
+                  ) : null}
+                </span>
+              )
+            ) : totals.total > 0 ? (
+              <span>
+                Last {range} days —{" "}
+                <span className="font-mono font-medium tabular text-ink">{formatNumber(totals.sent)}</span> sent ·{" "}
+                <span className="font-mono font-medium tabular text-ink">{formatNumber(totals.replies)}</span>{" "}
+                {totals.replies === 1 ? "reply" : "replies"}
+                {totals.failed > 0 ? (
+                  <>
+                    {" "}
+                    · <span className="font-mono font-medium tabular text-danger">{formatNumber(totals.failed)}</span>{" "}
+                    failed
+                  </>
+                ) : null}
+              </span>
+            ) : (
+              <span>Daily sends and replies over the last {range} days.</span>
+            )}
+          </div>
+        </div>
+
+        <div
+          className="inline-flex shrink-0 self-start rounded-full bg-white/[0.06] p-0.5"
+          role="tablist"
+          aria-label="Activity range"
+        >
+          {([14, 30, 90] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              role="tab"
+              aria-selected={range === r}
+              onClick={() => {
+                setRange(r);
+                setActiveDate(null);
+              }}
+              className={cn(
+                "rounded-full px-2.5 py-1 text-[11.5px] font-medium transition",
+                range === r
+                  ? "bg-surface-raised text-ink ring-1 ring-white/[0.08]"
+                  : "text-ink-mute hover:text-ink-soft",
+              )}
+            >
+              {r}d
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Stacked bar plot — violet = sent, green = replies, red = failed */}
+      <div className="mt-5 flex gap-3">
+        <div
+          className="flex h-[156px] w-7 shrink-0 flex-col justify-between text-right font-mono text-[10.5px] leading-none tabular text-ink-mute"
+          aria-hidden="true"
+        >
+          <span>{formatNumber(yMax)}</span>
+          <span>{formatNumber(yMax / 2)}</span>
+          <span>0</span>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="relative h-[156px]">
+            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between" aria-hidden="true">
+              <div className="border-t border-dashed border-line-soft" />
+              <div className="border-t border-dashed border-line-soft" />
+              <div className="border-t border-line" />
+            </div>
+
+            <div
+              className={cn(
+                "relative z-[1] flex h-full items-end",
+                range === 14 ? "gap-1.5" : range === 30 ? "gap-[3px]" : "gap-[1.5px]",
+              )}
+              onMouseLeave={() => setActiveDate(null)}
+            >
+              {days.map((day) => {
+                const total = day.sent + day.replies + day.failed;
+                const isSelected = activeDate === day.date;
+                const dimmed = activeDate !== null && !isSelected;
+                const heightPct = total > 0 ? Math.max(3, Math.min(100, (total / yMax) * 100)) : 0;
+                const sentPct = total > 0 ? (day.sent / total) * 100 : 0;
+                const repliesPct = total > 0 ? (day.replies / total) * 100 : 0;
+                const ariaSummary =
+                  total === 0
+                    ? `${activityDateLabel(day.date, true)}: no messages`
+                    : `${activityDateLabel(day.date, true)}: ${day.sent} sent, ${day.replies} replies, ${day.failed} failed`;
+
+                return (
+                  <button
+                    key={day.date}
+                    type="button"
+                    aria-label={ariaSummary}
+                    onMouseEnter={() => setActiveDate(day.date)}
+                    onFocus={() => setActiveDate(day.date)}
+                    onBlur={() => setActiveDate((curr) => (curr === day.date ? null : curr))}
+                    onClick={() => setActiveDate((curr) => (curr === day.date ? null : day.date))}
+                    className={cn(
+                      "group flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-brand-bright",
+                      isSelected ? "bg-white/[0.07]" : "hover:bg-white/[0.035]",
+                    )}
+                  >
+                    {total > 0 ? (
+                      <div
+                        className={cn(
+                          "flex w-full max-w-[18px] flex-col-reverse overflow-hidden rounded-t-[3px] transition-opacity",
+                          dimmed ? "opacity-45" : "opacity-100",
+                          isSelected && "ring-1 ring-white/25",
+                        )}
+                        style={{ height: `${heightPct}%` }}
+                      >
+                        {day.failed > 0 ? (
+                          <div className="w-full bg-danger/85" style={{ height: `${(day.failed / total) * 100}%` }} />
+                        ) : null}
+                        {day.replies > 0 ? (
+                          <div className="w-full bg-[#3fbf8f]" style={{ height: `${repliesPct}%` }} />
+                        ) : null}
+                        {day.sent > 0 ? (
+                          <div className="w-full bg-brand-bright" style={{ height: `${sentPct}%` }} />
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="h-[2px] w-full max-w-[18px] rounded-full bg-white/[0.07]" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {totals.total === 0 ? (
+              <div className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center">
+                <div className="pointer-events-auto flex flex-col items-center gap-1 rounded-xl border border-line-soft bg-surface/90 px-4 py-2.5 text-center backdrop-blur-xs">
+                  <div className="text-[13px] font-medium text-ink-soft">
+                    No activity in the last {range} days
+                  </div>
+                  <Link
+                    to="/app/schedule"
+                    className="inline-flex items-center gap-1 text-[12px] font-medium text-ink transition hover:text-ink-soft"
+                  >
+                    Schedule your first message <ArrowRight className="size-3" />
+                  </Link>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div
+            className="mt-2 flex items-center justify-between font-mono text-[11px] tabular text-ink-mute"
+            aria-hidden="true"
+          >
+            {axisDates.map((date, idx) => (
+              <span key={date}>
+                {idx === axisDates.length - 1 ? "Today" : activityDateLabel(date)}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3 text-[12px]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-soft">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-[2px] bg-brand-bright" aria-hidden="true" />
+            Sent
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-[2px] bg-[#3fbf8f]" aria-hidden="true" />
+            Replies
+          </span>
+          {totals.failed > 0 ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-[2px] bg-danger/85" aria-hidden="true" />
+              Failed
+            </span>
+          ) : null}
+        </div>
+
+        {totals.failed > 0 ? (
+          <Link
+            to="/app/queue?tab=attention"
+            className="inline-flex items-center gap-1 font-medium text-danger/90 transition hover:text-danger"
+          >
+            {formatNumber(totals.failed)} failed in {range}d <ArrowRight className="size-3" />
+          </Link>
+        ) : (
+          <span className="text-ink-mute">Hover any day to inspect counts</span>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------- Upcoming row */
+
 function UpcomingRow({ item, tz }: { item: ScheduledItem; tz: string }) {
   const recipient = item.contactName || displayPhone(item.toPhone);
   return (
     <li>
       <Link
         to={`/app/queue?tab=all&highlight=${item.id}`}
-        className="flex items-center gap-4 px-5 py-3.5 transition hover:bg-paper"
+        className="group flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-white/[0.035] sm:px-6"
       >
-        <div className="w-[82px] shrink-0">
-          <div className="text-[13px] font-medium text-ink-mute">
+        <div className="w-[78px] shrink-0">
+          <div className="text-[12.5px] font-medium text-ink-mute">
             {scheduleDayLabel(item.scheduledFor, tz)}
           </div>
-          <div className="mt-1 flex items-center gap-1 font-mono text-[13.5px] font-medium text-ink tabular">
+          <div className="mt-1 flex items-center gap-1 font-mono text-[13px] font-medium tabular text-ink">
             <Clock3 className="size-3 text-ink-mute" />
             {scheduleClock(item.scheduledFor, tz)}
           </div>
         </div>
+
+        <Avatar name={recipient} size="sm" />
+
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="truncate text-[15px] font-medium text-ink">{recipient}</span>
-            {item.contactName ? <span className="text-[14px] text-ink-mute">{displayPhone(item.toPhone)}</span> : null}
+            <span className="truncate text-[14.5px] font-medium text-ink">{recipient}</span>
+            {item.contactName ? (
+              <span className="font-mono text-[12.5px] text-ink-mute">{displayPhone(item.toPhone)}</span>
+            ) : null}
           </div>
-          <div className="mt-0.5 line-clamp-1 text-[14.5px] text-ink-soft">
+          <div className="mt-0.5 line-clamp-1 text-[13.5px] text-ink-soft">
             {item.body || (item.mediaKind ? `[${item.mediaKind} attachment]` : "—")}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {item.mediaFilename ? (
-              <MediaChip filename={item.mediaFilename} kind={item.mediaKind} size={item.mediaSize} className="py-0.5 text-[12.5px]" />
+              <MediaChip
+                filename={item.mediaFilename}
+                kind={item.mediaKind}
+                size={item.mediaSize}
+                className="py-0.5 text-[12px]"
+              />
             ) : null}
-            <span className="text-[13px] text-ink-mute">{item.accountLabel || "WhatsApp"}</span>
+            <span className="text-[12px] text-ink-mute">{item.accountLabel || "WhatsApp"}</span>
           </div>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          <StatusBadge status={item.status} kind="scheduled" />
-          {item.status === "paused" && item.accountStatus !== "connected" ? (
-            <Status tone="amber" icon={WifiOff} className="text-[12.5px]">
-              Number offline
-            </Status>
-          ) : null}
+
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-col items-end gap-1">
+            <StatusBadge status={item.status} kind="scheduled" className="text-[12.5px]" />
+            {item.status === "paused" && item.accountStatus !== "connected" ? (
+              <Status tone="amber" icon={WifiOff} className="text-[12px]">
+                Number offline
+              </Status>
+            ) : null}
+          </div>
+          <ChevronRight
+            className="size-4 text-ink-mute opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100"
+            aria-hidden="true"
+          />
         </div>
       </Link>
     </li>
   );
 }
+
+/* ------------------------------------------------------------- Onboarding */
 
 const ONBOARDING_STEPS = [
   {
@@ -444,11 +778,13 @@ function OnboardingCard() {
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-7">
         <div>
-          <div className="text-[14.5px] font-medium text-ink-soft">Getting started</div>
-          <h2 className="mt-2 max-w-xl text-[26px] font-semibold leading-[1.15] tracking-[-0.03em] text-ink">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[12px] font-medium text-ink-soft">
+            Getting started
+          </div>
+          <h2 className="mt-2.5 max-w-xl font-display text-[24px] font-semibold leading-[1.18] tracking-[-0.03em] text-ink sm:text-[26px]">
             Get your first message scheduled in about five minutes.
           </h2>
-          <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-ink-soft">
+          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-ink-soft">
             Three quick steps and you&apos;re set. The Starter plan is free and includes 50 messages every month.
           </p>
         </div>
@@ -458,17 +794,22 @@ function OnboardingCard() {
       </div>
       <ol className="grid divide-y divide-line-soft border-t border-line-soft sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {ONBOARDING_STEPS.map((step) => (
-          <li key={step.n} className="p-6">
-            <span className="font-mono text-[13px] text-ink-mute">{step.n}</span>
-            <h3 className="mt-2.5 text-[15.5px] font-semibold text-ink">{step.title}</h3>
-            <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-soft">{step.body}</p>
+          <li key={step.n} className="p-5 sm:p-6">
+            <span className="inline-flex rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-ink-soft">
+              {step.n}
+            </span>
+            <h3 className="mt-2.5 text-[15px] font-semibold text-ink">{step.title}</h3>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{step.body}</p>
           </li>
         ))}
       </ol>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft bg-paper px-6 py-3 text-[14px] text-ink-mute">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft bg-white/[0.025] px-6 py-3 text-[13.5px] text-ink-mute">
         <span>Your first 50 messages every month are on us — no card needed.</span>
-        <Link to="/app/contacts" className="font-medium text-ink underline decoration-brand-bright/40 underline-offset-4 hover:text-brand-bright hover:decoration-brand-bright">
-          Or add a contact first →
+        <Link
+          to="/app/contacts"
+          className="inline-flex items-center gap-1 font-medium text-ink transition hover:text-brand-bright"
+        >
+          Or add a contact first <ArrowRight className="size-3.5" />
         </Link>
       </div>
     </Card>

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLoaderData, useNavigate, useParams, useSearchParams, type LoaderFunctionArgs } from "react-router";
 import QRCode from "qrcode";
 import {
   AlertTriangle,
@@ -20,6 +20,7 @@ import {
   Unlink,
 } from "lucide-react";
 import { api, errorMessage, isAbort } from "~/lib/api";
+import { serverApi, ServerApiError } from "~/lib/server-api";
 import { getStoredWorkspaceId } from "~/lib/auth";
 import { useInterval } from "~/lib/hooks";
 import type { Account } from "~/lib/types";
@@ -36,12 +37,37 @@ import {
   Input,
   PageHeader,
   Select,
-  Skeleton,
   StatusBadge,
 } from "~/components/ui";
 import { DetailRow, LoadError } from "~/components/app-bits";
 import { useToast } from "~/components/Toast";
 import { cn } from "~/lib/utils";
+
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const id = params.id;
+  if (!id) throw new Response("WhatsApp number not found", { status: 404 });
+  try {
+    const { account } = await serverApi<{ account: Account }>(request, `/accounts/${encodeURIComponent(id)}`);
+    return { account, error: null as string | null };
+  } catch (err) {
+    if (err instanceof ServerApiError) {
+      return { account: null, error: err.message };
+    }
+    throw err;
+  }
+}
+
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+}: {
+  currentUrl: URL;
+  nextUrl: URL;
+}) {
+  // The loader only depends on the account id in the pathname. Query-string
+  // changes (such as clearing ?pair=1 after pairing) do not change the number.
+  return currentUrl.pathname !== nextUrl.pathname;
+}
 
 export function meta() {
   return [{ title: "WhatsApp number — Fastpace" }];
@@ -59,6 +85,8 @@ interface PairQrEvent {
 const PACING_OPTIONS = [0, 3, 5, 10, 15, 30, 60, 120];
 
 export default function AccountDetailPage() {
+  const initialData = useLoaderData<typeof loader>();
+  const { account: initialAccount } = initialData;
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -67,9 +95,8 @@ export default function AccountDetailPage() {
   const tz = me.workspace.timezone || "UTC";
   const canManage = me.role === "owner" || me.role === "admin";
 
-  const [account, setAccount] = React.useState<Account | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
+  const [account, setAccount] = React.useState<Account | null>(() => initialAccount);
+  const [loadError, setLoadError] = React.useState<string | null>(() => initialData.error);
   const [busy, setBusy] = React.useState<string | null>(null);
 
   // Pairing modal / stream state.
@@ -83,43 +110,44 @@ export default function AccountDetailPage() {
   const autoPairRef = React.useRef(false);
 
   // Editable settings.
-  const [label, setLabel] = React.useState("");
-  const [pacing, setPacing] = React.useState("3");
+  const [label, setLabel] = React.useState(() => initialAccount?.label ?? "");
+  const [pacing, setPacing] = React.useState(() => String(initialAccount?.pacingSeconds ?? 0));
   const [settingsError, setSettingsError] = React.useState<string | null>(null);
   const [savingSettings, setSavingSettings] = React.useState(false);
+  const loadedInitialData = React.useRef(initialData);
 
   // Confirm dialogs.
   const [confirmDisconnect, setConfirmDisconnect] = React.useState(false);
   const [confirmArchive, setConfirmArchive] = React.useState(false);
 
-  const load = React.useCallback(
-    async (silent = false) => {
-      if (!id) return;
+  const load = React.useCallback(async (silent = false) => {
+    if (!id) return;
+    try {
+      const res = await api<{ account: Account }>(`/accounts/${id}`);
+      setAccount(res.account);
+      setLoadError(null);
       if (!silent) {
-        setLoading(true);
-        setError(null);
+        setLabel(res.account.label);
+        setPacing(String(res.account.pacingSeconds));
       }
-      try {
-        const res = await api<{ account: Account }>(`/accounts/${id}`);
-        setAccount(res.account);
-        if (!silent) {
-          setLabel(res.account.label);
-          setPacing(String(res.account.pacingSeconds));
-        }
-        setError(null);
-      } catch (err) {
-        if (isAbort(err)) return;
-        if (!silent) setError(errorMessage(err, "Couldn't load this WhatsApp number."));
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [id],
-  );
+    } catch (err) {
+      if (isAbort(err) || silent) return;
+      setLoadError(errorMessage(err, "Couldn't load this WhatsApp number."));
+    }
+  }, [id]);
 
+  // The route loader ships the account on SSR and on navigation; refresh local
+  // state when the loader resolves for a different number.
   React.useEffect(() => {
-    void load();
-  }, [load]);
+    if (loadedInitialData.current === initialData) return;
+    loadedInitialData.current = initialData;
+    setAccount(initialData.account);
+    setLoadError(initialData.error);
+    if (initialData.account) {
+      setLabel(initialData.account.label);
+      setPacing(String(initialData.account.pacingSeconds));
+    }
+  }, [initialData]);
 
   // Stop any QR stream when leaving the page.
   React.useEffect(() => {
@@ -437,27 +465,11 @@ export default function AccountDetailPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-4 w-36" />
-        <div className="space-y-3">
-          <Skeleton className="h-9 w-64" />
-          <Skeleton className="h-4 w-80 max-w-full" />
-        </div>
-        <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-          <Skeleton className="h-[360px]" />
-          <Skeleton className="h-[360px]" />
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !account) {
+  if (!account) {
     return (
       <div className="space-y-4">
         <BackLink />
-        <LoadError message={error || "WhatsApp number not found."} onRetry={() => void load()} />
+        <LoadError message={loadError || "WhatsApp number not found."} onRetry={() => void load()} />
       </div>
     );
   }

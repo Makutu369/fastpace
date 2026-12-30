@@ -18,6 +18,14 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Load local env (e.g. Neon DATABASE_URL) if present.
+if [[ -f "$ROOT/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT/.env"
+  set +a
+fi
+
 DASHBOARD_PORT="${DASHBOARD_PORT:-5173}"
 API_PORT="${API_PORT:-8787}"
 GATEWAY_PORT="${GATEWAY_PORT:-8090}"

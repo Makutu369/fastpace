@@ -43,6 +43,14 @@ export function storeWorkspaceId(id: string | null) {
   } catch {
     // storage may be unavailable (private mode); ignore
   }
+  if (typeof document !== "undefined") {
+    // Mirror into a cookie so server loaders can resolve the active workspace.
+    if (!id) {
+      document.cookie = "fastpace_workspace=; Path=/; Max-Age=0; SameSite=Lax";
+    } else {
+      document.cookie = `fastpace_workspace=${encodeURIComponent(id)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    }
+  }
 }
 
 export function authErrorMessage(error: unknown, fallback = "Something went wrong. Please try again."): string {

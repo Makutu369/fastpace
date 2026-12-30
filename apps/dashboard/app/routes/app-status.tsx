@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router";
+import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   AlertTriangle,
   CalendarClock,
@@ -22,6 +22,7 @@ import {
 import { MEDIA_LIMITS, mediaKindFromMime } from "@fastpace/shared";
 import { api, apiBlob, buildQuery, errorMessage, isAbort } from "~/lib/api";
 import { useInterval } from "~/lib/hooks";
+import { serverApi, ServerApiError } from "~/lib/server-api";
 import { useWorkspace } from "~/lib/workspace";
 import {
   displayPhone,
@@ -41,13 +42,12 @@ import {
   Modal,
   PageHeader,
   Select,
-  Skeleton,
   StatusBadge,
   Textarea,
   buttonClasses,
 } from "~/components/ui";
 import { DetailRow, LoadError, MediaKindIcon } from "~/components/app-bits";
-import { RepeatPicker, computeRepeatDates, type RepeatFrequency } from "~/components/repeat-picker";
+import { DEFAULT_REPEAT, RepeatPicker, computeRepeatDates, type RepeatSettings } from "~/components/repeat-picker";
 import { useToast } from "~/components/Toast";
 
 export function meta() {
@@ -98,6 +98,34 @@ const HISTORY_TABS: Array<{
 ];
 
 const HISTORY_PAGE_SIZE = 12;
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const [accountsResult, statusesResult] = await Promise.all([
+    serverApi<{ accounts: Account[] }>(request, "/accounts").then(
+      (res) => ({ accounts: res.accounts, error: null as string | null }),
+      (err: unknown) => {
+        if (err instanceof ServerApiError) return { accounts: [] as Account[], error: err.message };
+        throw err;
+      },
+    ),
+    serverApi<StatusesResponse>(
+      request,
+      `/statuses${buildQuery({ limit: HISTORY_PAGE_SIZE, offset: 0 })}`,
+    ).then(
+      (statuses) => ({ statuses, error: null as string | null }),
+      (err: unknown) => {
+        if (err instanceof ServerApiError) return { statuses: null, error: err.message };
+        throw err;
+      },
+    ),
+  ]);
+  return {
+    accounts: accountsResult.accounts,
+    statuses: statusesResult.statuses,
+    error: accountsResult.error,
+    historyError: statusesResult.error,
+  };
+}
 
 function parseCustomNumbers(raw: string): string[] {
   return raw
@@ -227,12 +255,16 @@ export default function StatusPage() {
   const { me } = useWorkspace();
   const toast = useToast();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const initialData = useLoaderData<typeof loader>();
   const composerRef = React.useRef<HTMLDivElement>(null);
   const tz = me.workspace.timezone || "UTC";
 
-  const [accounts, setAccounts] = React.useState<Account[] | null>(null);
-  const [accountId, setAccountId] = React.useState("");
-  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [accounts, setAccounts] = React.useState<Account[]>(() => initialData.accounts);
+  const [accountId, setAccountId] = React.useState(() => {
+    const list = initialData.accounts;
+    return list.find((a) => a.status === "connected")?.id ?? list[0]?.id ?? "";
+  });
+  const [loadError, setLoadError] = React.useState<string | null>(() => initialData.error);
 
   const [mode, setMode] = React.useState<"text" | "image">("text");
   const [scheduled, setScheduled] = React.useState(false);
@@ -245,8 +277,7 @@ export default function StatusPage() {
   const [caption, setCaption] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [scheduledFor, setScheduledFor] = React.useState<Date | null>(null);
-  const [repeatFreq, setRepeatFreq] = React.useState<RepeatFrequency>("none");
-  const [repeatCount, setRepeatCount] = React.useState(3);
+  const [repeat, setRepeat] = React.useState<RepeatSettings>(DEFAULT_REPEAT);
 
   const [audience, setAudience] = React.useState<Audience>("all");
   const [waContacts, setWaContacts] = React.useState<WaContact[]>([]);
@@ -258,25 +289,27 @@ export default function StatusPage() {
 
   const [historyFilter, setHistoryFilter] = React.useState<HistoryFilter>("");
   const [historyAccountId, setHistoryAccountId] = React.useState("");
-  const [historyItems, setHistoryItems] = React.useState<StatusItem[]>([]);
-  const [historyCounts, setHistoryCounts] = React.useState<StatusesResponse["counts"] | null>(null);
-  const [historyTotal, setHistoryTotal] = React.useState(0);
-  const [historyLoading, setHistoryLoading] = React.useState(true);
+  const [historyItems, setHistoryItems] = React.useState<StatusItem[]>(() => initialData.statuses?.items ?? []);
+  const [historyCounts, setHistoryCounts] = React.useState<StatusesResponse["counts"] | null>(
+    () => initialData.statuses?.counts ?? null,
+  );
+  const [historyTotal, setHistoryTotal] = React.useState(() => initialData.statuses?.total ?? 0);
   const [historyLoadingMore, setHistoryLoadingMore] = React.useState(false);
   const [historyRefreshing, setHistoryRefreshing] = React.useState(false);
-  const [historyError, setHistoryError] = React.useState<string | null>(null);
+  const [historyError, setHistoryError] = React.useState<string | null>(() => initialData.historyError);
   const [detail, setDetail] = React.useState<StatusItem | null>(null);
   const historyItemsRef = React.useRef<StatusItem[]>([]);
   const historyRequestRef = React.useRef(0);
+  const loadedWorkspaceRef = React.useRef(me.activeWorkspaceId);
 
   React.useEffect(() => {
     historyItemsRef.current = historyItems;
   }, [historyItems]);
 
   React.useEffect(() => {
+    if (loadedWorkspaceRef.current === me.activeWorkspaceId) return;
+    loadedWorkspaceRef.current = me.activeWorkspaceId;
     let cancelled = false;
-    setAccounts(null);
-    setAccountId("");
     setLoadError(null);
     api<{ accounts: Account[] }>("/accounts")
       .then((res) => {
@@ -327,12 +360,9 @@ export default function StatusPage() {
   }, [audience, accountId]);
 
   const loadHistory = React.useCallback(
-    async (mode: "initial" | "manual" | "more" | "silent", signal?: AbortSignal) => {
+    async (mode: "filter" | "manual" | "more" | "silent", signal?: AbortSignal) => {
       const reqId = ++historyRequestRef.current;
-      if (mode === "initial") {
-        setHistoryLoading(true);
-        setHistoryError(null);
-      } else if (mode === "manual") {
+      if (mode === "manual") {
         setHistoryRefreshing(true);
       } else if (mode === "more") {
         setHistoryLoadingMore(true);
@@ -362,14 +392,13 @@ export default function StatusPage() {
       } catch (err) {
         if (isAbort(err)) return;
         if (reqId !== historyRequestRef.current) return;
-        if (mode === "initial") {
+        if (mode === "filter") {
           setHistoryError(errorMessage(err, "Couldn't load your status history."));
         } else if (mode === "manual" || mode === "more") {
           toast.error(errorMessage(err, "Couldn't refresh your status history."));
         }
       } finally {
         if (reqId === historyRequestRef.current) {
-          if (mode === "initial") setHistoryLoading(false);
           if (mode === "manual") setHistoryRefreshing(false);
           if (mode === "more") setHistoryLoadingMore(false);
         }
@@ -378,11 +407,15 @@ export default function StatusPage() {
     [historyFilter, historyAccountId, toast],
   );
 
+  const historyQueryKey = `${me.activeWorkspaceId}|${buildQuery({ filter: historyFilter, accountId: historyAccountId })}`;
+  const loadedHistoryQueryRef = React.useRef(historyQueryKey);
   React.useEffect(() => {
+    if (loadedHistoryQueryRef.current === historyQueryKey) return;
+    loadedHistoryQueryRef.current = historyQueryKey;
     const controller = new AbortController();
-    void loadHistory("initial", controller.signal);
+    void loadHistory("filter", controller.signal);
     return () => controller.abort();
-  }, [loadHistory, me.activeWorkspaceId]);
+  }, [historyQueryKey, loadHistory]);
 
   const hasUnfinishedStatuses = (historyCounts?.scheduled ?? 0) > 0;
   useInterval(
@@ -405,7 +438,7 @@ export default function StatusPage() {
     );
   }, [contactSearch, waContacts]);
 
-  const selectedAccount = accounts?.find((account) => account.id === accountId) ?? null;
+  const selectedAccount = accounts.find((account) => account.id === accountId) ?? null;
 
   function toggleContact(id: string) {
     setSelectedContacts((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
@@ -469,7 +502,7 @@ export default function StatusPage() {
     const recipients = audienceResult.recipients;
     const isScheduled = scheduled && !!scheduledFor;
     const targetDates = isScheduled && scheduledFor
-      ? computeRepeatDates(scheduledFor, repeatFreq, repeatCount)
+      ? computeRepeatDates(scheduledFor, repeat)
       : [];
     setSubmitting(true);
     try {
@@ -490,7 +523,7 @@ export default function StatusPage() {
           setText("");
           setScheduledFor(null);
           setScheduled(false);
-          setRepeatFreq("none");
+          setRepeat(DEFAULT_REPEAT);
           toast.success(
             targetDates.length > 1
               ? `Scheduled ${targetDates.length} repeating statuses.`
@@ -526,7 +559,7 @@ export default function StatusPage() {
           setCaption("");
           setScheduledFor(null);
           setScheduled(false);
-          setRepeatFreq("none");
+          setRepeat(DEFAULT_REPEAT);
           toast.success(
             targetDates.length > 1
               ? `Scheduled ${targetDates.length} repeating statuses.`
@@ -561,20 +594,6 @@ export default function StatusPage() {
   }
 
   if (loadError) return <LoadError message={loadError} />;
-  if (!accounts) {
-    return (
-      <div className="space-y-6">
-        <div className="space-y-3">
-          <Skeleton className="h-9 w-64 rounded-full" />
-          <Skeleton className="h-4 w-96 max-w-full" />
-        </div>
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_336px]">
-          <Skeleton className="h-[560px] rounded-2xl" />
-          <Skeleton className="mx-auto h-[520px] w-full max-w-[320px] rounded-[2rem]" />
-        </div>
-      </div>
-    );
-  }
 
   if (accounts.length === 0) {
     return (
@@ -694,16 +713,7 @@ export default function StatusPage() {
                 </div>
 
                 {scheduled ? (
-                  <RepeatPicker
-                    frequency={repeatFreq}
-                    count={repeatCount}
-                    onChange={({ frequency, count }) => {
-                      setRepeatFreq(frequency);
-                      setRepeatCount(count);
-                    }}
-                    startDate={scheduledFor}
-                    timeZone={tz}
-                  />
+                  <RepeatPicker settings={repeat} onChange={setRepeat} startDate={scheduledFor} timeZone={tz} />
                 ) : null}
 
                 <Field
@@ -1216,21 +1226,8 @@ export default function StatusPage() {
           </div>
         </div>
 
-        {historyLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="overflow-hidden rounded-2xl border border-white/[0.05] bg-surface">
-                <Skeleton className="aspect-[16/10] w-full rounded-none" />
-                <div className="space-y-2.5 p-4">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-3.5 w-44" />
-                  <Skeleton className="h-8 w-20 rounded-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : historyError ? (
-          <LoadError message={historyError} onRetry={() => void loadHistory("initial")} />
+        {historyError ? (
+          <LoadError message={historyError} onRetry={() => void loadHistory("filter")} />
         ) : historyItems.length === 0 ? (
           <Card>
             <EmptyState

@@ -1,70 +1,47 @@
 import * as React from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLoaderData, useNavigate, useParams, type LoaderFunctionArgs } from "react-router";
 import { ArrowRight, AlertCircle, CheckCircle2, Clock3, LogOut, Mail } from "lucide-react";
 import { Logo } from "~/components/Logo";
-import { Alert, Badge, Button, Card, LoadingBlock, buttonClasses } from "~/components/ui";
+import { Alert, Badge, Button, Card, buttonClasses } from "~/components/ui";
 import { api, errorMessage } from "~/lib/api";
 import { authClient, storeWorkspaceId } from "~/lib/auth";
+import { serverApi, serverLoadMe, ServerApiError } from "~/lib/server-api";
 import type { InviteDetails } from "~/lib/types";
+
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const token = params.token;
+  if (!token) throw new Response("Invitation not found", { status: 404 });
+  const me = await serverLoadMe(request);
+  if (!me) {
+    return { signedIn: false, details: null as InviteDetails | null, loadError: null as string | null };
+  }
+  try {
+    const details = await serverApi<InviteDetails>(request, `/invites/${encodeURIComponent(token)}`, {
+      workspaceId: null,
+      redirectOnUnauthorized: false,
+    });
+    return { signedIn: true, details, loadError: null as string | null };
+  } catch (err) {
+    if (err instanceof ServerApiError) {
+      return { signedIn: true, details: null as InviteDetails | null, loadError: err.message };
+    }
+    throw err;
+  }
+}
 
 export function meta() {
   return [{ title: "Workspace invitation — Fastpace" }];
 }
 
 export default function InvitePage() {
+  const initialData = useLoaderData<typeof loader>();
   const { token = "" } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const [checkingSession, setCheckingSession] = React.useState(true);
-  const [signedIn, setSignedIn] = React.useState(false);
-  const [details, setDetails] = React.useState<InviteDetails | null>(null);
-  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const signedIn = initialData.signedIn;
+  const details = initialData.details;
+  const loadError = initialData.loadError;
   const [accepting, setAccepting] = React.useState(false);
   const [acceptError, setAcceptError] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    let alive = true;
-    authClient
-      .getSession()
-      .then(({ data }) => {
-        if (!alive) return;
-        setSignedIn(!!data?.session);
-        setCheckingSession(false);
-      })
-      .catch(() => {
-        if (alive) {
-          setSignedIn(false);
-          setCheckingSession(false);
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  React.useEffect(() => {
-    if (checkingSession || !signedIn) {
-      setLoading(false);
-      return;
-    }
-    let alive = true;
-    setLoading(true);
-    setLoadError(null);
-    api<InviteDetails>(`/invites/${encodeURIComponent(token)}`, { workspaceId: null })
-      .then((res) => {
-        if (alive) setDetails(res);
-      })
-      .catch((err) => {
-        if (alive) setLoadError(errorMessage(err, "This invitation link is not valid."));
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [checkingSession, signedIn, token]);
 
   async function accept() {
     setAcceptError(null);
@@ -118,11 +95,7 @@ export default function InvitePage() {
 
       <main className="flex flex-1 items-start justify-center px-5 pb-20 pt-8 sm:items-center sm:pt-0">
         <div className="w-full max-w-[480px]">
-          {checkingSession || loading ? (
-            <Card>
-              <LoadingBlock label="Checking your invitation…" />
-            </Card>
-          ) : !signedIn ? (
+          {!signedIn ? (
             <Card className="p-7 text-center sm:p-8">
               <Mail className="mx-auto size-7 text-ink-mute" />
               <p className="mt-4 text-[14.5px] font-medium text-ink-mute">Workspace invitation</p>

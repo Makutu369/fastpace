@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import {
   Activity,
   ArrowRight,
@@ -16,6 +16,7 @@ import { api, errorCode, errorMessage } from "~/lib/api";
 import type { Account } from "~/lib/types";
 import { useWorkspace } from "~/lib/workspace";
 import { displayPhone, formatTimeAgo, previewPhone } from "~/lib/format";
+import { LoadError } from "~/components/app-bits";
 import {
   Alert,
   Button,
@@ -25,14 +26,24 @@ import {
   Input,
   Modal,
   PageHeader,
-  Skeleton,
   Status,
   StatusBadge,
   buttonClasses,
 } from "~/components/ui";
-import { LoadError } from "~/components/app-bits";
 import { useToast } from "~/components/Toast";
 import { cn, formatNumber } from "~/lib/utils";
+
+import { serverApi, ServerApiError } from "~/lib/server-api";
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  try {
+    const { accounts } = await serverApi<{ accounts: Account[] }>(request, "/accounts");
+    return { accounts, error: null as string | null };
+  } catch (err) {
+    if (err instanceof ServerApiError) return { accounts: [] as Account[], error: err.message };
+    throw err;
+  }
+}
 
 export function meta() {
   return [{ title: "WhatsApp numbers — Fastpace" }];
@@ -40,32 +51,28 @@ export function meta() {
 
 export default function AccountsPage() {
   const { me, refresh } = useWorkspace();
+  const initialData = useLoaderData<typeof loader>();
   const toast = useToast();
   const navigate = useNavigate();
-  const [accounts, setAccounts] = React.useState<Account[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [accounts, setAccounts] = React.useState<Account[]>(() => initialData.accounts);
+  const [error, setError] = React.useState<string | null>(() => initialData.error);
   const [refreshing, setRefreshing] = React.useState(false);
   const [addOpen, setAddOpen] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
-  const load = React.useCallback(async (mode: "initial" | "manual" = "initial") => {
-    if (mode === "initial") setError(null);
+  async function refreshAccounts(mode: "retry" | "manual" = "manual") {
     if (mode === "manual") setRefreshing(true);
     try {
       const res = await api<{ accounts: Account[] }>("/accounts");
       setAccounts(res.accounts);
       setError(null);
     } catch (err) {
-      if (mode !== "manual") setError(errorMessage(err, "Couldn't load your WhatsApp numbers."));
+      if (mode === "retry") setError(errorMessage(err, "Couldn't load your WhatsApp numbers."));
       else toast.error(errorMessage(err, "Couldn't refresh your numbers."));
     } finally {
       if (mode === "manual") setRefreshing(false);
     }
-  }, [toast]);
-
-  React.useEffect(() => {
-    void load("initial");
-  }, [load]);
+  }
 
   const canManage = me.role === "owner" || me.role === "admin";
   const maxAccounts = me.plan.limits.maxAccounts;
@@ -92,7 +99,7 @@ export default function AccountsPage() {
         description="Link your business numbers by scanning a QR code with WhatsApp — just like WhatsApp Web. Messages send from your own number, with pacing and opt-out protection built in."
         actions={
           <>
-            <Button variant="secondary" onClick={() => void load("manual")} loading={refreshing}>
+            <Button variant="secondary" onClick={() => void refreshAccounts("manual")} loading={refreshing}>
               {!refreshing ? <RefreshCw className="size-4" /> : null}
               Refresh
             </Button>
@@ -125,15 +132,9 @@ export default function AccountsPage() {
         </Alert>
       ) : null}
 
-      {accounts === null && !error ? (
-        <div className="grid gap-5 md:grid-cols-2">
-          {[0, 1].map((i) => (
-            <Skeleton key={i} className="h-[236px]" />
-          ))}
-        </div>
-      ) : error && !accounts ? (
-        <LoadError message={error} onRetry={() => void load("initial")} />
-      ) : accounts && accounts.length === 0 ? (
+      {error && accounts.length === 0 ? (
+        <LoadError message={error} onRetry={() => void refreshAccounts("retry")} />
+      ) : accounts.length === 0 ? (
         <Card>
           <EmptyState
             icon={<Smartphone className="size-5" />}
@@ -148,7 +149,7 @@ export default function AccountsPage() {
             }
           />
         </Card>
-      ) : accounts ? (
+      ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {accounts.map((a) => (
             <AccountCard
@@ -160,7 +161,7 @@ export default function AccountsPage() {
             />
           ))}
         </div>
-      ) : null}
+      )}
 
       <Card className="p-5 sm:p-6">
         <div className="flex items-start gap-3">

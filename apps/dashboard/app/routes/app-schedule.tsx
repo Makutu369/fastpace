@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLoaderData, useNavigate, useSearchParams, type LoaderFunctionArgs } from "react-router";
 import {
   CalendarClock,
   Check,
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { MEDIA_LIMITS, mediaKindFromMime } from "@fastpace/shared";
 import { api, errorMessage } from "~/lib/api";
+import { serverApi, ServerApiError } from "~/lib/server-api";
 import { useWorkspace } from "~/lib/workspace";
 import { useEscape, useInterval } from "~/lib/hooks";
 import type { Account, Contact, MediaAssetInfo, ScheduledItem } from "~/lib/types";
@@ -47,7 +48,7 @@ import {
   inputClasses,
 } from "~/components/ui";
 import { LoadError, MediaKindIcon, UsageMeter } from "~/components/app-bits";
-import { RepeatPicker, computeRepeatDates, type RepeatFrequency } from "~/components/repeat-picker";
+import { DEFAULT_REPEAT, RepeatPicker, computeRepeatDates, type RepeatSettings } from "~/components/repeat-picker";
 import { useToast } from "~/components/Toast";
 
 export function meta() {
@@ -61,38 +62,80 @@ interface AttachmentState {
 
 const QUICK_TIMES: QuickTime[] = ["in1h", "tonight", "tomorrow9", "monday9"];
 
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+}: {
+  currentUrl: URL;
+  nextUrl: URL;
+}) {
+  // The schedule loader only supplies numbers and contacts; recipient query
+  // params are applied in the client without refetching those lists.
+  return currentUrl.pathname !== nextUrl.pathname;
+}
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  try {
+    const [accountsRes, contactsRes] = await Promise.all([
+      serverApi<{ accounts: Account[] }>(request, "/accounts"),
+      serverApi<{ contacts: Contact[]; total: number }>(request, "/contacts?limit=200"),
+    ]);
+    return {
+      accounts: accountsRes.accounts,
+      contacts: contactsRes.contacts,
+      error: null as string | null,
+    };
+  } catch (err) {
+    if (err instanceof ServerApiError) {
+      return { accounts: [] as Account[], contacts: [] as Contact[], error: err.message };
+    }
+    throw err;
+  }
+}
+
 export default function SchedulePage() {
+  const initialData = useLoaderData<typeof loader>();
   const { me, refresh } = useWorkspace();
   const navigate = useNavigate();
   const toast = useToast();
   const [searchParams] = useSearchParams();
-  const initialContactId = searchParams.get("contactId") ?? "";
-  const initialAccountId = searchParams.get("accountId") ?? "";
-  const initialTo = searchParams.get("to") ?? "";
-  const initialName = searchParams.get("name") ?? "";
+  const queryContactId = searchParams.get("contactId") ?? "";
+  const queryAccountId = searchParams.get("accountId") ?? "";
+  const queryTo = searchParams.get("to") ?? "";
+  const queryName = searchParams.get("name") ?? "";
   const tz = me.workspace.timezone || "UTC";
   const country = me.workspace.country || "";
   const [clockNow, setClockNow] = React.useState(() => new Date());
   useInterval(() => setClockNow(new Date()), 30_000);
   const currentLocalTime = scheduleClock(clockNow, tz);
 
-  const [accounts, setAccounts] = React.useState<Account[] | null>(null);
-  const [contacts, setContacts] = React.useState<Contact[] | null>(null);
+  const [accounts, setAccounts] = React.useState<Account[]>(() => initialData.accounts);
+  const [contacts, setContacts] = React.useState<Contact[]>(() => initialData.contacts);
   const [groups, setGroups] = React.useState<Array<{ id: string; subject: string; participantCount?: number }>>([]);
   const [groupsLoading, setGroupsLoading] = React.useState(false);
-  const [selectedGroupJid, setSelectedGroupJid] = React.useState(() => (initialTo.endsWith("@g.us") ? initialTo : ""));
-  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [selectedGroupJid, setSelectedGroupJid] = React.useState(() => (queryTo.endsWith("@g.us") ? queryTo : ""));
+  const [loadError, setLoadError] = React.useState<string | null>(() => initialData.error);
 
-  const [accountId, setAccountId] = React.useState("");
-  const [recipientMode, setRecipientMode] = React.useState<"contact" | "group" | "manual">(() =>
-    initialTo.endsWith("@g.us") ? "group" : initialTo ? "manual" : "contact",
-  );
-  const [selectedContactId, setSelectedContactId] = React.useState("");
+  const [accountId, setAccountId] = React.useState(() => {
+    const list = initialData.accounts;
+    if (queryAccountId && list.some((a) => a.id === queryAccountId)) return queryAccountId;
+    return list.find((a) => a.status === "connected")?.id ?? list[0]?.id ?? "";
+  });
+  const [recipientMode, setRecipientMode] = React.useState<"contact" | "group" | "manual">(() => {
+    if (queryTo.endsWith("@g.us")) return "group";
+    if (queryTo) return "manual";
+    if (queryContactId && initialData.contacts.some((c) => c.id === queryContactId)) return "contact";
+    return initialData.contacts.length === 0 ? "manual" : "contact";
+  });
+  const [selectedContactId, setSelectedContactId] = React.useState(() => {
+    if (queryContactId && initialData.contacts.some((c) => c.id === queryContactId)) return queryContactId;
+    return "";
+  });
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [contactQuery, setContactQuery] = React.useState("");
-  const [manualPhone, setManualPhone] = React.useState(() => (initialTo && !initialTo.endsWith("@g.us") ? initialTo : ""));
+  const [manualPhone, setManualPhone] = React.useState(() => (queryTo && !queryTo.endsWith("@g.us") ? queryTo : ""));
   const [namedRecipient, setNamedRecipient] = React.useState<{ to: string; name: string } | null>(() =>
-    initialTo && !initialTo.endsWith("@g.us") && initialName ? { to: initialTo, name: initialName } : null,
+    queryTo && !queryTo.endsWith("@g.us") && queryName ? { to: queryTo, name: queryName } : null,
   );
   const pickerRef = React.useRef<HTMLDivElement>(null);
 
@@ -113,12 +156,10 @@ export default function SchedulePage() {
   });
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
-  const [repeatFreq, setRepeatFreq] = React.useState<RepeatFrequency>("none");
-  const [repeatCount, setRepeatCount] = React.useState(3);
+  const [repeat, setRepeat] = React.useState<RepeatSettings>(DEFAULT_REPEAT);
   const [idempotencyKey, setIdempotencyKey] = React.useState(() => newIdempotencyKey());
 
-  const load = React.useCallback(async () => {
-    setLoadError(null);
+  const refreshData = React.useCallback(async () => {
     try {
       const [accRes, conRes] = await Promise.all([
         api<{ accounts: Account[] }>("/accounts"),
@@ -126,24 +167,53 @@ export default function SchedulePage() {
       ]);
       setAccounts(accRes.accounts);
       setContacts(conRes.contacts);
+      setLoadError(null);
       setAccountId((prev) => {
         if (prev) return prev;
-        if (initialAccountId && accRes.accounts.some((a) => a.id === initialAccountId)) return initialAccountId;
+        if (queryAccountId && accRes.accounts.some((a) => a.id === queryAccountId)) return queryAccountId;
         return accRes.accounts.find((a) => a.status === "connected")?.id ?? accRes.accounts[0]?.id ?? "";
       });
-      if (conRes.contacts.length === 0) setRecipientMode("manual");
-      if (initialContactId && conRes.contacts.some((c) => c.id === initialContactId)) {
+      if (conRes.contacts.length === 0) {
+        setRecipientMode("manual");
+      } else if (!queryTo && !queryContactId) {
+        setRecipientMode((prev) => (prev === "manual" && !manualPhone ? "contact" : prev));
+      }
+      if (queryContactId && conRes.contacts.some((c) => c.id === queryContactId)) {
         setRecipientMode("contact");
-        setSelectedContactId(initialContactId);
+        setSelectedContactId(queryContactId);
       }
     } catch (err) {
       setLoadError(errorMessage(err, "Couldn't load your numbers and contacts."));
     }
-  }, [initialAccountId, initialContactId]);
+  }, [manualPhone, queryAccountId, queryContactId, queryTo]);
 
+  // Apply deeper link changes (contacts, groups, “message” links) without
+  // refetching the account/contact lists supplied by the route loader.
+  const queryKey = searchParams.toString();
+  const loadedQueryRef = React.useRef(queryKey);
   React.useEffect(() => {
-    void load();
-  }, [load]);
+    if (loadedQueryRef.current === queryKey) return;
+    loadedQueryRef.current = queryKey;
+    if (queryAccountId && accounts.some((a) => a.id === queryAccountId)) {
+      setAccountId(queryAccountId);
+    }
+    if (queryTo.endsWith("@g.us")) {
+      setRecipientMode("group");
+      setSelectedGroupJid(queryTo);
+      setManualPhone("");
+      setNamedRecipient(null);
+    } else if (queryTo) {
+      setRecipientMode("manual");
+      setManualPhone(queryTo);
+      setSelectedGroupJid("");
+      setNamedRecipient(queryName ? { to: queryTo, name: queryName } : null);
+    } else if (queryContactId && contacts.some((c) => c.id === queryContactId)) {
+      setRecipientMode("contact");
+      setSelectedContactId(queryContactId);
+      setManualPhone("");
+      setNamedRecipient(null);
+    }
+  }, [queryKey, queryAccountId, queryContactId, queryName, queryTo, accounts, contacts]);
 
   // Close contact picker on outside click / Escape.
   React.useEffect(() => {
@@ -198,6 +268,7 @@ export default function SchedulePage() {
     attachment?.asset.id ?? null,
     mode,
     mode === "later" ? whenLocal : "",
+    mode === "later" ? JSON.stringify(repeat) : "",
   ]);
   React.useEffect(() => {
     setIdempotencyKey(newIdempotencyKey());
@@ -363,8 +434,8 @@ export default function SchedulePage() {
     setSubmitting(true);
     try {
       const targetDates =
-        mode === "later" && whenUtc && repeatFreq !== "none"
-          ? computeRepeatDates(whenUtc, repeatFreq, repeatCount)
+        mode === "later" && whenUtc && repeat.frequency !== "none"
+          ? computeRepeatDates(whenUtc, repeat)
           : [new Date(scheduledFor)];
 
       let firstScheduled: ScheduledItem | null = null;
@@ -422,22 +493,7 @@ export default function SchedulePage() {
   }
 
   if (loadError) {
-    return <LoadError message={loadError} onRetry={() => void load()} />;
-  }
-
-  if (!accounts || !contacts) {
-    return (
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div className="space-y-3">
-          <div className="skeleton h-8 w-64 rounded-lg" />
-          <div className="skeleton h-4 w-96 max-w-full rounded-lg" />
-        </div>
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="skeleton h-[560px]" />
-          <div className="skeleton h-[460px]" />
-        </div>
-      </div>
-    );
+    return <LoadError message={loadError} onRetry={() => void refreshData()} />;
   }
 
   if (accounts.length === 0) {
@@ -634,8 +690,8 @@ export default function SchedulePage() {
                             ? "No groups loaded yet — click Sync below"
                             : "Choose a WhatsApp group…"}
                       </option>
-                      {initialTo.endsWith("@g.us") && !groups.some((g) => g.id === initialTo) ? (
-                        <option value={initialTo}>{initialName || initialTo}</option>
+                      {queryTo.endsWith("@g.us") && !groups.some((g) => g.id === queryTo) ? (
+                        <option value={selectedGroupJid || queryTo}>{queryName || queryTo}</option>
                       ) : null}
                       {groups.map((g) => (
                         <option key={g.id} value={g.id}>
@@ -946,16 +1002,42 @@ export default function SchedulePage() {
 
               {mode === "later" ? (
                 <div className="space-y-4">
-                  <RepeatPicker
-                    frequency={repeatFreq}
-                    count={repeatCount}
-                    onChange={({ frequency, count }) => {
-                      setRepeatFreq(frequency);
-                      setRepeatCount(count);
-                    }}
-                    startDate={whenUtc}
-                    timeZone={tz}
-                  />
+                  {whenUtc && whenInFuture ? (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3.5 py-3">
+                      <Clock3 className="mt-0.5 size-4 shrink-0 text-ink-mute" aria-hidden="true" />
+                      <div className="min-w-0 text-[13.5px] leading-relaxed">
+                        <span className="text-ink-mute">Sends </span>
+                        <span className="font-semibold text-ink">{formatScheduleTime(whenUtc.toISOString(), tz)}</span>
+                        {repeat.frequency !== "none" ? (
+                          <>
+                            <span className="text-ink-mute"> and repeats </span>
+                            <span className="font-semibold text-ink">
+                              {repeat.frequency === "daily"
+                                ? "every day"
+                                : repeat.frequency === "weekdays"
+                                  ? "every weekday"
+                                  : repeat.frequency === "weekly"
+                                    ? repeat.weekdays.length === 0
+                                      ? "every week"
+                                      : `every ${repeat.weekdays.map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ")}`
+                                    : "every month"}
+                            </span>
+                            {repeat.times.length > 0 ? (
+                              <span className="text-ink-mute">
+                                {" "}
+                                (plus {repeat.times.length} extra time{repeat.times.length === 1 ? "" : "s"} each day)
+                              </span>
+                            ) : null}
+                            <span className="text-ink-mute"> · {repeat.count}× total</span>
+                          </>
+                        ) : (
+                          <span className="text-ink-mute"> · once</span>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <RepeatPicker settings={repeat} onChange={setRepeat} startDate={whenUtc} timeZone={tz} />
                   <div className="flex flex-wrap gap-2">
                     {QUICK_TIMES.map((q) => (
                       <button

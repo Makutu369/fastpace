@@ -221,6 +221,13 @@ export interface OverviewResponse {
     createdAt: string;
     accountLabel: string | null;
   }>;
+  activity?: Array<{
+    date: string;
+    sent: number;
+    delivered: number;
+    replies: number;
+    failed: number;
+  }>;
 }
 
 export interface PaymentRow {

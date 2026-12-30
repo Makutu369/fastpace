@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLoaderData, useSearchParams, type LoaderFunctionArgs } from "react-router";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { api, errorMessage } from "~/lib/api";
 import type { BillingResponse, PaymentRow, Plan } from "~/lib/types";
+import { serverApi, ServerApiError } from "~/lib/server-api";
 import { useWorkspace } from "~/lib/workspace";
 import { formatDateShort, formatFullDateTime, money, planIntervalLabel } from "~/lib/format";
 import {
@@ -31,7 +32,6 @@ import {
   ConfirmDialog,
   EmptyState,
   PageHeader,
-  Skeleton,
   Status,
   buttonClasses,
 } from "~/components/ui";
@@ -50,16 +50,38 @@ interface VerifyBanner {
   message: string;
 }
 
+export async function loader({ request }: LoaderFunctionArgs) {
+  try {
+    const billing = await serverApi<BillingResponse>(request, "/billing");
+    return { billing, error: null as string | null };
+  } catch (err) {
+    if (err instanceof ServerApiError) return { billing: null, error: err.message };
+    throw err;
+  }
+}
+
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+}: {
+  currentUrl: URL;
+  nextUrl: URL;
+}) {
+  // Billing data is not URL-driven. Clearing the Paystack reference after
+  // verification should not re-run the loader.
+  return currentUrl.pathname !== nextUrl.pathname;
+}
+
 export default function BillingPage() {
+  const initialData = useLoaderData<typeof loader>();
   const { me, refresh } = useWorkspace();
   const toast = useToast();
   const tz = me.workspace.timezone || "UTC";
   const [searchParams, setSearchParams] = useSearchParams();
   const reference = searchParams.get("reference") || searchParams.get("trxref") || "";
 
-  const [billing, setBilling] = React.useState<BillingResponse | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
+  const [billing, setBilling] = React.useState<BillingResponse | null>(() => initialData.billing);
+  const [error, setError] = React.useState<string | null>(() => initialData.error);
   const [refreshing, setRefreshing] = React.useState(false);
   const [verifyBanner, setVerifyBanner] = React.useState<VerifyBanner | null>(null);
   const [verifying, setVerifying] = React.useState(false);
@@ -67,15 +89,9 @@ export default function BillingPage() {
   const [downgradeTarget, setDowngradeTarget] = React.useState<Plan | null>(null);
   const [cancelOpen, setCancelOpen] = React.useState(false);
   const [canceling, setCanceling] = React.useState(false);
-  const billingRef = React.useRef<BillingResponse | null>(null);
-  billingRef.current = billing;
   const verifiedRef = React.useRef<string | null>(null);
 
-  const load = React.useCallback(async (mode: "initial" | "silent" | "manual") => {
-    if (mode === "initial") {
-      setLoading(true);
-      setError(null);
-    }
+  const load = React.useCallback(async (mode: "retry" | "silent" | "manual") => {
     if (mode === "manual") setRefreshing(true);
     try {
       const res = await api<BillingResponse>("/billing");
@@ -84,17 +100,9 @@ export default function BillingPage() {
     } catch (err) {
       if (mode !== "silent") setError(errorMessage(err, "Couldn't load your billing details."));
     } finally {
-      if (mode === "initial") setLoading(false);
       if (mode === "manual") setRefreshing(false);
     }
   }, []);
-
-  // Load billing once (when there is no Paystack reference to verify first).
-  React.useEffect(() => {
-    if (reference) return;
-    if (billingRef.current) return;
-    void load("initial");
-  }, [reference, load]);
 
   // Verify a Paystack payment when Paystack redirects back here.
   React.useEffect(() => {
@@ -148,7 +156,6 @@ export default function BillingPage() {
       } finally {
         if (!cancelled) {
           setVerifying(false);
-          setLoading(false);
           const next = new URLSearchParams();
           setSearchParams(next, { replace: true });
         }
@@ -222,26 +229,8 @@ export default function BillingPage() {
     }
   }
 
-  if (loading && !billing) {
-    return (
-      <div className="space-y-6">
-        <div className="space-y-3">
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-9 w-72" />
-          <Skeleton className="h-4 w-96 max-w-full" />
-        </div>
-        <Skeleton className="h-[200px]" />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-[260px]" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   if (error && !billing) {
-    return <LoadError message={error} onRetry={() => void load("initial")} />;
+    return <LoadError message={error} onRetry={() => void load("retry")} />;
   }
   if (!billing) return null;
 

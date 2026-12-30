@@ -1,4 +1,23 @@
+import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { FaqSection, MarketingFooter, MarketingNav, PricingSection } from "~/components/marketing";
+import type { Plan } from "~/lib/types";
+import { serverApi, ServerApiError } from "~/lib/server-api";
+
+export function headers() {
+  return {
+    "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+  };
+}
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  try {
+    const { plans } = await serverApi<{ plans: Plan[] }>(request, "/plans", { workspaceId: null });
+    return { plans };
+  } catch (err) {
+    if (err instanceof ServerApiError) return { plans: null };
+    throw err;
+  }
+}
 
 export function meta() {
   return [
@@ -11,6 +30,7 @@ export function meta() {
 }
 
 export default function PricingPage() {
+  const { plans } = useLoaderData<typeof loader>();
   return (
     <div className="min-h-screen overflow-x-clip bg-paper text-white">
       <MarketingNav variant="pricing" />
@@ -24,7 +44,7 @@ export default function PricingPage() {
           </p>
         </div>
       </section>
-      <PricingSection compact />
+      <PricingSection compact initialPlans={plans} />
       <FaqSection />
       <MarketingFooter />
     </div>

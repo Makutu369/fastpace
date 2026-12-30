@@ -1,9 +1,18 @@
 import * as React from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, redirect, useNavigate, useSearchParams, type LoaderFunctionArgs } from "react-router";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { AuthLayout, PasswordInput, sanitizeRedirect } from "~/components/auth-layout";
 import { Alert, Button, Field, Input } from "~/components/ui";
 import { authClient, authErrorMessage } from "~/lib/auth";
+import { serverLoadMe } from "~/lib/server-api";
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const me = await serverLoadMe(request);
+  if (me) {
+    throw redirect(sanitizeRedirect(new URL(request.url).searchParams.get("redirect")));
+  }
+  return null;
+}
 
 export function meta() {
   return [{ title: "Log in — Fastpace" }];
@@ -21,27 +30,6 @@ export default function LoginPage() {
   const [loading, setLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [resent, setResent] = React.useState(false);
-  const [checking, setChecking] = React.useState(true);
-
-  React.useEffect(() => {
-    let alive = true;
-    authClient
-      .getSession()
-      .then(({ data }) => {
-        if (!alive) return;
-        if (data?.session) {
-          navigate(redirectTo, { replace: true });
-        } else {
-          setChecking(false);
-        }
-      })
-      .catch(() => {
-        if (alive) setChecking(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [navigate, redirectTo]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -93,14 +81,6 @@ export default function LoginPage() {
     } finally {
       setResending(false);
     }
-  }
-
-  if (checking) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-paper">
-        <span className="size-6 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />
-      </div>
-    );
   }
 
   const signupHref = `/signup${searchParams.get("redirect") ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`;

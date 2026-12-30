@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router";
+import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   BellOff,
   BellRing,
@@ -16,6 +16,7 @@ import {
 import { api, buildQuery, errorCode, errorMessage, isAbort } from "~/lib/api";
 import { useDebounced } from "~/lib/hooks";
 import type { Contact } from "~/lib/types";
+import { serverApi, ServerApiError } from "~/lib/server-api";
 import { useWorkspace } from "~/lib/workspace";
 import { displayPhone, formatDateShort, previewPhone } from "~/lib/format";
 import {
@@ -26,9 +27,9 @@ import {
   EmptyState,
   Field,
   Input,
+  LoadingBlock,
   Modal,
   PageHeader,
-  Skeleton,
   Status,
   Textarea,
   inputClasses,
@@ -61,25 +62,51 @@ interface ContactForm {
 
 const EMPTY_FORM: ContactForm = { name: "", phone: "", email: "", consentSource: "", notes: "" };
 
+type AccountOption = { id: string; label: string; status: string };
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  try {
+    const [contactsRes, accountsRes] = await Promise.all([
+      serverApi<{ contacts: Contact[]; total: number }>(request, `/contacts${buildQuery({ filter: "all", limit: PAGE_SIZE })}`),
+      serverApi<{ accounts: AccountOption[] }>(request, "/accounts").catch(() => ({ accounts: [] as AccountOption[] })),
+    ]);
+    return {
+      contacts: contactsRes.contacts,
+      total: contactsRes.total,
+      accounts: accountsRes.accounts,
+      error: null as string | null,
+    };
+  } catch (err) {
+    if (err instanceof ServerApiError) {
+      return { contacts: [] as Contact[], total: 0, accounts: [] as AccountOption[], error: err.message };
+    }
+    throw err;
+  }
+}
+
 export default function ContactsPage() {
   const { me, refresh } = useWorkspace();
+  const initialData = useLoaderData<typeof loader>();
   const toast = useToast();
   const country = me.workspace.country || "";
 
   const [search, setSearch] = React.useState("");
   const debouncedSearch = useDebounced(search, 300);
   const [directoryTab, setDirectoryTab] = React.useState<"saved" | "wa_contacts" | "groups">("saved");
-  const [accounts, setAccounts] = React.useState<Array<{ id: string; label: string; status: string }>>([]);
-  const [selectedAccountId, setSelectedAccountId] = React.useState("");
+  const [accounts, setAccounts] = React.useState<AccountOption[]>(() => initialData.accounts);
+  const [selectedAccountId, setSelectedAccountId] = React.useState(() => {
+    const list = initialData.accounts;
+    return list.find((a) => a.status === "connected")?.id || list[0]?.id || "";
+  });
   const [waContacts, setWaContacts] = React.useState<Array<{ id: string; name?: string | null; notify?: string | null; verifiedName?: string | null }>>([]);
   const [waGroups, setWaGroups] = React.useState<Array<{ id: string; subject: string; desc?: string | null; participantCount?: number }>>([]);
   const [waLoading, setWaLoading] = React.useState(false);
   const [waError, setWaError] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<FilterKey>("all");
-  const [contacts, setContacts] = React.useState<Contact[]>([]);
-  const [total, setTotal] = React.useState(0);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
+  const [contacts, setContacts] = React.useState<Contact[]>(() => initialData.contacts);
+  const [total, setTotal] = React.useState(initialData.total);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(() => initialData.error);
   const [refreshing, setRefreshing] = React.useState(false);
 
   const [addOpen, setAddOpen] = React.useState(false);
@@ -90,12 +117,9 @@ export default function ContactsPage() {
   const requestRef = React.useRef(0);
 
   const load = React.useCallback(
-    async (mode: "initial" | "manual" | "silent", signal?: AbortSignal) => {
+    async (mode: "filter" | "manual" | "silent", signal?: AbortSignal) => {
       const reqId = ++requestRef.current;
-      if (mode === "initial") {
-        setLoading(true);
-        setError(null);
-      }
+      if (mode === "filter") setLoading(true);
       if (mode === "manual") setRefreshing(true);
       try {
         const query = buildQuery({ search: debouncedSearch.trim(), filter, limit: PAGE_SIZE });
@@ -110,7 +134,7 @@ export default function ContactsPage() {
         if (mode !== "silent") setError(errorMessage(err, "Couldn't load your contacts."));
       } finally {
         if (reqId === requestRef.current) {
-          if (mode === "initial") setLoading(false);
+          if (mode === "filter") setLoading(false);
           if (mode === "manual") setRefreshing(false);
         }
       }
@@ -118,20 +142,15 @@ export default function ContactsPage() {
     [debouncedSearch, filter],
   );
 
+  const queryKey = buildQuery({ search: debouncedSearch.trim(), filter, limit: PAGE_SIZE });
+  const loadedQueryRef = React.useRef(queryKey);
   React.useEffect(() => {
+    if (loadedQueryRef.current === queryKey) return;
+    loadedQueryRef.current = queryKey;
     const controller = new AbortController();
-    void load("initial", controller.signal);
+    void load("filter", controller.signal);
     return () => controller.abort();
-  }, [load]);
-
-  React.useEffect(() => {
-    api<{ accounts: Array<{ id: string; label: string; status: string }> }>("/accounts")
-      .then((res) => {
-        setAccounts(res.accounts);
-        setSelectedAccountId((prev) => prev || res.accounts.find((a) => a.status === "connected")?.id || res.accounts[0]?.id || "");
-      })
-      .catch(() => {});
-  }, []);
+  }, [queryKey, load]);
 
   const loadWaDirectory = React.useCallback(
     async (kind: "wa_contacts" | "groups", refresh = false) => {
@@ -299,17 +318,10 @@ export default function ContactsPage() {
               }
             />
           ) : waLoading ? (
-            <div className="divide-y divide-line-soft">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center gap-4 px-5 py-4">
-                  <Skeleton className="size-9 shrink-0 rounded-full" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-44" />
-                    <Skeleton className="h-3.5 w-32" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <LoadingBlock
+              className="py-12"
+              label={directoryTab === "groups" ? "Loading WhatsApp groups…" : "Loading WhatsApp contacts…"}
+            />
           ) : waError ? (
             <LoadError message={waError} onRetry={() => void loadWaDirectory(directoryTab, true)} />
           ) : directoryTab === "wa_contacts" ? (
@@ -452,29 +464,21 @@ export default function ContactsPage() {
         </div>
         <div className="mt-4 border-t border-line-soft pt-3">
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-            <span className="text-[14px] font-medium text-ink-mute">
-              {me.usage.contacts.toLocaleString()} of {formatNumber(maxContacts)} contacts saved on {me.plan.name}
+            <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-mute">
+              {loading ? <RefreshCw className="size-3.5 animate-spin" aria-hidden /> : null}
+              {loading ? "Updating contacts…" : (
+                <>
+                  {me.usage.contacts.toLocaleString()} of {formatNumber(maxContacts)} contacts saved on {me.plan.name}
+                </>
+              )}
             </span>
             <UsageMeter used={me.usage.contacts} limit={maxContacts} className="w-full sm:max-w-xs" showLabel={false} />
           </div>
         </div>
       </Card>
 
-      {loading ? (
-        <Card className="divide-y divide-line-soft overflow-hidden">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-4 px-5 py-4">
-              <Skeleton className="size-10 shrink-0 rounded-full" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-3.5 w-56 max-w-full" />
-              </div>
-              <Skeleton className="h-6 w-24 rounded-full" />
-            </div>
-          ))}
-        </Card>
-      ) : error ? (
-        <LoadError message={error} onRetry={() => void load("initial")} />
+      {error ? (
+        <LoadError message={error} onRetry={() => void load("filter")} />
       ) : contacts.length === 0 ? (
         <Card>
           {hasFilters ? (

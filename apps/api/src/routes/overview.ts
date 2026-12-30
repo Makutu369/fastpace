@@ -1,4 +1,5 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { DEFAULT_TIMEZONE, getMonthRangeUtc, isValidTimeZone } from "@fastpace/shared";
 import * as schema from "@fastpace/db/schema";
 import { createApp, requireAuth, requireWorkspace, type AppContext } from "../context";
 import { getWorkspacePlan, getWorkspaceUsage } from "../services/usage";
@@ -39,19 +40,16 @@ app.use("/me", requireAuth);
 app.get("/me", async (c) => {
   const db = c.var.db;
   const user = c.var.user;
-  const memberships = await db
-    .select({ workspace: schema.workspaces, role: schema.memberships.role })
-    .from(schema.memberships)
-    .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.memberships.workspaceId))
-    .where(eq(schema.memberships.userId, user.id))
-    .orderBy(schema.memberships.createdAt);
+  const memberships = c.var.memberships;
 
   const requested = c.req.header("x-workspace-id")?.trim();
   const active = (requested && memberships.find((m) => m.workspace.id === requested)) || memberships[0];
   if (!active) throw new Error("No workspace found for this account");
 
-  const plan = await getWorkspacePlan(db, active.workspace);
-  const usage = await getWorkspaceUsage(db, active.workspace);
+  const [plan, usage] = await Promise.all([
+    getWorkspacePlan(db, active.workspace),
+    getWorkspaceUsage(db, active.workspace),
+  ]);
   return c.json({
     user: { id: user.id, name: user.name, email: user.email, emailVerified: !!user.emailVerified, image: user.image ?? null },
     workspaces: memberships.map((m) => ({
@@ -79,11 +77,47 @@ async function overviewPayload(c: AppContext) {
   const db = c.var.db;
   const workspace = c.var.workspace;
   const now = new Date();
-  const plan = await getWorkspacePlan(db, workspace);
-  const usage = await getWorkspaceUsage(db, workspace, now);
-  const monthStart = new Date(usage.periodStart);
+  const tz = isValidTimeZone(workspace.timezone) ? workspace.timezone : DEFAULT_TIMEZONE;
+  const { start: monthStart } = getMonthRangeUtc(tz, now);
 
-  const [accounts, upcoming, statusRows, outboundRows, inboundRows, recentMessages] = await Promise.all([
+  // Daily message rollup for the overview activity chart (90-day window).
+  // Grouping by ordinal `1` avoids PostgreSQL 42803 when `tz` is parameterized.
+  const activityDays = activityDayKeys(now, tz, ACTIVITY_WINDOW_DAYS);
+  const activitySince = new Date(now.getTime() - (ACTIVITY_WINDOW_DAYS + 2) * 86_400_000);
+  const activityPromise = db
+    .select({
+      day: sql<string>`to_char(${schema.messages.createdAt} AT TIME ZONE ${tz}, 'YYYY-MM-DD')`,
+      sent: sql<number>`count(*) filter (where ${schema.messages.direction} = 'outbound' and ${schema.messages.status} in ('sent', 'delivered', 'read'))`,
+      delivered: sql<number>`count(*) filter (where ${schema.messages.direction} = 'outbound' and ${schema.messages.status} in ('delivered', 'read'))`,
+      replies: sql<number>`count(*) filter (where ${schema.messages.direction} = 'inbound')`,
+      failed: sql<number>`count(*) filter (where ${schema.messages.status} = 'failed')`,
+    })
+    .from(schema.messages)
+    .where(and(eq(schema.messages.workspaceId, workspace.id), gte(schema.messages.createdAt, activitySince)))
+    .groupBy(sql`1`);
+
+  // Everything in the overview is independent once the workspace is resolved.
+  // Run the plan/usage lookups alongside the aggregate/list queries so SSR pays
+  // one parallel batch instead of a sequential chain of round trips.
+  const countsPromise = db
+    .select({
+      scheduled: sql<number>`(select count(*) from ${schema.scheduledMessages} where ${schema.scheduledMessages.workspaceId} = ${workspace.id} and ${schema.scheduledMessages.toPhone} is not null and ${schema.scheduledMessages.status} = 'scheduled')`,
+      processing: sql<number>`(select count(*) from ${schema.scheduledMessages} where ${schema.scheduledMessages.workspaceId} = ${workspace.id} and ${schema.scheduledMessages.toPhone} is not null and ${schema.scheduledMessages.status} = 'processing')`,
+      paused: sql<number>`(select count(*) from ${schema.scheduledMessages} where ${schema.scheduledMessages.workspaceId} = ${workspace.id} and ${schema.scheduledMessages.toPhone} is not null and ${schema.scheduledMessages.status} = 'paused')`,
+      failed: sql<number>`(select count(*) from ${schema.scheduledMessages} where ${schema.scheduledMessages.workspaceId} = ${workspace.id} and ${schema.scheduledMessages.toPhone} is not null and ${schema.scheduledMessages.status} = 'failed')`,
+      unknown: sql<number>`(select count(*) from ${schema.scheduledMessages} where ${schema.scheduledMessages.workspaceId} = ${workspace.id} and ${schema.scheduledMessages.toPhone} is not null and ${schema.scheduledMessages.status} = 'unknown')`,
+      sentThisMonth: sql<number>`(select count(*) from ${schema.messages} where ${schema.messages.workspaceId} = ${workspace.id} and ${schema.messages.direction} = 'outbound' and ${schema.messages.createdAt} >= ${monthStart} and ${schema.messages.status} in ('sent', 'delivered', 'read'))`,
+      delivered: sql<number>`(select count(*) from ${schema.messages} where ${schema.messages.workspaceId} = ${workspace.id} and ${schema.messages.direction} = 'outbound' and ${schema.messages.createdAt} >= ${monthStart} and ${schema.messages.status} in ('delivered', 'read'))`,
+      read: sql<number>`(select count(*) from ${schema.messages} where ${schema.messages.workspaceId} = ${workspace.id} and ${schema.messages.direction} = 'outbound' and ${schema.messages.createdAt} >= ${monthStart} and ${schema.messages.status} = 'read')`,
+      inboundThisMonth: sql<number>`(select count(*) from ${schema.messages} where ${schema.messages.workspaceId} = ${workspace.id} and ${schema.messages.direction} = 'inbound' and ${schema.messages.createdAt} >= ${monthStart})`,
+    })
+    .from(schema.workspaces)
+    .where(eq(schema.workspaces.id, workspace.id))
+    .limit(1);
+
+  const [plan, usage, accounts, upcoming, countRows, recentMessages, activityRows] = await Promise.all([
+    getWorkspacePlan(db, workspace),
+    getWorkspaceUsage(db, workspace, now),
     db
       .select({
         id: schema.whatsappAccounts.id,
@@ -100,38 +134,7 @@ async function overviewPayload(c: AppContext) {
       .where(and(eq(schema.whatsappAccounts.workspaceId, workspace.id), isNull(schema.whatsappAccounts.archivedAt)))
       .orderBy(schema.whatsappAccounts.createdAt),
     listScheduledView(c, { upcomingOnly: true, limit: 5 }),
-    db
-      .select({ status: schema.scheduledMessages.status, n: count() })
-      .from(schema.scheduledMessages)
-      .where(
-        and(
-          eq(schema.scheduledMessages.workspaceId, workspace.id),
-          // Keep Status broadcasts (to_phone IS NULL) out of the regular message counts.
-          isNotNull(schema.scheduledMessages.toPhone),
-        ),
-      )
-      .groupBy(schema.scheduledMessages.status),
-    db
-      .select({ status: schema.messages.status, n: count() })
-      .from(schema.messages)
-      .where(
-        and(
-          eq(schema.messages.workspaceId, workspace.id),
-          eq(schema.messages.direction, "outbound"),
-          gte(schema.messages.createdAt, monthStart),
-        ),
-      )
-      .groupBy(schema.messages.status),
-    db
-      .select({ n: count() })
-      .from(schema.messages)
-      .where(
-        and(
-          eq(schema.messages.workspaceId, workspace.id),
-          eq(schema.messages.direction, "inbound"),
-          gte(schema.messages.createdAt, monthStart),
-        ),
-      ),
+    countsPromise,
     db
       .select({
         id: schema.messages.id,
@@ -149,11 +152,20 @@ async function overviewPayload(c: AppContext) {
       .where(eq(schema.messages.workspaceId, workspace.id))
       .orderBy(desc(schema.messages.createdAt))
       .limit(8),
+    activityPromise,
   ]);
-
-  const byStatus = Object.fromEntries(statusRows.map((r) => [r.status, Number(r.n)]));
-  const outboundByStatus = Object.fromEntries(outboundRows.map((r) => [r.status, Number(r.n)]));
-  const sentCount = (outboundByStatus.sent ?? 0) + (outboundByStatus.delivered ?? 0) + (outboundByStatus.read ?? 0);
+  const stats = countRows[0];
+  const activityByDay = new Map(activityRows.map((row) => [row.day, row]));
+  const activity = activityDays.map((date) => {
+    const row = activityByDay.get(date);
+    return {
+      date,
+      sent: Number(row?.sent ?? 0),
+      delivered: Number(row?.delivered ?? 0),
+      replies: Number(row?.replies ?? 0),
+      failed: Number(row?.failed ?? 0),
+    };
+  });
 
   return {
     workspace: {
@@ -178,26 +190,48 @@ async function overviewPayload(c: AppContext) {
     counts: {
       accounts: accounts.length,
       connectedAccounts: accounts.filter((a) => a.status === "connected").length,
-      scheduled: byStatus.scheduled ?? 0,
-      processing: byStatus.processing ?? 0,
-      paused: byStatus.paused ?? 0,
+      scheduled: Number(stats?.scheduled ?? 0),
+      processing: Number(stats?.processing ?? 0),
+      paused: Number(stats?.paused ?? 0),
       upcoming: upcoming.total,
-      failed: byStatus.failed ?? 0,
-      unknown: byStatus.unknown ?? 0,
-      sentThisMonth: sentCount,
-      delivered: (outboundByStatus.delivered ?? 0) + (outboundByStatus.read ?? 0),
-      read: outboundByStatus.read ?? 0,
-      inboundThisMonth: Number(inboundRows[0]?.n ?? 0),
+      failed: Number(stats?.failed ?? 0),
+      unknown: Number(stats?.unknown ?? 0),
+      sentThisMonth: Number(stats?.sentThisMonth ?? 0),
+      delivered: Number(stats?.delivered ?? 0),
+      read: Number(stats?.read ?? 0),
+      inboundThisMonth: Number(stats?.inboundThisMonth ?? 0),
     },
     accounts,
     upcoming,
     recentMessages,
+    activity,
   };
+}
+
+const ACTIVITY_WINDOW_DAYS = 90;
+
+function dayKeyInTimeZone(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${pick("year")}-${pick("month")}-${pick("day")}`;
+}
+
+function activityDayKeys(now: Date, timeZone: string, count: number): string[] {
+  const [year, month, day] = dayKeyInTimeZone(now, timeZone).split("-").map(Number);
+  const anchor = Date.UTC(year, month - 1, day);
+  const keys: string[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    keys.push(new Date(anchor - i * 86_400_000).toISOString().slice(0, 10));
+  }
+  return keys;
 }
 
 app.use("/overview", requireAuth, requireWorkspace);
 app.get("/overview", async (c) => c.json(await overviewPayload(c)));
 
 export default app;
-void inArray;
-void sql;

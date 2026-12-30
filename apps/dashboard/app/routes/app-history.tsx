@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLoaderData, useSearchParams, type LoaderFunctionArgs } from "react-router";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -12,6 +12,7 @@ import {
 import { api, buildQuery, errorMessage, isAbort } from "~/lib/api";
 import { useDebounced } from "~/lib/hooks";
 import type { Account, MessageRow } from "~/lib/types";
+import { serverApi, ServerApiError } from "~/lib/server-api";
 import { useWorkspace } from "~/lib/workspace";
 import {
   displayPhone,
@@ -28,7 +29,6 @@ import {
   Modal,
   PageHeader,
   Select,
-  Skeleton,
   Status,
   StatusBadge,
   inputClasses,
@@ -53,48 +53,80 @@ const STATUS_OPTIONS = [
 
 const PAGE_SIZE = 50;
 
+function directionFromParam(raw: string | null): string {
+  return raw === "inbound" || raw === "outbound" ? raw : "";
+}
+
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+}: {
+  currentUrl: URL;
+  nextUrl: URL;
+}) {
+  // The direction param is also handled by the client-side filter loader; avoid
+  // issuing both a server loader request and a direct API request for it.
+  return currentUrl.pathname !== nextUrl.pathname;
+}
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const direction = directionFromParam(new URL(request.url).searchParams.get("direction"));
+  try {
+    const [accountsRes, messagesRes] = await Promise.all([
+      serverApi<{ accounts: Account[] }>(request, "/accounts").catch(() => ({ accounts: [] as Account[] })),
+      serverApi<{ messages: MessageRow[]; total: number }>(
+        request,
+        `/messages${buildQuery({ limit: PAGE_SIZE, offset: 0, direction })}`,
+      ),
+    ]);
+    return {
+      direction,
+      accounts: accountsRes.accounts,
+      messages: messagesRes.messages,
+      total: messagesRes.total,
+      error: null as string | null,
+    };
+  } catch (err) {
+    if (err instanceof ServerApiError) {
+      return {
+        direction,
+        accounts: [] as Account[],
+        messages: [] as MessageRow[],
+        total: 0,
+        error: err.message,
+      };
+    }
+    throw err;
+  }
+}
+
 export default function HistoryPage() {
   const { me } = useWorkspace();
+  const initialData = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const tz = me.workspace.timezone || "UTC";
-  const initialDirection = searchParams.get("direction");
-  const direction = initialDirection === "inbound" || initialDirection === "outbound" ? initialDirection : "";
+  const direction = directionFromParam(searchParams.get("direction"));
 
   const [search, setSearch] = React.useState("");
   const debouncedSearch = useDebounced(search, 300);
   const [status, setStatus] = React.useState("");
   const [accountId, setAccountId] = React.useState("");
-  const [accounts, setAccounts] = React.useState<Account[]>([]);
+  const [accounts, setAccounts] = React.useState<Account[]>(() => initialData.accounts);
 
-  const [rows, setRows] = React.useState<MessageRow[]>([]);
-  const [total, setTotal] = React.useState(0);
-  const [loading, setLoading] = React.useState(true);
+  const [rows, setRows] = React.useState<MessageRow[]>(() => initialData.messages);
+  const [total, setTotal] = React.useState(initialData.total);
+  const [loading, setLoading] = React.useState(false);
   const [loadingMore, setLoadingMore] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(() => initialData.error);
   const [refreshing, setRefreshing] = React.useState(false);
   const [detail, setDetail] = React.useState<MessageRow | null>(null);
   const requestRef = React.useRef(0);
 
-  React.useEffect(() => {
-    let cancelled = false;
-    api<{ accounts: Account[] }>("/accounts")
-      .then((res) => {
-        if (!cancelled) setAccounts(res.accounts);
-      })
-      .catch(() => {
-        // Account filter is a nice-to-have; ignore failures silently.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const load = React.useCallback(
-    async (mode: "initial" | "manual" | "more", signal?: AbortSignal) => {
+    async (mode: "filter" | "manual" | "more", signal?: AbortSignal) => {
       const reqId = ++requestRef.current;
-      if (mode === "initial") {
+      if (mode === "filter") {
         setLoading(true);
-        setError(null);
       } else if (mode === "manual") {
         setRefreshing(true);
       } else {
@@ -128,7 +160,7 @@ export default function HistoryPage() {
         if (mode !== "more") setError(errorMessage(err, "Couldn't load your message history."));
       } finally {
         if (reqId === requestRef.current) {
-          if (mode === "initial") setLoading(false);
+          if (mode === "filter") setLoading(false);
           if (mode === "manual") setRefreshing(false);
           if (mode === "more") setLoadingMore(false);
         }
@@ -139,11 +171,21 @@ export default function HistoryPage() {
     [direction, status, accountId, debouncedSearch],
   );
 
+  const queryKey = buildQuery({
+    limit: PAGE_SIZE,
+    direction,
+    status,
+    accountId,
+    search: debouncedSearch.trim(),
+  });
+  const loadedQueryRef = React.useRef(queryKey);
   React.useEffect(() => {
+    if (loadedQueryRef.current === queryKey) return;
+    loadedQueryRef.current = queryKey;
     const controller = new AbortController();
-    void load("initial", controller.signal);
+    void load("filter", controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [queryKey, load]);
 
   function setDirection(next: string) {
     const params = new URLSearchParams();
@@ -152,7 +194,7 @@ export default function HistoryPage() {
   }
 
   const hasFilters = !!(debouncedSearch.trim() || status || accountId || direction);
-  const filtered = !loading && !error;
+  const filtered = !error;
 
   return (
     <div className="space-y-6">
@@ -243,9 +285,14 @@ export default function HistoryPage() {
         </div>
         {filtered ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[14px] text-ink-mute">
-            <span>
-              {total.toLocaleString()} message{total === 1 ? "" : "s"}
-              {hasFilters ? " match your filters" : ""}
+            <span className="inline-flex items-center gap-1.5">
+              {loading ? <RefreshCw className="size-3.5 animate-spin" aria-hidden /> : null}
+              {loading ? "Updating…" : (
+                <>
+                  {total.toLocaleString()} message{total === 1 ? "" : "s"}
+                  {hasFilters ? " match your filters" : ""}
+                </>
+              )}
             </span>
             {hasFilters ? (
               <button
@@ -265,21 +312,8 @@ export default function HistoryPage() {
         ) : null}
       </Card>
 
-      {loading ? (
-        <Card className="divide-y divide-line-soft overflow-hidden">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex items-center gap-4 px-5 py-4">
-              <Skeleton className="size-9 shrink-0 rounded-xl" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-3.5 w-72 max-w-full" />
-              </div>
-              <Skeleton className="h-6 w-20 rounded-full" />
-            </div>
-          ))}
-        </Card>
-      ) : error ? (
-        <LoadError message={error} onRetry={() => void load("initial")} />
+      {error ? (
+        <LoadError message={error} onRetry={() => void load("filter")} />
       ) : rows.length === 0 ? (
         <Card>
           {hasFilters ? (

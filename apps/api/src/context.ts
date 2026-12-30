@@ -8,7 +8,7 @@ import type { Env } from "./env";
 import { openDb } from "./db";
 import { getSessionUser } from "./auth";
 import { resolveRequestLocation } from "./location";
-import { ensureUserWorkspace } from "./services/workspaces";
+import { ensureUserWorkspace, type MembershipWithWorkspace } from "./services/workspaces";
 import { ApiError, badRequest, forbidden, unauthorized } from "./errors";
 
 export type WorkspaceRow = typeof schema.workspaces.$inferSelect;
@@ -29,6 +29,7 @@ export interface AppVariables {
   user: AuthUser;
   workspace: WorkspaceRow;
   role: WorkspaceRole;
+  memberships: MembershipWithWorkspace[];
 }
 
 export type AppEnv = { Bindings: Env; Variables: AppVariables };
@@ -65,12 +66,13 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const session = await getSessionUser(c.env, db, c.req.raw.headers);
   if (!session) throw unauthorized();
   const user = session.user as unknown as AuthUser;
-  await ensureUserWorkspace(db, user, () =>
+  const memberships = await ensureUserWorkspace(db, user, () =>
     resolveRequestLocation(c.req.raw, null, {
       allowEgressLookup: c.env.ENVIRONMENT !== "production",
     }),
   );
   c.set("user", user);
+  c.set("memberships", memberships);
   await next();
 };
 
@@ -79,12 +81,14 @@ export const requireWorkspace: MiddlewareHandler<AppEnv> = async (c, next) => {
   const db = c.get("db");
   const user = c.get("user");
   const requested = c.req.header("x-workspace-id")?.trim();
-  const rows = await db
-    .select({ workspace: schema.workspaces, role: schema.memberships.role })
-    .from(schema.memberships)
-    .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.memberships.workspaceId))
-    .where(eq(schema.memberships.userId, user.id))
-    .orderBy(schema.memberships.createdAt);
+  const rows =
+    c.get("memberships") ??
+    (await db
+      .select({ workspace: schema.workspaces, role: schema.memberships.role })
+      .from(schema.memberships)
+      .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.memberships.workspaceId))
+      .where(eq(schema.memberships.userId, user.id))
+      .orderBy(schema.memberships.createdAt));
   if (rows.length === 0) throw new ApiError(500, "no_workspace", "Your account has no workspace yet. Please sign out and sign in again.");
   const chosen = requested ? rows.find((r) => r.workspace.id === requested) : rows[0];
   if (!chosen) throw forbidden("You do not have access to that workspace");

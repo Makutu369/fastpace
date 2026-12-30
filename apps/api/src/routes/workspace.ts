@@ -74,38 +74,40 @@ app.patch("/", ownerAdmin, async (c) => {
 app.get("/members", async (c) => {
   const db = c.var.db;
   const workspaceId = c.var.workspace.id;
-  const members = await db
-    .select({
-      id: schema.memberships.id,
-      userId: schema.memberships.userId,
-      role: schema.memberships.role,
-      createdAt: schema.memberships.createdAt,
-      name: schema.user.name,
-      email: schema.user.email,
-      image: schema.user.image,
-    })
-    .from(schema.memberships)
-    .innerJoin(schema.user, eq(schema.user.id, schema.memberships.userId))
-    .where(eq(schema.memberships.workspaceId, workspaceId))
-    .orderBy(schema.memberships.createdAt);
-  const pendingInvites = await db
-    .select({
-      id: schema.invites.id,
-      email: schema.invites.email,
-      role: schema.invites.role,
-      token: schema.invites.token,
-      expiresAt: schema.invites.expiresAt,
-      createdAt: schema.invites.createdAt,
-    })
-    .from(schema.invites)
-    .where(
-      and(
-        eq(schema.invites.workspaceId, workspaceId),
-        isNull(schema.invites.acceptedAt),
-        gt(schema.invites.expiresAt, new Date()),
-      ),
-    )
-    .orderBy(desc(schema.invites.createdAt));
+  const [members, pendingInvites] = await Promise.all([
+    db
+      .select({
+        id: schema.memberships.id,
+        userId: schema.memberships.userId,
+        role: schema.memberships.role,
+        createdAt: schema.memberships.createdAt,
+        name: schema.user.name,
+        email: schema.user.email,
+        image: schema.user.image,
+      })
+      .from(schema.memberships)
+      .innerJoin(schema.user, eq(schema.user.id, schema.memberships.userId))
+      .where(eq(schema.memberships.workspaceId, workspaceId))
+      .orderBy(schema.memberships.createdAt),
+    db
+      .select({
+        id: schema.invites.id,
+        email: schema.invites.email,
+        role: schema.invites.role,
+        token: schema.invites.token,
+        expiresAt: schema.invites.expiresAt,
+        createdAt: schema.invites.createdAt,
+      })
+      .from(schema.invites)
+      .where(
+        and(
+          eq(schema.invites.workspaceId, workspaceId),
+          isNull(schema.invites.acceptedAt),
+          gt(schema.invites.expiresAt, new Date()),
+        ),
+      )
+      .orderBy(desc(schema.invites.createdAt)),
+  ]);
   const baseUrl = (c.env.BETTER_AUTH_URL || c.env.APP_URL || "http://localhost:5173").replace(/\/$/, "");
   return c.json({
     members,

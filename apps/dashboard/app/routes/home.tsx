@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router";
+import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   CalendarClock,
   Check,
@@ -27,7 +27,25 @@ import {
   TeamFeatureCard,
 } from "~/components/feature-showcase";
 import { buttonClasses } from "~/components/ui";
+import type { Plan } from "~/lib/types";
+import { serverApi, ServerApiError } from "~/lib/server-api";
 import { cn } from "~/lib/utils";
+
+export function headers() {
+  return {
+    "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+  };
+}
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  try {
+    const { plans } = await serverApi<{ plans: Plan[] }>(request, "/plans", { workspaceId: null });
+    return { plans };
+  } catch (err) {
+    if (err instanceof ServerApiError) return { plans: null };
+    throw err;
+  }
+}
 
 export function meta() {
   return [
@@ -41,6 +59,7 @@ export function meta() {
 }
 
 export default function HomePage() {
+  const { plans } = useLoaderData<typeof loader>();
   const [showcaseMode, setShowcaseMode] = React.useState<"queue" | "timeline">("queue");
 
   return (
@@ -292,7 +311,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <PricingSection />
+      <PricingSection initialPlans={plans} />
       <FaqSection />
 
       {/* --------------------------------------------------------- Final CTA */}

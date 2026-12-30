@@ -1,4 +1,4 @@
-import { and, count, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, sql } from "drizzle-orm";
 import {
   DEFAULT_TIMEZONE,
   getMonthRangeUtc,
@@ -71,34 +71,45 @@ export async function getWorkspaceUsage(
   now = new Date(),
 ): Promise<WorkspaceUsage> {
   const { start, end } = getMonthRangeUtc(workspace.timezone || DEFAULT_TIMEZONE, now);
-  const [counterRows, pendingRows, accountRows, contactRows] = await Promise.all([
-    db
-      .select({ messagesSent: schema.usageCounters.messagesSent })
-      .from(schema.usageCounters)
-      .where(and(eq(schema.usageCounters.workspaceId, workspace.id), eq(schema.usageCounters.periodStart, start)))
-      .limit(1),
-    db
-      .select({ n: count() })
-      .from(schema.scheduledMessages)
-      .where(
-        and(
-          eq(schema.scheduledMessages.workspaceId, workspace.id),
-          inArray(schema.scheduledMessages.status, ["scheduled", "processing", "paused"]),
-        ),
-      ),
-    db
-      .select({ n: count() })
-      .from(schema.whatsappAccounts)
-      .where(and(eq(schema.whatsappAccounts.workspaceId, workspace.id), isNull(schema.whatsappAccounts.archivedAt))),
-    db.select({ n: count() }).from(schema.contacts).where(eq(schema.contacts.workspaceId, workspace.id)),
-  ]);
+  // One round-trip instead of four: on serverless databases every extra query
+  // adds real latency to authenticated SSR requests.
+  const [row] = await db
+    .select({
+      messagesSent: sql<number>`coalesce((
+        select ${schema.usageCounters.messagesSent}
+        from ${schema.usageCounters}
+        where ${schema.usageCounters.workspaceId} = ${workspace.id}
+          and ${schema.usageCounters.periodStart} = ${start}
+        limit 1
+      ), 0)`,
+      pendingScheduled: sql<number>`(
+        select count(*)
+        from ${schema.scheduledMessages}
+        where ${schema.scheduledMessages.workspaceId} = ${workspace.id}
+          and ${schema.scheduledMessages.status} in ('scheduled', 'processing', 'paused')
+      )`,
+      accounts: sql<number>`(
+        select count(*)
+        from ${schema.whatsappAccounts}
+        where ${schema.whatsappAccounts.workspaceId} = ${workspace.id}
+          and ${schema.whatsappAccounts.archivedAt} is null
+      )`,
+      contacts: sql<number>`(
+        select count(*)
+        from ${schema.contacts}
+        where ${schema.contacts.workspaceId} = ${workspace.id}
+      )`,
+    })
+    .from(schema.workspaces)
+    .where(eq(schema.workspaces.id, workspace.id))
+    .limit(1);
   return {
     periodStart: start.toISOString(),
     periodEnd: end.toISOString(),
-    messagesSent: counterRows[0]?.messagesSent ?? 0,
-    pendingScheduled: Number(pendingRows[0]?.n ?? 0),
-    accounts: Number(accountRows[0]?.n ?? 0),
-    contacts: Number(contactRows[0]?.n ?? 0),
+    messagesSent: Number(row?.messagesSent ?? 0),
+    pendingScheduled: Number(row?.pendingScheduled ?? 0),
+    accounts: Number(row?.accounts ?? 0),
+    contacts: Number(row?.contacts ?? 0),
   };
 }
 

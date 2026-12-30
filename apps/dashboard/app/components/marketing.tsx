@@ -53,12 +53,14 @@ export function MarketingNav({ variant = "home" }: { variant?: "home" | "pricing
         <div className="flex items-center gap-2.5">
           <Link
             to="/login"
+            prefetch="intent"
             className={buttonClasses({ variant: "secondary", size: "sm", className: "h-11 px-5 text-[15.5px]" })}
           >
             Log In
           </Link>
           <Link
             to="/signup"
+            prefetch="intent"
             className={buttonClasses({ variant: "primary", size: "sm", className: "group h-11 px-5.5 text-[15.5px]" })}
           >
             Start for $0
@@ -154,9 +156,17 @@ export function PlanCard({
   );
 }
 
-export function PricingSection({ compact = false }: { compact?: boolean }) {
-  const [plans, setPlans] = React.useState<Plan[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+export function PricingSection({
+  compact = false,
+  initialPlans = null,
+}: {
+  compact?: boolean;
+  initialPlans?: Plan[] | null;
+}) {
+  const [plans, setPlans] = React.useState<Plan[] | null>(() => initialPlans);
+  const [error, setError] = React.useState<string | null>(() =>
+    initialPlans ? null : "We couldn't load the plans right now.",
+  );
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -167,10 +177,6 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
       setError(errorMessage(err, "We couldn't load the plans right now."));
     }
   }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
 
   return (
     <section

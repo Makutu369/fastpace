@@ -87,39 +87,50 @@ export async function provisionWorkspaceForUser(
  * existed). Location is only set at creation time, except workspaces still on
  * the old untouched NG/Africa/Lagos defaults, which are corrected once.
  */
+export interface MembershipWithWorkspace {
+  workspace: typeof schema.workspaces.$inferSelect;
+  role: string;
+}
+
 export async function ensureUserWorkspace(
   db: Database,
   user: { id: string; name?: string | null; email: string },
   resolveLocation?: () => Promise<RequestLocation | null>,
-): Promise<void> {
-  const rows = await db
-    .select({
-      workspaceId: schema.memberships.workspaceId,
-      timezone: schema.workspaces.timezone,
-      country: schema.workspaces.country,
-    })
-    .from(schema.memberships)
-    .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.memberships.workspaceId))
-    .where(eq(schema.memberships.userId, user.id))
-    .limit(1);
+): Promise<MembershipWithWorkspace[]> {
+  const loadMemberships = () =>
+    db
+      .select({ workspace: schema.workspaces, role: schema.memberships.role })
+      .from(schema.memberships)
+      .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.memberships.workspaceId))
+      .where(eq(schema.memberships.userId, user.id))
+      .orderBy(schema.memberships.createdAt);
+
+  let rows = await loadMemberships();
   const existing = rows[0];
   if (!existing) {
     await provisionWorkspaceForUser(db, user, resolveLocation ? await resolveLocation() : null);
-    return;
+    return loadMemberships();
   }
 
-  const isLegacyDefault = existing.country === "NG" && existing.timezone === "Africa/Lagos";
-  if (!isLegacyDefault || !resolveLocation) return;
+  const isLegacyDefault = existing.workspace.country === "NG" && existing.workspace.timezone === "Africa/Lagos";
+  if (!isLegacyDefault || !resolveLocation) return rows;
 
   const detectedLocation = await resolveLocation();
-  if (!detectedLocation || (!detectedLocation.country && !detectedLocation.timezone)) return;
+  if (!detectedLocation || (!detectedLocation.country && !detectedLocation.timezone)) return rows;
   const detected = resolveWorkspaceLocation(detectedLocation);
-  if (detected.country === existing.country && detected.timezone === existing.timezone) return;
+  if (detected.country === existing.workspace.country && detected.timezone === existing.workspace.timezone) return rows;
 
+  const updatedAt = new Date();
   await db
     .update(schema.workspaces)
-    .set({ country: detected.country, timezone: detected.timezone, updatedAt: new Date() })
-    .where(eq(schema.workspaces.id, existing.workspaceId));
+    .set({ country: detected.country, timezone: detected.timezone, updatedAt })
+    .where(eq(schema.workspaces.id, existing.workspace.id));
+  rows = rows.map((row) =>
+    row.workspace.id === existing.workspace.id
+      ? { ...row, workspace: { ...row.workspace, country: detected.country, timezone: detected.timezone, updatedAt } }
+      : row,
+  );
+  return rows;
 }
 
 export async function getMembership(db: Database, workspaceId: string, userId: string) {

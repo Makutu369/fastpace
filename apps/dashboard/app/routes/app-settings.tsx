@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   Activity,
   Check,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { api, errorMessage } from "~/lib/api";
 import type { AuditEntry, Member, MembersResponse, PendingInvite } from "~/lib/types";
+import { serverApi, serverLoadMe, ServerApiError } from "~/lib/server-api";
 import { useWorkspace } from "~/lib/workspace";
 import {
   COMMON_TIMEZONES,
@@ -39,12 +41,42 @@ import {
   Input,
   PageHeader,
   Select,
-  Skeleton,
   Status,
 } from "~/components/ui";
 import { LoadError } from "~/components/app-bits";
 import { useToast } from "~/components/Toast";
 import { cn, isEmail } from "~/lib/utils";
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  // Start the team request immediately. The audit log is admin-only, so wait
+  // for the role from `/me` (which shares the layout's in-flight request) and
+  // skip the audit call entirely for members.
+  const teamPromise = serverApi<MembersResponse>(request, "/workspace/members").then(
+    (team) => ({ team, error: null as string | null }),
+    (err: unknown) => {
+      if (err instanceof ServerApiError) return { team: null, error: err.message };
+      throw err;
+    },
+  );
+  const auditPromise = serverLoadMe(request).then((me) => {
+    const canManage = me?.role === "owner" || me?.role === "admin";
+    if (!canManage) return { audit: [] as AuditEntry[], error: null as string | null };
+    return serverApi<{ entries: AuditEntry[] }>(request, "/workspace/audit?limit=50").then(
+      (res) => ({ audit: res.entries, error: null as string | null }),
+      (err: unknown) => {
+        if (err instanceof ServerApiError) return { audit: null, error: err.message };
+        throw err;
+      },
+    );
+  });
+  const [teamResult, auditResult] = await Promise.all([teamPromise, auditPromise]);
+  return {
+    team: teamResult.team,
+    teamError: teamResult.error,
+    audit: auditResult.audit,
+    auditError: auditResult.error,
+  };
+}
 
 export function meta() {
   return [{ title: "Settings — Fastpace" }];
@@ -81,6 +113,7 @@ function metadataSummary(metadata: Record<string, unknown> | null | undefined): 
 }
 
 export default function SettingsPage() {
+  const initialData = useLoaderData<typeof loader>();
   const { me, refresh } = useWorkspace();
   const toast = useToast();
   const tz = me.workspace.timezone || "UTC";
@@ -88,10 +121,12 @@ export default function SettingsPage() {
   const isOwner = me.role === "owner";
 
   // Workspace details
-  const [theme, setTheme] = React.useState<"dark" | "light">(() => {
-    if (typeof window === "undefined") return "dark";
-    return window.localStorage.getItem("fastpace-theme") === "light" ? "light" : "dark";
-  });
+  // Start from the server-safe default so hydration matches, then read the
+  // saved preference after mount.
+  const [theme, setTheme] = React.useState<"dark" | "light">("dark");
+  React.useEffect(() => {
+    if (window.localStorage.getItem("fastpace-theme") === "light") setTheme("light");
+  }, []);
   const applyTheme = (next: "dark" | "light") => {
     setTheme(next);
     document.documentElement.setAttribute("data-theme", next);
@@ -139,16 +174,11 @@ export default function SettingsPage() {
   }
 
   // Members & invites
-  const [team, setTeam] = React.useState<MembersResponse | null>(null);
-  const [teamError, setTeamError] = React.useState<string | null>(null);
-  const [teamLoading, setTeamLoading] = React.useState(true);
+  const [team, setTeam] = React.useState<MembersResponse | null>(() => initialData.team);
+  const [teamError, setTeamError] = React.useState<string | null>(() => initialData.teamError);
   const [teamRefreshing, setTeamRefreshing] = React.useState(false);
 
-  const loadTeam = React.useCallback(async (mode: "initial" | "silent" | "manual" = "initial") => {
-    if (mode === "initial") {
-      setTeamLoading(true);
-      setTeamError(null);
-    }
+  const loadTeam = React.useCallback(async (mode: "silent" | "manual" = "silent") => {
     if (mode === "manual") setTeamRefreshing(true);
     try {
       const res = await api<MembersResponse>("/workspace/members");
@@ -157,14 +187,9 @@ export default function SettingsPage() {
     } catch (err) {
       if (mode !== "silent") setTeamError(errorMessage(err, "Couldn't load your team."));
     } finally {
-      if (mode === "initial") setTeamLoading(false);
       if (mode === "manual") setTeamRefreshing(false);
     }
   }, []);
-
-  React.useEffect(() => {
-    void loadTeam("initial");
-  }, [loadTeam]);
 
   // Invite form
   const [inviteEmail, setInviteEmail] = React.useState("");
@@ -267,13 +292,12 @@ export default function SettingsPage() {
   }
 
   // Audit log
-  const [audit, setAudit] = React.useState<AuditEntry[] | null>(null);
-  const [auditError, setAuditError] = React.useState<string | null>(null);
+  const [audit, setAudit] = React.useState<AuditEntry[] | null>(() => initialData.audit);
+  const [auditError, setAuditError] = React.useState<string | null>(() => initialData.auditError);
   const [auditRefreshing, setAuditRefreshing] = React.useState(false);
 
   const loadAudit = React.useCallback(async (mode: "initial" | "manual" = "initial") => {
     if (!canManage) return;
-    if (mode === "initial") setAuditError(null);
     if (mode === "manual") setAuditRefreshing(true);
     try {
       const res = await api<{ entries: AuditEntry[] }>("/workspace/audit?limit=50");
@@ -285,10 +309,6 @@ export default function SettingsPage() {
       if (mode === "manual") setAuditRefreshing(false);
     }
   }, [canManage]);
-
-  React.useEffect(() => {
-    void loadAudit("initial");
-  }, [loadAudit]);
 
   const memberCount = team?.members.length ?? 0;
 
@@ -453,22 +473,9 @@ export default function SettingsPage() {
           }
         />
 
-        {teamLoading ? (
-          <div className="space-y-3 border-t border-line-soft px-5 py-5 sm:px-6">
-            {[0, 1].map((i) => (
-              <div key={i} className="flex items-center gap-3">
-                <Skeleton className="size-9 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-40" />
-                  <Skeleton className="h-3.5 w-56" />
-                </div>
-                <Skeleton className="h-8 w-24" />
-              </div>
-            ))}
-          </div>
-        ) : teamError && !team ? (
+        {teamError && !team ? (
           <div className="border-t border-line-soft">
-            <LoadError message={teamError} onRetry={() => void loadTeam("initial")} className="border-0 shadow-none" />
+            <LoadError message={teamError} onRetry={() => void loadTeam("manual")} className="border-0 shadow-none" />
           </div>
         ) : team ? (
           <>
@@ -645,21 +652,9 @@ export default function SettingsPage() {
           />
           {auditError && !audit ? (
             <div className="border-t border-line-soft">
-              <LoadError message={auditError} onRetry={() => void loadAudit("initial")} className="border-0 shadow-none" />
+              <LoadError message={auditError} onRetry={() => void loadAudit("manual")} className="border-0 shadow-none" />
             </div>
-          ) : !audit ? (
-            <div className="space-y-3 border-t border-line-soft px-5 py-5 sm:px-6">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="flex items-center gap-3">
-                  <Skeleton className="size-8 rounded-lg" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-48" />
-                    <Skeleton className="h-3 w-72 max-w-full" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : audit.length === 0 ? (
+          ) : !audit ? null : audit.length === 0 ? (
             <div className="border-t border-line-soft px-5 py-10 text-center sm:px-6">
               <span className="mx-auto flex size-10 items-center justify-center rounded-xl bg-paper text-ink-mute">
                 <Activity className="size-4.5" />

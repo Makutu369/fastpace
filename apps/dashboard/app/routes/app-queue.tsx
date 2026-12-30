@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLoaderData, useSearchParams, type LoaderFunctionArgs } from "react-router";
 import {
   AlertTriangle,
   CalendarClock,
@@ -15,6 +15,7 @@ import {
 import { api, buildQuery, errorMessage, isAbort } from "~/lib/api";
 import { useInterval } from "~/lib/hooks";
 import type { ScheduledItem } from "~/lib/types";
+import { serverApi, ServerApiError } from "~/lib/server-api";
 import { useWorkspace } from "~/lib/workspace";
 import {
   displayPhone,
@@ -33,7 +34,6 @@ import {
   EmptyState,
   Modal,
   PageHeader,
-  Skeleton,
   StatusBadge,
   buttonClasses,
 } from "~/components/ui";
@@ -55,6 +55,22 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
+function tabFromParam(raw: string | null): TabKey {
+  return TABS.some((t) => t.key === raw) ? (raw as TabKey) : "upcoming";
+}
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const tab = tabFromParam(new URL(request.url).searchParams.get("tab"));
+  try {
+    const query = buildQuery({ ...paramsForTab(tab), limit: 100 });
+    const res = await serverApi<{ items: ScheduledItem[]; total: number }>(request, `/scheduled${query}`);
+    return { tab, items: res.items, total: res.total, error: null as string | null };
+  } catch (err) {
+    if (err instanceof ServerApiError) return { tab, items: [] as ScheduledItem[], total: 0, error: err.message };
+    throw err;
+  }
+}
+
 function paramsForTab(tab: TabKey) {
   switch (tab) {
     case "upcoming":
@@ -68,6 +84,19 @@ function paramsForTab(tab: TabKey) {
     default:
       return {};
   }
+}
+
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+}: {
+  currentUrl: URL;
+  nextUrl: URL;
+}) {
+  // Only a tab change needs a new queue query. Highlight-only URL changes are
+  // handled in the client (scroll + fetch the single highlighted message).
+  if (currentUrl.pathname !== nextUrl.pathname) return true;
+  return tabFromParam(currentUrl.searchParams.get("tab")) !== tabFromParam(nextUrl.searchParams.get("tab"));
 }
 
 function emptyCopy(tab: TabKey): { title: string; description: string } {
@@ -143,16 +172,15 @@ function rowNote(item: ScheduledItem): { tone: "danger" | "warn" | "muted"; text
 export default function QueuePage() {
   const { me, refresh } = useWorkspace();
   const toast = useToast();
+  const initialData = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const rawTab = searchParams.get("tab");
-  const tab: TabKey = TABS.some((t) => t.key === rawTab) ? (rawTab as TabKey) : "upcoming";
+  const tab = tabFromParam(searchParams.get("tab"));
   const highlight = searchParams.get("highlight");
   const tz = me.workspace.timezone || "UTC";
 
-  const [items, setItems] = React.useState<ScheduledItem[]>([]);
-  const [total, setTotal] = React.useState(0);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
+  const [items, setItems] = React.useState<ScheduledItem[]>(() => initialData.items);
+  const [total, setTotal] = React.useState(initialData.total);
+  const [error, setError] = React.useState<string | null>(() => initialData.error);
   const [refreshing, setRefreshing] = React.useState(false);
   const [detail, setDetail] = React.useState<ScheduledItem | null>(null);
   const [busy, setBusy] = React.useState<{ id: string; action: "send" | "cancel" | "retry" } | null>(null);
@@ -161,12 +189,8 @@ export default function QueuePage() {
   const tabRef = React.useRef(tab);
   tabRef.current = tab;
 
-  const load = React.useCallback(async (mode: "initial" | "silent" | "manual", signal?: AbortSignal) => {
+  const load = React.useCallback(async (mode: "retry" | "silent" | "manual", signal?: AbortSignal) => {
     const activeTab = tabRef.current;
-    if (mode === "initial") {
-      setLoading(true);
-      setError(null);
-    }
     if (mode === "manual") setRefreshing(true);
     try {
       const query = buildQuery({ ...paramsForTab(activeTab), limit: 100 });
@@ -179,17 +203,20 @@ export default function QueuePage() {
       if (isAbort(err)) return;
       if (mode !== "silent") setError(errorMessage(err, "Couldn't load your queue."));
     } finally {
-      if (mode === "initial") setLoading(false);
       if (mode === "manual") setRefreshing(false);
     }
   }, []);
 
+  // Route loader data drives the initial SSR render and tab changes.
   React.useEffect(() => {
-    const controller = new AbortController();
+    setItems(initialData.items);
+    setTotal(initialData.total);
+    setError(initialData.error);
+  }, [initialData]);
+
+  React.useEffect(() => {
     setDetail((prev) => (prev && tab === "all" ? prev : null));
-    void load("initial", controller.signal);
-    return () => controller.abort();
-  }, [tab, load]);
+  }, [tab]);
 
   useInterval(() => {
     if (!busy && !confirmCancel && !detail) void load("silent");
@@ -197,16 +224,16 @@ export default function QueuePage() {
 
   // Scroll the highlighted row into view.
   React.useEffect(() => {
-    if (!highlight || loading) return;
+    if (!highlight) return;
     const t = window.setTimeout(() => {
       document.getElementById(`item-${highlight}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 180);
     return () => window.clearTimeout(t);
-  }, [highlight, loading, items]);
+  }, [highlight, items]);
 
   // If the highlighted message isn't in the current list, fetch it and open its details.
   React.useEffect(() => {
-    if (!highlight || loading) return;
+    if (!highlight) return;
     if (items.some((i) => i.id === highlight)) return;
     if (missingChecked.current === highlight) return;
     missingChecked.current = highlight;
@@ -215,9 +242,10 @@ export default function QueuePage() {
       .catch(() => {
         // Message may belong to another workspace or no longer exist; stay on the list.
       });
-  }, [highlight, loading, items]);
+  }, [highlight, items]);
 
   function selectTab(next: TabKey) {
+    if (next === tab) return;
     const params = new URLSearchParams();
     if (next !== "upcoming") params.set("tab", next);
     setSearchParams(params, { replace: true });
@@ -310,7 +338,7 @@ export default function QueuePage() {
             );
           })}
         </div>
-        {!loading && !error ? (
+        {!error ? (
           <span className="text-[14.5px] text-ink-mute">
             {total.toLocaleString()} message{total === 1 ? "" : "s"}
             {total > items.length ? ` · showing latest ${items.length}` : ""}
@@ -333,21 +361,8 @@ export default function QueuePage() {
         </Alert>
       ) : null}
 
-      {loading ? (
-        <Card className="space-y-3 p-5">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-4">
-              <Skeleton className="h-12 w-20" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-3.5 w-72 max-w-full" />
-              </div>
-              <Skeleton className="h-6 w-20 rounded-full" />
-            </div>
-          ))}
-        </Card>
-      ) : error ? (
-        <LoadError message={error} onRetry={() => void load("initial")} />
+      {error ? (
+        <LoadError message={error} onRetry={() => void load("retry")} />
       ) : items.length === 0 ? (
         <Card>
           <EmptyState

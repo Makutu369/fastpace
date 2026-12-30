@@ -26,9 +26,20 @@ type State =
   | { status: "error"; message: string }
   | { status: "ready"; me: MeResponse };
 
-export function WorkspaceProvider({ children, onUnauthorized }: { children: React.ReactNode; onUnauthorized?: () => void }) {
-  const [state, setState] = React.useState<State>({ status: "loading" });
+export function WorkspaceProvider({
+  children,
+  initialMe,
+  onUnauthorized,
+}: {
+  children: React.ReactNode;
+  initialMe?: MeResponse;
+  onUnauthorized?: () => void;
+}) {
+  const [state, setState] = React.useState<State>(() =>
+    initialMe ? { status: "ready", me: initialMe } : { status: "loading" },
+  );
   const [refreshing, setRefreshing] = React.useState(false);
+  const didInit = React.useRef(false);
 
   const load = React.useCallback(
     async (mode: "initial" | "refresh" = "refresh", workspaceId?: string | null) => {
@@ -55,8 +66,15 @@ export function WorkspaceProvider({ children, onUnauthorized }: { children: Reac
   );
 
   React.useEffect(() => {
+    if (didInit.current) return;
+    didInit.current = true;
+    if (initialMe) {
+      // Keep localStorage and the SSR workspace cookie aligned with the server-resolved workspace.
+      storeWorkspaceId(initialMe.activeWorkspaceId);
+      return;
+    }
     void load("initial");
-  }, [load]);
+  }, [initialMe, load]);
 
   const refresh = React.useCallback(async () => {
     await load("refresh");
