@@ -263,7 +263,7 @@ export default function ContactsPage() {
 
       {/* Directory switcher: Saved / WhatsApp contacts / Groups */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-0.5 rounded-full bg-white/[0.06] p-1" role="tablist" aria-label="Directory">
+        <div className="inline-flex items-center gap-0.5 rounded-full bg-ink/[0.06] p-1" role="tablist" aria-label="Directory">
           {(
             [
               { id: "saved", label: "Saved contacts" },
@@ -278,9 +278,9 @@ export default function ContactsPage() {
               aria-selected={directoryTab === t.id}
               onClick={() => setDirectoryTab(t.id)}
               className={cn(
-                "rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition",
+                "rounded-full px-3.5 py-1.5 text-[13px] font-medium transition",
                 directoryTab === t.id
-                  ? "bg-surface-raised text-white shadow-xs ring-1 ring-white/[0.08]"
+                  ? "bg-surface-raised text-ink shadow-xs ring-1 ring-ink/[0.08]"
                   : "text-ink-mute hover:text-ink-soft",
               )}
             >
@@ -312,7 +312,7 @@ export default function ContactsPage() {
               title="No WhatsApp number connected"
               description="Connect a WhatsApp number first to browse your contacts and groups."
               action={
-                <Link to="/app/accounts" className="inline-flex h-9 items-center rounded-full bg-white px-3.5 text-[13.5px] font-semibold text-[#0e0e0e]">
+                <Link to="/app/accounts" className="inline-flex h-9 items-center rounded-full bg-ink px-3.5 text-[13px] font-semibold text-surface">
                   Connect number
                 </Link>
               }
@@ -347,17 +347,17 @@ export default function ContactsPage() {
                   const subtitle = isLid ? "Private WhatsApp ID" : displayPhone(`+${rawPhone}`);
                   const sendTo = isLid ? wc.id : `+${rawPhone}`;
                   return (
-                    <div key={wc.id} className="flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-white/[0.02]">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-white">
+                    <div key={wc.id} className="flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-ink/[0.02]">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-ink">
                         {initials(label)}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[14px] font-medium text-white">{label}</div>
+                        <div className="truncate text-[14px] font-medium text-ink">{label}</div>
                         <div className="truncate font-mono text-[12px] text-ink-mute">{subtitle}</div>
                       </div>
                       <Link
                         to={`/app/schedule?to=${encodeURIComponent(sendTo)}&name=${encodeURIComponent(label)}&accountId=${encodeURIComponent(selectedAccountId)}`}
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12.5px] font-medium text-white transition hover:bg-surface-raised"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12.5px] font-medium text-ink transition hover:bg-surface-raised"
                       >
                         <MessageSquareText className="size-3.5" /> Message
                       </Link>
@@ -380,19 +380,19 @@ export default function ContactsPage() {
           ) : (
             <div className="divide-y divide-line-soft">
               {waGroups.map((g) => (
-                <div key={g.id} className="flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-white/[0.02]">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-white">
+                <div key={g.id} className="flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-ink/[0.02]">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-ink">
                     {initials(g.subject || "G")}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px] font-medium text-white">{g.subject}</div>
+                    <div className="truncate text-[14px] font-medium text-ink">{g.subject}</div>
                     <div className="truncate text-[12px] text-ink-mute">
                       {g.participantCount ? `${g.participantCount} members` : g.desc || g.id}
                     </div>
                   </div>
                   <Link
                     to={`/app/schedule?to=${encodeURIComponent(g.id)}&name=${encodeURIComponent(g.subject)}&accountId=${encodeURIComponent(selectedAccountId)}`}
-                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12.5px] font-medium text-white transition hover:bg-surface-raised"
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12.5px] font-medium text-ink transition hover:bg-surface-raised"
                   >
                     <MessageSquareText className="size-3.5" /> Message group
                   </Link>
@@ -413,7 +413,7 @@ export default function ContactsPage() {
           action={
             <Link
               to="/app/billing"
-              className="inline-flex h-8 items-center justify-center rounded-full border border-warn/30 bg-white/[0.06] px-3.5 text-[15px] font-semibold text-[#fde68a] transition hover:bg-white/[0.12] hover:text-white"
+              className="inline-flex h-8 items-center justify-center rounded-full border border-warn/30 bg-ink/[0.06] px-3.5 text-[15px] font-semibold text-warn transition hover:bg-ink/[0.12] hover:text-ink"
             >
               View plans
             </Link>
@@ -446,15 +446,15 @@ export default function ContactsPage() {
               </button>
             ) : null}
           </div>
-          <div className="flex h-11 items-center rounded-full border border-white/10 bg-white/[0.04] p-1" role="group" aria-label="Filter contacts">
+          <div className="flex h-11 items-center rounded-full border border-ink/10 bg-ink/[0.04] p-1" role="group" aria-label="Filter contacts">
             {FILTERS.map((f) => (
               <button
                 key={f.key}
                 type="button"
                 onClick={() => setFilter(f.key)}
                 className={cn(
-                  "inline-flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-semibold transition",
-                  filter === f.key ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
+                  "inline-flex h-9 items-center rounded-full px-3.5 text-sm font-semibold transition",
+                  filter === f.key ? "bg-brand text-white" : "text-ink-mute hover:text-ink",
                 )}
               >
                 {f.label}
@@ -527,8 +527,8 @@ export default function ContactsPage() {
                 <div className="flex min-w-0 flex-1 items-center gap-3.5">
                   <span
                     className={cn(
-                      "flex size-10 shrink-0 items-center justify-center rounded-full text-[14.5px] font-bold",
-                      c.optedOut ? "bg-white/[0.06] text-ink-mute" : "bg-white/10 text-ink-soft",
+                      "flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                      c.optedOut ? "bg-ink/[0.06] text-ink-mute" : "bg-ink/10 text-ink-soft",
                     )}
                   >
                     {initials(c.name || c.phone)}
@@ -548,7 +548,7 @@ export default function ContactsPage() {
                       {c.consentSource ? <span className="truncate">· Consent: {c.consentSource}</span> : null}
                     </div>
                     {c.optedOut ? (
-                      <div className="mt-1 text-[13.5px] text-danger/90">
+                      <div className="mt-1 text-[13px] text-danger/90">
                         {c.optOutReason || "Opted out"}
                         {c.optedOutAt ? ` · ${formatDateShort(c.optedOutAt)}` : ""}
                       </div>
@@ -591,7 +591,7 @@ export default function ContactsPage() {
                     type="button"
                     onClick={() => setEditing(c)}
                     aria-label={`Edit ${c.name || c.phone}`}
-                    className="inline-flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-ink"
+                    className="inline-flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-ink/[0.08] hover:text-ink"
                   >
                     <Pencil className="size-3.5" />
                   </button>
@@ -868,7 +868,7 @@ function ContactFormModal({
           />
         </Field>
         {formError ? (
-          <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] font-medium text-[#fecaca]" role="alert">
+          <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger" role="alert">
             {formError}
           </div>
         ) : null}

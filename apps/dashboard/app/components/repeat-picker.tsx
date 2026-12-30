@@ -203,12 +203,12 @@ export function RepeatPicker({
   return (
     <div className={cn("rounded-2xl border p-3.5", light ? "border-line-soft bg-paper" : "border-line-soft bg-paper-deep/60")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className={cn("flex items-center gap-2 text-[13px] font-medium", light ? "text-ink" : "text-white")}>
+        <div className={cn("flex items-center gap-2 text-[13px] font-medium", light ? "text-ink" : "text-ink")}>
           <Repeat className="size-3.5 text-ink-mute" aria-hidden="true" />
           <span>Repeat</span>
         </div>
         <div
-          className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-white/[0.06] p-1"
+          className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-ink/[0.06] p-1"
           role="group"
           aria-label="Repeat frequency"
         >
@@ -222,7 +222,7 @@ export function RepeatPicker({
                 aria-pressed={active}
                 className={cn(
                   "shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition focus-visible:outline-2 focus-visible:outline-brand-bright",
-                  active ? "bg-surface-raised text-white" : "text-ink-mute hover:text-ink-soft",
+                  active ? "bg-surface-raised text-ink" : "text-ink-mute hover:text-ink-soft",
                 )}
               >
                 {item.label}
@@ -257,8 +257,8 @@ export function RepeatPicker({
                       className={cn(
                         "flex size-7 items-center justify-center rounded-full text-[11.5px] font-semibold transition",
                         active
-                          ? "bg-white text-[#0e0e0e]"
-                          : "bg-surface text-ink-mute hover:bg-surface-raised hover:text-white",
+                          ? "bg-brand text-white"
+                          : "bg-surface text-ink-mute hover:bg-surface-raised hover:text-ink",
                       )}
                     >
                       {label}
@@ -278,7 +278,7 @@ export function RepeatPicker({
                   <button
                     type="button"
                     onClick={() => setAdding(true)}
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-ink-soft transition hover:bg-white/[0.07] hover:text-white"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-ink-soft transition hover:bg-ink/[0.07] hover:text-ink"
                   >
                     <Plus className="size-3.5" aria-hidden="true" /> Add time
                   </button>
@@ -287,7 +287,7 @@ export function RepeatPicker({
 
               <div className="flex flex-wrap items-center gap-1.5">
                 {startDate ? (
-                  <span className="inline-flex h-7 items-center gap-1 rounded-full bg-white/90 px-2.5 font-mono text-[11.5px] font-semibold tabular text-[#0e0e0e]">
+                  <span className="inline-flex h-7 items-center gap-1 rounded-full bg-ink/90 px-2.5 font-mono text-[11.5px] font-semibold tabular text-surface">
                     <Clock3 className="size-3" aria-hidden="true" />
                     {timeLabel(startDate.getUTCHours() * 60 + startDate.getUTCMinutes())}
                   </span>
@@ -302,7 +302,7 @@ export function RepeatPicker({
                       type="button"
                       aria-label={`Remove ${timeLabel(m)}`}
                       onClick={() => update({ times: times.filter((t) => t !== m) })}
-                      className="rounded-full p-0.5 text-ink-mute transition hover:bg-white/10 hover:text-white"
+                      className="rounded-full p-0.5 text-ink-mute transition hover:bg-ink/10 hover:text-ink"
                     >
                       <X className="size-3" aria-hidden="true" />
                     </button>
@@ -324,12 +324,12 @@ export function RepeatPicker({
                         if (e.key === "Escape") setAdding(false);
                       }}
                       aria-label="Additional send time"
-                      className="h-7 rounded-full border border-line-soft bg-white/[0.05] px-2 font-mono text-[11.5px] text-white focus:border-white/25 focus:outline-none"
+                      className="h-7 rounded-full border border-line-soft bg-ink/[0.05] px-2 font-mono text-[11.5px] text-ink focus:border-ink/25 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={commitExtraTime}
-                      className="rounded-full bg-white px-2 py-1 text-[11.5px] font-semibold text-[#0e0e0e]"
+                      className="rounded-full bg-ink px-2 py-1 text-[11.5px] font-semibold text-surface"
                     >
                       Add
                     </button>
@@ -354,8 +354,8 @@ export function RepeatPicker({
                   className={cn(
                     "inline-flex h-7 min-w-[36px] items-center justify-center rounded-full px-2.5 font-mono text-[12px] font-medium tabular transition",
                     count === n
-                      ? "bg-white text-[#0e0e0e]"
-                      : "bg-surface text-ink-soft hover:bg-surface-raised hover:text-white",
+                      ? "bg-brand text-white"
+                      : "bg-surface text-ink-soft hover:bg-surface-raised hover:text-ink",
                   )}
                 >
                   {n}×
@@ -364,7 +364,7 @@ export function RepeatPicker({
             </div>
           </div>
 
-          <div className="rounded-xl bg-white/[0.03] px-3 py-2 text-[12px] leading-relaxed text-ink-mute">
+          <div className="rounded-xl bg-ink/[0.03] px-3 py-2 text-[12px] leading-relaxed text-ink-mute">
             <span className="font-medium text-ink-soft">{totalSends}</span>{" "}
             {totalSends === 1 ? "message" : "messages"} · {frequencyLabel(frequency, weekdays)}
             {lastDate ? (

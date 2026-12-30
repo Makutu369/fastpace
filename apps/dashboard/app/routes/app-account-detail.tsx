@@ -519,7 +519,7 @@ export default function AccountDetailPage() {
           title="Sending is paused for this number"
           action={
             canManage ? (
-              <Button size="sm" variant="secondary" onClick={() => void resumeSending()} loading={busy === "resume"} disabled={!!busy} className="border-warn/30 bg-white/[0.06] text-[#fde68a]">
+              <Button size="sm" variant="secondary" onClick={() => void resumeSending()} loading={busy === "resume"} disabled={!!busy} className="border-warn/30 bg-ink/[0.06] text-warn">
                 {busy !== "resume" ? <PlayCircle className="size-3.5" /> : null}
                 Resume sending
               </Button>
@@ -543,7 +543,7 @@ export default function AccountDetailPage() {
           {/* Connection card */}
           {connected ? (
             <Card className="overflow-hidden">
-              <div className="relative bg-brand px-6 py-6 text-white sm:px-7">
+              <div data-theme="dark" className="relative bg-[#0b453a] px-6 py-6 text-ink sm:px-7">
                 <div className="bg-dots pointer-events-none absolute inset-0 opacity-15" />
                 <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3.5">
@@ -557,7 +557,7 @@ export default function AccountDetailPage() {
                       <h2 className="mt-1 font-display text-[26px] font-semibold leading-tight tracking-[-0.02em]">
                         Connected and ready to send.
                       </h2>
-                      <p className="mt-1 max-w-md text-[15px] leading-relaxed text-white/80">
+                      <p className="mt-1 max-w-md text-[15px] leading-relaxed text-ink/80">
                         Keep WhatsApp open on your phone and stay connected to the internet. If the phone goes offline, the queue pauses automatically.
                       </p>
                     </div>
@@ -576,7 +576,7 @@ export default function AccountDetailPage() {
                     </Button>
                   </>
                 ) : null}
-                <Link to={`/app/schedule?accountId=${account.id}`} className="ml-auto inline-flex items-center gap-1 text-[14.5px] font-semibold text-brand-bright hover:underline">
+                <Link to={`/app/schedule?accountId=${account.id}`} className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-brand-bright hover:underline">
                   Schedule a message <RotateCcw className="hidden size-3" />
                 </Link>
               </div>
@@ -601,7 +601,7 @@ export default function AccountDetailPage() {
               />
               <div className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
                 {account.lastError && !manuallyPaused && account.status !== "paused" && !pairing ? (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] leading-relaxed text-[#fecaca]">
+                  <div className="flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm leading-relaxed text-danger">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                     <div>
                       <span className="font-semibold">{accountStatusLabel(account.status)}.</span> {account.lastError}
@@ -631,8 +631,8 @@ export default function AccountDetailPage() {
                         { n: "2", title: "Linked devices", body: "Choose Linked devices, then Link a device." },
                         { n: "3", title: "Scan the code", body: "Point your camera at the QR code and confirm the link." },
                       ].map((step) => (
-                        <li key={step.n} className="rounded-xl border border-white/[0.05] bg-paper/50 p-3.5">
-                          <span className="flex size-6 items-center justify-center rounded-full bg-white/10 text-[13px] font-bold text-ink-soft">
+                        <li key={step.n} className="rounded-xl border border-line-soft bg-paper/50 p-3.5">
+                          <span className="flex size-6 items-center justify-center rounded-full bg-ink/10 text-[13px] font-bold text-ink-soft">
                             {step.n}
                           </span>
                           <div className="mt-2 text-[15px] font-semibold text-ink">{step.title}</div>
@@ -716,7 +716,7 @@ export default function AccountDetailPage() {
                 </Select>
               </Field>
               {settingsError ? (
-                <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] font-medium text-[#fecaca]" role="alert">
+                <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger" role="alert">
                   {settingsError}
                 </div>
               ) : null}
@@ -755,7 +755,7 @@ export default function AccountDetailPage() {
               <h2 className="flex items-center gap-2 text-[16px] font-semibold text-ink">
                 <Trash2 className="size-4 text-danger" /> Remove this number
               </h2>
-              <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-mute">
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-mute">
                 Unlinks the phone and cancels every pending message for this number. Your message history stays in History.
               </p>
               <Button variant="danger-soft" size="sm" className="mt-3" onClick={() => setConfirmArchive(true)} disabled={!!busy}>
@@ -822,7 +822,7 @@ function BackLink() {
   return (
     <Link
       to="/app/accounts"
-      className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-ink-mute transition hover:text-brand-bright"
+      className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-mute transition hover:text-brand-bright"
     >
       <ArrowLeft className="size-3.5" /> WhatsApp numbers
     </Link>
@@ -900,7 +900,7 @@ function PairingModal({
             <div className="flex flex-col items-center text-center">
               <CheckCircle2 className="size-10 text-lime" />
               <h3 className="mt-4 font-display text-[26px] font-semibold text-ink">Phone linked</h3>
-              <p className="mt-1.5 max-w-sm text-[15.5px] leading-relaxed text-ink-soft">
+              <p className="mt-1.5 max-w-sm text-[15px] leading-relaxed text-ink-soft">
                 {message || "Your WhatsApp number is connected and ready to send."} Paused messages resume automatically on the next tick.
               </p>
               <div className="mt-5 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
@@ -914,7 +914,7 @@ function PairingModal({
             <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
               <Loader2 className="size-7 animate-spin text-ink-mute" />
               <div className="text-[16px] font-semibold text-ink">Getting a fresh QR code…</div>
-              <p className="max-w-xs text-[14.5px] leading-relaxed text-ink-mute">This usually takes a couple of seconds.</p>
+              <p className="max-w-xs text-sm leading-relaxed text-ink-mute">This usually takes a couple of seconds.</p>
             </div>
           ) : phase === "error" ? (
             <div className="flex flex-col items-center text-center">
@@ -944,7 +944,7 @@ function PairingModal({
                 ) : (
                   <div className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-lg bg-paper text-ink-mute">
                     <Loader2 className="size-6 animate-spin text-brand-bright" />
-                    <span className="text-[14.5px]">Rendering QR code…</span>
+                    <span className="text-sm">Rendering QR code…</span>
                   </div>
                 )}
                 {phase === "waiting" ? (
@@ -959,15 +959,15 @@ function PairingModal({
               ) : null}
               <ol className="mt-6 w-full max-w-sm space-y-2 text-[15px] leading-relaxed text-ink-soft">
                 <li className="flex gap-2.5">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12.5px] font-bold text-ink-soft">1</span>
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink/10 text-[12.5px] font-bold text-ink-soft">1</span>
                   Open <span className="font-semibold text-ink">WhatsApp</span> on the phone with this number.
                 </li>
                 <li className="flex gap-2.5">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12.5px] font-bold text-ink-soft">2</span>
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink/10 text-[12.5px] font-bold text-ink-soft">2</span>
                   Tap <span className="font-semibold text-ink">Linked devices</span> → <span className="font-semibold text-ink">Link a device</span>.
                 </li>
                 <li className="flex gap-2.5">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12.5px] font-bold text-ink-soft">3</span>
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink/10 text-[12.5px] font-bold text-ink-soft">3</span>
                   Point your camera at this code. Keep this page open — it updates automatically.
                 </li>
               </ol>
@@ -979,7 +979,7 @@ function PairingModal({
                   Cancel
                 </Button>
               </div>
-              <p className="mt-4 flex items-center gap-1.5 text-[13.5px] text-ink-mute">
+              <p className="mt-4 flex items-center gap-1.5 text-[13px] text-ink-mute">
                 <Info className="size-3.5" /> Never share this code — anyone who scans it can access the WhatsApp account.
               </p>
             </div>

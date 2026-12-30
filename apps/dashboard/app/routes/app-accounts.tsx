@@ -117,7 +117,7 @@ export default function AccountsPage() {
           tone="info"
           title={`Your ${me.plan.name} plan includes ${formatNumber(maxAccounts)} WhatsApp number${maxAccounts === 1 ? "" : "s"}`}
           action={
-            <Link to="/app/billing" className={buttonClasses({ variant: "secondary", size: "sm", className: "border-info/30 bg-white/[0.06] text-[#c7d2fe]" })}>
+            <Link to="/app/billing" className={buttonClasses({ variant: "secondary", size: "sm", className: "border-info/30 bg-ink/[0.06] text-info" })}>
               View plans
             </Link>
           }
@@ -223,19 +223,19 @@ function AccountCard({
       </div>
 
       {account.lastError && !connected ? (
-        <div className="mx-5 mb-3 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[14.5px] leading-snug text-[#fecaca]">
+        <div className="mx-5 mb-3 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-sm leading-snug text-danger">
           <Info className="mt-0.5 size-3.5 shrink-0" />
           <span>{account.lastError}</span>
         </div>
       ) : null}
       {account.status === "paused" ? (
-        <div className="mx-5 mb-3 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[14.5px] leading-snug text-[#fde68a]">
+        <div className="mx-5 mb-3 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-sm leading-snug text-warn">
           <PauseCircle className="mt-0.5 size-3.5 shrink-0" />
           <span>{account.lastError || "Sending is paused. Scheduled messages will wait until you resume."}</span>
         </div>
       ) : null}
 
-      <dl className="mx-5 grid grid-cols-3 gap-2 rounded-xl border border-white/[0.05] bg-paper/50 p-3 text-center sm:mx-5">
+      <dl className="mx-5 grid grid-cols-3 gap-2 rounded-xl border border-line-soft bg-paper/50 p-3 text-center sm:mx-5">
         <div>
           <dt className="text-[13px] font-medium text-ink-mute">Pacing</dt>
           <dd className="mt-0.5 inline-flex items-center gap-1 text-[15px] font-semibold text-ink tabular">
@@ -382,7 +382,7 @@ function AddAccountModal({
           />
         </Field>
         {formError ? (
-          <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] font-medium text-[#fecaca]" role="alert">
+          <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger" role="alert">
             {formError}
           </div>
         ) : null}

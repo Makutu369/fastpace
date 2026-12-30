@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { Link, useOutletContext, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -58,6 +58,8 @@ export default function OverviewPage() {
   const initialData = useLoaderData<typeof loader>();
   const { me, refresh } = useWorkspace();
   const [data, setData] = React.useState<OverviewResponse | null>(() => initialData.overview);
+  const updateOverview = useOutletContext<(value: OverviewResponse) => void>();
+  React.useEffect(() => { if (data) updateOverview(data); }, [data, updateOverview]);
   const [error, setError] = React.useState<string | null>(() => initialData.error);
   const [refreshing, setRefreshing] = React.useState(false);
   const tz = data?.workspace.timezone || me.workspace.timezone;
@@ -102,10 +104,10 @@ export default function OverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${greeting}, ${firstName}.`}
+        title={`${greeting}, ${firstName}`}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span>Here&apos;s what&apos;s happening with your WhatsApp queue today.</span>
+            <span>Your WhatsApp activity at a glance.</span>
             <Link
               to="/app/accounts"
               className="inline-flex items-center gap-1.5 rounded-full border border-line-soft bg-surface px-2.5 py-0.5 text-[12.5px] font-medium text-ink-soft transition hover:border-line hover:text-ink"
@@ -192,9 +194,27 @@ export default function OverviewPage() {
         </Alert>
       ) : null}
 
-      {/* KPI summary strip */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[
+          { title: "Upcoming", value: counts.upcoming, icon: CalendarClock, tone: "bg-warn-soft text-warn", to: "/app/queue", detail: "In the queue" },
+          { title: "Sent", value: counts.sentThisMonth, icon: Send, tone: "bg-brand-soft text-brand-bright", to: "/app/history", detail: "This month" },
+          { title: "Delivered", value: counts.delivered, icon: Smartphone, tone: "bg-info-soft text-info", to: "/app/history", detail: "This month" },
+          { title: "Received", value: counts.inboundThisMonth, icon: Inbox, tone: "bg-pink-soft text-pink", to: "/app/history", detail: "This month" },
+        ].map(({ title, value, tone, icon: Icon, to, detail }) => (
+          <Link key={title} to={to} className="rounded-2xl border border-line-soft bg-surface p-4 shadow-card transition hover:border-brand-bright/40 sm:p-5">
+            <div className="flex items-center gap-2 text-[13px] font-medium text-ink-soft sm:text-sm">
+              <span className={cn("grid size-8 place-items-center rounded-lg", tone)}><Icon className="size-4" /></span>
+              {title}
+            </div>
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-2">
+              <strong className="text-2xl font-semibold tracking-tight tabular sm:text-3xl">{formatNumber(value)}</strong>
+              <span className="text-xs text-ink-mute">{detail}</span>
+            </div>
+          </Link>
+        ))}
+      </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+      <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
         {/* Primary left column: Activity + Up next */}
         <div className="min-w-0 space-y-5">
           <OverviewActivityCard data={data} />
@@ -206,7 +226,7 @@ export default function OverviewPage() {
                 <span className="inline-flex items-center gap-2">
                   <span>Up next</span>
                   {data.upcoming.total > 0 ? (
-                    <span className="rounded-full bg-white/[0.07] px-2 py-0.5 font-mono text-[11px] font-medium tabular text-ink-soft">
+                    <span className="rounded-full bg-ink/[0.07] px-2 py-0.5 font-mono text-[11px] font-medium tabular text-ink-soft">
                       {formatNumber(data.upcoming.total)}
                     </span>
                   ) : null}
@@ -216,7 +236,7 @@ export default function OverviewPage() {
               action={
                 <Link
                   to="/app/queue"
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-ink"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-ink/[0.06] hover:text-ink"
                 >
                   View queue <ArrowRight className="size-3.5" />
                 </Link>
@@ -260,7 +280,7 @@ export default function OverviewPage() {
               action={
                 <Link
                   to="/app/accounts"
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-ink"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-ink/[0.06] hover:text-ink"
                 >
                   Manage <ArrowRight className="size-3.5" />
                 </Link>
@@ -268,7 +288,7 @@ export default function OverviewPage() {
             />
             {data.accounts.length === 0 ? (
               <div className="flex flex-col items-center gap-3 border-t border-line-soft px-5 py-7 text-center">
-                <span className="flex size-10 items-center justify-center rounded-xl border border-line-soft bg-white/[0.04] text-ink-mute">
+                <span className="flex size-10 items-center justify-center rounded-xl border border-line-soft bg-ink/[0.04] text-ink-mute">
                   <Smartphone className="size-4.5" />
                 </span>
                 <div className="text-[14px] text-ink-mute">No WhatsApp numbers connected yet.</div>
@@ -285,9 +305,9 @@ export default function OverviewPage() {
                     <li key={a.id}>
                       <Link
                         to={`/app/accounts/${a.id}`}
-                        className="group flex items-center gap-3 px-5 py-3.5 transition hover:bg-white/[0.035]"
+                        className="group flex items-center gap-3 px-5 py-3.5 transition hover:bg-ink/[0.035]"
                       >
-                        <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl border border-line-soft bg-white/[0.04] text-ink-soft">
+                        <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl border border-line-soft bg-ink/[0.04] text-ink-soft">
                           <Smartphone className="size-4" />
                           <span
                             className={cn(
@@ -302,7 +322,7 @@ export default function OverviewPage() {
                           />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-[14.5px] font-medium text-ink">{a.label}</div>
+                          <div className="truncate text-sm font-medium text-ink">{a.label}</div>
                           <div className="mt-0.5 truncate font-mono text-[12px] text-ink-mute">
                             {a.phone ? displayPhone(a.phone) : "Phone not set"} · {a.pacingSeconds}s
                           </div>
@@ -326,7 +346,7 @@ export default function OverviewPage() {
               action={
                 <Link
                   to="/app/history"
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-ink"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-ink/[0.06] hover:text-ink"
                 >
                   All history <ArrowRight className="size-3.5" />
                 </Link>
@@ -348,14 +368,14 @@ export default function OverviewPage() {
                     <li key={m.id}>
                       <Link
                         to="/app/history"
-                        className="flex items-start gap-3 px-5 py-3 transition hover:bg-white/[0.035]"
+                        className="flex items-start gap-3 px-5 py-3 transition hover:bg-ink/[0.035]"
                       >
                         <span
                           className={cn(
                             "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-line-soft",
                             inbound
-                              ? "bg-white/[0.09] text-ink"
-                              : "bg-white/[0.04] text-ink-soft",
+                              ? "bg-ink/[0.09] text-ink"
+                              : "bg-ink/[0.04] text-ink-soft",
                           )}
                           aria-hidden="true"
                         >
@@ -368,7 +388,7 @@ export default function OverviewPage() {
                               {formatTimeAgo(m.createdAt)}
                             </span>
                           </div>
-                          <div className="mt-0.5 line-clamp-1 text-[13.5px] text-ink-soft">
+                          <div className="mt-0.5 line-clamp-1 text-[13px] text-ink-soft">
                             {m.body || (m.kind && m.kind !== "text" ? `[${m.kind}]` : "—")}
                           </div>
                           <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -437,7 +457,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
   }, [days]);
 
   const maxDayTotal = React.useMemo(
-    () => days.reduce((max, day) => Math.max(max, day.sent + day.replies), 0),
+    () => days.reduce((max, day) => Math.max(max, day.sent + day.replies + day.failed), 0),
     [days],
   );
   const yMax = niceAxisMax(maxDayTotal);
@@ -460,12 +480,12 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
     <Card className="overflow-hidden p-5 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-[15.5px] font-semibold tracking-[-0.015em] text-ink">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-[15px] font-semibold tracking-[-0.015em] text-ink">
               Message activity
             </h2>
             {deliveryPct !== null ? (
-              <span className="rounded-full bg-[#3fbf8f]/12 px-2 py-0.5 font-mono text-[11px] font-medium tabular text-[#3fbf8f]">
+              <span className="rounded-full bg-info/12 px-2 py-0.5 font-mono text-[11px] font-medium tabular text-info">
                 {deliveryPct}% delivered
               </span>
             ) : null}
@@ -487,7 +507,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
                     {activeDay.delivered > 0 ? ` (${formatNumber(activeDay.delivered)} delivered)` : ""}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-[#3fbf8f]" aria-hidden="true" />
+                    <span className="size-1.5 rounded-full bg-info" aria-hidden="true" />
                     <span className="font-mono tabular text-ink">{formatNumber(activeDay.replies)}</span>{" "}
                     {activeDay.replies === 1 ? "reply" : "replies"}
                   </span>
@@ -520,7 +540,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
         </div>
 
         <div
-          className="inline-flex shrink-0 self-start rounded-full bg-white/[0.06] p-0.5"
+          className="inline-flex shrink-0 self-start rounded-full bg-ink/[0.06] p-0.5"
           role="tablist"
           aria-label="Activity range"
         >
@@ -537,7 +557,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
               className={cn(
                 "rounded-full px-2.5 py-1 text-[11.5px] font-medium transition",
                 range === r
-                  ? "bg-surface-raised text-ink ring-1 ring-white/[0.08]"
+                  ? "bg-surface-raised text-ink ring-1 ring-ink/[0.08]"
                   : "text-ink-mute hover:text-ink-soft",
               )}
             >
@@ -547,7 +567,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
         </div>
       </div>
 
-      {/* Stacked bar plot — violet = sent, green = replies, red = failed */}
+      {/* Stacked bar plot — green = sent, blue = replies, red = failed */}
       <div className="mt-5 flex gap-3">
         <div
           className="flex h-[156px] w-7 shrink-0 flex-col justify-between text-right font-mono text-[10.5px] leading-none tabular text-ink-mute"
@@ -596,7 +616,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
                     onClick={() => setActiveDate((curr) => (curr === day.date ? null : day.date))}
                     className={cn(
                       "group flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-brand-bright",
-                      isSelected ? "bg-white/[0.07]" : "hover:bg-white/[0.035]",
+                      isSelected ? "bg-ink/[0.07]" : "hover:bg-ink/[0.035]",
                     )}
                   >
                     {total > 0 ? (
@@ -604,7 +624,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
                         className={cn(
                           "flex w-full max-w-[18px] flex-col-reverse overflow-hidden rounded-t-[3px] transition-opacity",
                           dimmed ? "opacity-45" : "opacity-100",
-                          isSelected && "ring-1 ring-white/25",
+                          isSelected && "ring-1 ring-ink/25",
                         )}
                         style={{ height: `${heightPct}%` }}
                       >
@@ -612,14 +632,14 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
                           <div className="w-full bg-danger/85" style={{ height: `${(day.failed / total) * 100}%` }} />
                         ) : null}
                         {day.replies > 0 ? (
-                          <div className="w-full bg-[#3fbf8f]" style={{ height: `${repliesPct}%` }} />
+                          <div className="w-full bg-info" style={{ height: `${repliesPct}%` }} />
                         ) : null}
                         {day.sent > 0 ? (
                           <div className="w-full bg-brand-bright" style={{ height: `${sentPct}%` }} />
                         ) : null}
                       </div>
                     ) : (
-                      <div className="h-[2px] w-full max-w-[18px] rounded-full bg-white/[0.07]" />
+                      <div className="h-[2px] w-full max-w-[18px] rounded-full bg-ink/[0.07]" />
                     )}
                   </button>
                 );
@@ -663,7 +683,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
             Sent
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px] bg-[#3fbf8f]" aria-hidden="true" />
+            <span className="size-2 rounded-[2px] bg-info" aria-hidden="true" />
             Replies
           </span>
           {totals.failed > 0 ? (
@@ -682,7 +702,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
             {formatNumber(totals.failed)} failed in {range}d <ArrowRight className="size-3" />
           </Link>
         ) : (
-          <span className="text-ink-mute">Hover any day to inspect counts</span>
+          <span className="text-ink-mute">Select a day for details</span>
         )}
       </div>
     </Card>
@@ -697,7 +717,7 @@ function UpcomingRow({ item, tz }: { item: ScheduledItem; tz: string }) {
     <li>
       <Link
         to={`/app/queue?tab=all&highlight=${item.id}`}
-        className="group flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-white/[0.035] sm:px-6"
+        className="group flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-ink/[0.035] sm:px-6"
       >
         <div className="w-[78px] shrink-0">
           <div className="text-[12.5px] font-medium text-ink-mute">
@@ -713,12 +733,12 @@ function UpcomingRow({ item, tz }: { item: ScheduledItem; tz: string }) {
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="truncate text-[14.5px] font-medium text-ink">{recipient}</span>
+            <span className="truncate text-sm font-medium text-ink">{recipient}</span>
             {item.contactName ? (
               <span className="font-mono text-[12.5px] text-ink-mute">{displayPhone(item.toPhone)}</span>
             ) : null}
           </div>
-          <div className="mt-0.5 line-clamp-1 text-[13.5px] text-ink-soft">
+          <div className="mt-0.5 line-clamp-1 text-[13px] text-ink-soft">
             {item.body || (item.mediaKind ? `[${item.mediaKind} attachment]` : "—")}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -778,13 +798,13 @@ function OnboardingCard() {
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-7">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[12px] font-medium text-ink-soft">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-ink/[0.06] px-2.5 py-0.5 text-[12px] font-medium text-ink-soft">
             Getting started
           </div>
           <h2 className="mt-2.5 max-w-xl font-display text-[24px] font-semibold leading-[1.18] tracking-[-0.03em] text-ink sm:text-[26px]">
             Get your first message scheduled in about five minutes.
           </h2>
-          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-ink-soft">
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-soft">
             Three quick steps and you&apos;re set. The Starter plan is free and includes 50 messages every month.
           </p>
         </div>
@@ -795,7 +815,7 @@ function OnboardingCard() {
       <ol className="grid divide-y divide-line-soft border-t border-line-soft sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {ONBOARDING_STEPS.map((step) => (
           <li key={step.n} className="p-5 sm:p-6">
-            <span className="inline-flex rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-ink-soft">
+            <span className="inline-flex rounded-md bg-ink/[0.06] px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-ink-soft">
               {step.n}
             </span>
             <h3 className="mt-2.5 text-[15px] font-semibold text-ink">{step.title}</h3>
@@ -803,7 +823,7 @@ function OnboardingCard() {
           </li>
         ))}
       </ol>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft bg-white/[0.025] px-6 py-3 text-[13.5px] text-ink-mute">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft bg-ink/[0.025] px-6 py-3 text-[13px] text-ink-mute">
         <span>Your first 50 messages every month are on us — no card needed.</span>
         <Link
           to="/app/contacts"

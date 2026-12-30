@@ -325,12 +325,12 @@ export default function QueuePage() {
                 onClick={() => selectTab(t.key)}
                 className={cn(
                   "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[15px] font-semibold transition",
-                  active ? "bg-white text-[#0e0e0e] shadow-sm" : "text-ink-soft hover:bg-white/[0.06] hover:text-ink",
+                  active ? "bg-brand text-white shadow-sm" : "text-ink-soft hover:bg-ink/[0.06] hover:text-ink",
                 )}
               >
                 {t.label}
                 {t.key === "upcoming" && me.usage.pendingScheduled > 0 ? (
-                  <span className={cn("rounded-[5px] px-1.5 py-0.5 font-mono text-[11.5px] tabular", active ? "bg-black/10 text-[#0e0e0e]" : "bg-paper-deep text-ink-soft")}>
+                  <span className={cn("rounded-[5px] px-1.5 py-0.5 font-mono text-[11.5px] tabular", active ? "bg-white/20 text-white" : "bg-paper-deep text-ink-soft")}>
                     {me.usage.pendingScheduled}
                   </span>
                 ) : null}
@@ -339,7 +339,7 @@ export default function QueuePage() {
           })}
         </div>
         {!error ? (
-          <span className="text-[14.5px] text-ink-mute">
+          <span className="text-sm text-ink-mute">
             {total.toLocaleString()} message{total === 1 ? "" : "s"}
             {total > items.length ? ` · showing latest ${items.length}` : ""}
           </span>
@@ -351,7 +351,7 @@ export default function QueuePage() {
           tone="warn"
           title="Some messages are paused because a number is offline"
           action={
-            <Link to="/app/accounts" className={buttonClasses({ variant: "secondary", size: "sm", className: "border-warn/30 bg-white/[0.06] text-[#fde68a]" })}>
+            <Link to="/app/accounts" className={buttonClasses({ variant: "secondary", size: "sm", className: "border-warn/30 bg-ink/[0.06] text-warn" })}>
               Reconnect number
             </Link>
           }
@@ -462,11 +462,11 @@ function QueueRow({
         <button
           type="button"
           onClick={onOpen}
-          className="flex min-w-0 flex-1 items-start gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 sm:gap-4"
+          className="flex min-w-0 flex-1 items-start gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink/70 sm:gap-4"
         >
           <div className="w-[82px] shrink-0 pt-0.5">
-            <div className="text-[13.5px] font-medium text-ink-mute">{scheduleDayLabel(item.scheduledFor, tz)}</div>
-            <div className="mt-0.5 flex items-center gap-1 text-[15.5px] font-semibold text-ink tabular">
+            <div className="text-[13px] font-medium text-ink-mute">{scheduleDayLabel(item.scheduledFor, tz)}</div>
+            <div className="mt-0.5 flex items-center gap-1 text-[15px] font-semibold text-ink tabular">
               <Clock3 className="size-3.5 text-ink-mute" />
               {scheduleClock(item.scheduledFor, tz)}
             </div>
@@ -487,7 +487,7 @@ function QueueRow({
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               {item.mediaFilename ? <MediaChip filename={item.mediaFilename} kind={item.mediaKind} size={item.mediaSize} /> : null}
-              <span className="inline-flex items-center gap-1 text-[13.5px] text-ink-mute">
+              <span className="inline-flex items-center gap-1 text-[13px] text-ink-mute">
                 <Smartphone className="size-3" /> {item.accountLabel || "WhatsApp"}
               </span>
             </div>
@@ -590,7 +590,7 @@ function MessageDetailModal({
       }
     >
       <div className="space-y-5">
-        <div className="rounded-xl border border-white/[0.05] bg-paper/60 p-4">
+        <div className="rounded-xl border border-line-soft bg-paper/60 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[14px] font-medium text-ink-mute">Message</span>
             <StatusBadge status={item.status} kind="scheduled" />
@@ -617,7 +617,7 @@ function MessageDetailModal({
         <dl>
           <DetailRow label="Scheduled for">
             {formatScheduleTime(item.scheduledFor, tz)}
-            <span className="block text-[13.5px] text-ink-mute">{formatFullDateTime(item.scheduledFor, tz)}</span>
+            <span className="block text-[13px] text-ink-mute">{formatFullDateTime(item.scheduledFor, tz)}</span>
           </DetailRow>
           <DetailRow label="Sending from">{item.accountLabel || "WhatsApp number"}{item.accountStatus ? ` (${item.accountStatus.replace(/_/g, " ")})` : ""}</DetailRow>
           <DetailRow label="Recipient">{recipient}{item.contactName ? ` · ${displayPhone(item.toPhone)}` : ""}</DetailRow>

@@ -233,7 +233,7 @@ export default function HistoryPage() {
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-11 items-center rounded-full border border-white/10 bg-white/[0.04] p-1" role="group" aria-label="Direction">
+            <div className="flex h-11 items-center rounded-full border border-ink/10 bg-ink/[0.04] p-1" role="group" aria-label="Direction">
               {[
                 { value: "", label: "All" },
                 { value: "outbound", label: "Sent" },
@@ -244,8 +244,8 @@ export default function HistoryPage() {
                   type="button"
                   onClick={() => setDirection(opt.value)}
                   className={cn(
-                    "inline-flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-semibold transition",
-                    direction === opt.value ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
+                    "inline-flex h-9 items-center rounded-full px-3.5 text-sm font-semibold transition",
+                    direction === opt.value ? "bg-brand text-white" : "text-ink-mute hover:text-ink",
                   )}
                 >
                   {opt.label}
@@ -344,7 +344,7 @@ export default function HistoryPage() {
               action={
                 <Link
                   to="/app/schedule"
-                  className="inline-flex h-9 items-center justify-center rounded-full bg-white px-4 text-[15px] font-semibold text-[#0e0e0e] transition hover:bg-pink hover:text-white"
+                  className="inline-flex h-9 items-center justify-center rounded-full bg-ink px-4 text-[15px] font-semibold text-surface transition hover:bg-brand-deep hover:text-white"
                 >
                   Schedule a message
                 </Link>
@@ -370,16 +370,16 @@ export default function HistoryPage() {
                     <button
                       type="button"
                       onClick={() => setDetail(m)}
-                      className="flex w-full items-start gap-4 px-5 py-3.5 text-left transition hover:bg-paper/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/70"
+                      className="flex w-full items-start gap-4 px-5 py-3.5 text-left transition hover:bg-paper/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink/70"
                     >
                       <span className="mt-1 shrink-0 text-ink-mute">
                         {inbound ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}
                       </span>
                       <div className="hidden w-[150px] shrink-0 lg:block">
-                        <div className="truncate text-[15.5px] font-semibold text-ink">
+                        <div className="truncate text-[15px] font-semibold text-ink">
                           {inbound ? displayPhone(m.fromPhone || m.toPhone) : displayPhone(m.toPhone)}
                         </div>
-                        <div className="mt-0.5 text-[13.5px] text-ink-mute">
+                        <div className="mt-0.5 text-[13px] text-ink-mute">
                           {inbound ? "Replied" : `From ${m.accountLabel || "WhatsApp"}`}
                         </div>
                       </div>
@@ -408,8 +408,8 @@ export default function HistoryPage() {
                         <RowStatus m={m} />
                       </div>
                       <div className="hidden w-[150px] shrink-0 text-right lg:block">
-                        <div className="text-[14.5px] font-medium text-ink-soft tabular">{formatTimeAgo(m.createdAt)}</div>
-                        <div className="mt-0.5 text-[13.5px] text-ink-mute tabular">
+                        <div className="text-sm font-medium text-ink-soft tabular">{formatTimeAgo(m.createdAt)}</div>
+                        <div className="mt-0.5 text-[13px] text-ink-mute tabular">
                           {formatTimeOnly(m.createdAt, tz)}
                         </div>
                       </div>
@@ -421,7 +421,7 @@ export default function HistoryPage() {
           </Card>
 
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-            <span className="text-[14.5px] text-ink-mute">
+            <span className="text-sm text-ink-mute">
               Showing {rows.length.toLocaleString()} of {total.toLocaleString()}
             </span>
             {rows.length < total ? (
@@ -476,13 +476,13 @@ function MessageDetailModal({
       }
     >
       <div className="space-y-5">
-        <div className="rounded-xl border border-white/[0.05] bg-paper/60 p-4">
+        <div className="rounded-xl border border-line-soft bg-paper/60 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <Badge tone={inbound ? "blue" : "slate"}>{inbound ? "Inbound" : "Outbound"}</Badge>
             <StatusBadge status={message.status} kind="message" />
           </div>
           {message.kind && message.kind !== "text" ? (
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[13.5px] font-semibold uppercase tracking-wide text-ink-soft">
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[13px] font-semibold uppercase tracking-wide text-ink-soft">
               <MediaKindIcon kind={message.kind} className="size-3.5" />
               {message.kind} attachment
             </div>
@@ -493,7 +493,7 @@ function MessageDetailModal({
             <p className="text-[15px] italic text-ink-mute">No text content.</p>
           )}
           {message.error ? (
-            <p className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-[14.5px] font-medium text-danger">{message.error}</p>
+            <p className="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-sm font-medium text-danger">{message.error}</p>
           ) : null}
         </div>
 
@@ -523,7 +523,7 @@ function MessageDetailModal({
         </dl>
 
         {message.scheduledMessageId ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.05] bg-paper/50 px-4 py-3 text-[14.5px] text-ink-soft">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-line-soft bg-paper/50 px-4 py-3 text-sm text-ink-soft">
             <span>Want to send something similar later?</span>
             <Link
               to={`/app/queue?tab=all&highlight=${message.scheduledMessageId}`}

@@ -53,14 +53,14 @@ export default function ForgotPasswordPage() {
       }
     >
       {sent ? (
-        <div className="rounded-2xl border border-white/[0.05] bg-surface p-6 text-center shadow-card">
+        <div className="rounded-2xl border border-line-soft bg-surface p-6 text-center shadow-card">
           <MailCheck className="mx-auto size-7 text-ink-mute" />
           <h2 className="mt-3 font-display text-[26px] font-semibold tracking-[-0.02em] text-ink">Check your inbox</h2>
           <p className="mt-2 text-[16px] leading-relaxed text-ink-soft">
             If an account exists for <span className="font-semibold text-ink">{email.trim().toLowerCase()}</span>, a reset link is on
             its way. The link expires in one hour.
           </p>
-          <p className="mt-3 text-[14.5px] leading-relaxed text-ink-mute">
+          <p className="mt-3 text-sm leading-relaxed text-ink-mute">
             Nothing arrived after a minute? Check spam, or try again with the exact email you signed up with.
           </p>
           <Button variant="secondary" className="mt-5 w-full" onClick={() => setSent(false)}>
@@ -70,7 +70,7 @@ export default function ForgotPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           {error ? (
-            <div className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-[#fecaca]" role="alert">
+            <div className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger" role="alert">
               {error}
             </div>
           ) : null}

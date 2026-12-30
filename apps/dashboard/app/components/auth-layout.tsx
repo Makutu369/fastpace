@@ -19,25 +19,25 @@ export function AuthLayout({
   side?: "default" | "plain";
 }) {
   return (
-    <div className="flex min-h-screen bg-paper text-white">
+    <div className="flex min-h-screen bg-surface text-ink">
       {/* Form side */}
-      <div className="flex w-full flex-col px-5 py-6 sm:px-10 lg:w-[54%] lg:px-16">
+      <div className="flex w-full flex-col px-4 py-6 sm:px-10 lg:w-[54%] lg:px-16">
         <div className="flex items-center justify-between">
           <Link
             to="/"
             aria-label="Fastpace home"
-            className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70"
+            className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-bright"
           >
             <Logo />
           </Link>
-          <Link to="/" className="rounded-full px-3.5 py-1.5 text-[15px] font-medium text-ink-mute transition hover:bg-white/[0.06] hover:text-white">
-            ← Back to website
+          <Link to="/" className="rounded-full px-3.5 py-1.5 text-[15px] font-medium text-ink-mute transition hover:bg-ink/[0.06] hover:text-ink">
+            ← Home
           </Link>
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-[440px]">
-            <h1 className="font-display text-[38px] font-extrabold leading-[1.06] tracking-[-0.035em] text-white">{title}</h1>
-            {subtitle ? <p className="mt-2.5 text-[16.5px] leading-relaxed text-ink-soft">{subtitle}</p> : null}
+            <h1 className="font-display text-[34px] font-extrabold leading-[1.06] tracking-[-0.035em] text-ink">{title}</h1>
+            {subtitle ? <p className="mt-2.5 text-base leading-relaxed text-ink-soft">{subtitle}</p> : null}
             <div className="mt-8">{children}</div>
             {footer ? <div className="mt-7 text-center text-[15.5px] text-ink-soft">{footer}</div> : null}
           </div>
@@ -47,9 +47,9 @@ export function AuthLayout({
         </p>
       </div>
 
-      {/* Postiz solid electric purple brand panel */}
-      <div className="relative hidden overflow-hidden bg-brand text-white lg:flex lg:w-[46%] lg:flex-col lg:justify-between lg:px-14 lg:py-14 xl:px-16">
-        <div className="bg-grid-dark pointer-events-none absolute inset-0 opacity-35" />
+      {/* Scheduling example */}
+      <div data-theme="dark" className="relative m-4 hidden rounded-[28px] overflow-hidden bg-[#0a4239] text-white lg:flex lg:w-[46%] lg:flex-col lg:justify-between lg:px-14 lg:py-14 xl:px-16">
+        <div className="bg-dots pointer-events-none absolute inset-0 opacity-80" />
 
         <div className="relative flex items-center gap-2 text-[14px] font-medium text-white/75">
           <Smartphone className="size-3.5" /> WhatsApp scheduling
@@ -80,7 +80,7 @@ export function AuthLayout({
           <div />
         )}
 
-        <div className="relative rounded-2xl border border-white/[0.06] bg-[#120d21]/75 p-4.5 backdrop-blur-md shadow-[0_20px_50px_rgba(10,0,40,0.45)]">
+        <div className="relative rounded-2xl border border-white/[0.06] bg-[#072e28]/90 p-4.5 backdrop-blur-md shadow-[0_20px_50px_rgba(10,0,40,0.45)]">
           <div className="flex items-center justify-between text-[13px] text-white/65">
             <span className="font-medium">Queue · Today</span>
             <span className="inline-flex items-center gap-1.5 font-medium text-white/85">
@@ -95,7 +95,7 @@ export function AuthLayout({
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-semibold">Ada O. · order ready for pickup</div>
                 <div className="mt-0.5 flex items-center gap-1 font-mono text-[12.5px] text-white/60">
-                  <Clock3 className="size-3 text-pink" /> 11:30 AM
+                  <Clock3 className="size-3 text-lime" /> 11:30 AM
                 </div>
               </div>
               <span className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-white/85">
@@ -134,7 +134,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, React.InputHTMLA
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
-          className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
+          className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-mute transition hover:bg-ink/[0.08] hover:text-ink"
         >
           {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
         </button>

@@ -13,38 +13,38 @@ import { buttonClasses, Spinner } from "./ui";
 export function MarketingNav({ variant = "home" }: { variant?: "home" | "pricing" }) {
   const prefix = variant === "home" ? "" : "/";
   return (
-    <header className="sticky top-0 z-40 bg-paper/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-[84px] w-full max-w-[1320px] items-center justify-between gap-4 px-5 sm:px-8">
+    <header className="sticky top-0 z-40 border-b border-line-soft bg-surface/95 backdrop-blur-xl">
+      <div className="mx-auto flex h-[72px] w-full max-w-[1320px] items-center justify-between gap-2 px-4 sm:px-8">
         <Link
           to="/"
           aria-label="Fastpace home"
-          className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70"
+          className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink/70"
         >
           <Logo />
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
           <a
             href={`${prefix}#how-it-works`}
-            className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
+            className="rounded-full px-4 py-2 text-[15px] font-medium text-ink-soft transition hover:bg-ink/[0.06] hover:text-ink"
           >
             How it works
           </a>
           <a
             href={`${prefix}#features`}
-            className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
+            className="rounded-full px-4 py-2 text-[15px] font-medium text-ink-soft transition hover:bg-ink/[0.06] hover:text-ink"
           >
             Features
           </a>
           <Link
             to="/pricing"
-            className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
+            className="rounded-full px-4 py-2 text-[15px] font-medium text-ink-soft transition hover:bg-ink/[0.06] hover:text-ink"
           >
             Pricing
           </Link>
           <a
             href={`${prefix}#faq`}
-            className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
+            className="rounded-full px-4 py-2 text-[15px] font-medium text-ink-soft transition hover:bg-ink/[0.06] hover:text-ink"
           >
             FAQ
           </a>
@@ -54,17 +54,17 @@ export function MarketingNav({ variant = "home" }: { variant?: "home" | "pricing
           <Link
             to="/login"
             prefetch="intent"
-            className={buttonClasses({ variant: "secondary", size: "sm", className: "h-11 px-5 text-[15.5px]" })}
+            className={buttonClasses({ variant: "ghost", size: "sm", className: "px-2 sm:px-4" })}
           >
-            Log In
+            Log in
           </Link>
           <Link
             to="/signup"
             prefetch="intent"
-            className={buttonClasses({ variant: "primary", size: "sm", className: "group h-11 px-5.5 text-[15.5px]" })}
+            className={buttonClasses({ variant: "primary", size: "sm", className: "group h-10 px-3 text-sm sm:px-5" })}
           >
-            Start for $0
-            <ChevronsRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            Start free
+            <ChevronsRight className="hidden size-4 sm:block transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
       </div>
@@ -96,29 +96,29 @@ export function PlanCard({
   return (
     <div
       className={cn(
-        "relative flex h-full flex-col rounded-3xl p-6 transition-all duration-200",
-        highlight ? "bg-brand text-white shadow-lift" : "bg-surface hover:bg-surface-raised/80",
+        "relative flex h-full flex-col rounded-2xl border border-line-soft p-6 transition-all duration-200",
+        highlight ? "border-brand-bright bg-brand-soft/65 text-ink shadow-lift" : "bg-surface hover:bg-surface-raised/80",
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-display text-[19px] font-bold tracking-[-0.015em] text-white">{plan.name}</h3>
+        <h3 className="font-display text-[19px] font-bold tracking-[-0.015em] text-ink">{plan.name}</h3>
         {current ? (
           <span
             className={cn(
               "shrink-0 rounded-[5px] border px-1.5 py-[3px] font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em]",
-              highlight ? "border-white/30 text-white" : "border-brand-bright/35 text-brand-bright",
+              highlight ? "border-ink/30 text-ink" : "border-brand-bright/35 text-brand-bright",
             )}
           >
             Current plan
           </span>
         ) : highlight ? (
-          <span className="shrink-0 rounded-[5px] border border-white/30 px-1.5 py-[3px] font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-white">
+          <span className="shrink-0 rounded-[5px] border border-ink/30 px-1.5 py-[3px] font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink">
             Most popular
           </span>
         ) : null}
       </div>
       {plan.description ? (
-        <p className={cn("mt-2 min-h-[42px] text-[15.5px] leading-relaxed", highlight ? "text-white/80" : "text-ink-mute")}>
+        <p className={cn("mt-2 min-h-[42px] text-[15px] leading-relaxed", highlight ? "text-ink/80" : "text-ink-mute")}>
           {plan.description}
         </p>
       ) : (
@@ -126,10 +126,10 @@ export function PlanCard({
       )}
 
       <div className="mt-5 flex items-baseline gap-1.5">
-        <span className="font-display text-[50px] font-extrabold leading-none tracking-[-0.04em] text-white tabular">
+        <span className="font-display text-[40px] font-extrabold leading-none tracking-[-0.04em] text-ink tabular">
           {money(plan.priceMinor, plan.currency)}
         </span>
-        <span className={cn("text-[15.5px]", highlight ? "text-white/70" : "text-ink-mute")}>
+        <span className={cn("text-[15px]", highlight ? "text-ink/70" : "text-ink-mute")}>
           {isFree ? "forever" : planIntervalLabel(plan.interval)}
         </span>
       </div>
@@ -138,8 +138,8 @@ export function PlanCard({
 
       <ul
         className={cn(
-          "mt-6 space-y-2.5 border-t border-white/10 pt-5 text-[15.5px]",
-          highlight ? "text-white/90" : "text-ink-soft",
+          "mt-6 space-y-2.5 border-t border-ink/10 pt-5 text-[15px]",
+          highlight ? "text-ink/90" : "text-ink-soft",
         )}
       >
         {features.map((feature) => (
@@ -181,13 +181,13 @@ export function PricingSection({
   return (
     <section
       id="pricing"
-      className={cn("scroll-mt-20", compact ? "pb-24 pt-12 sm:pb-28 sm:pt-16" : "border-t border-white/[0.07] py-24 sm:py-28")}
+      className={cn("scroll-mt-20", compact ? "pb-24 pt-12 sm:pb-28 sm:pt-16" : "border-t border-ink/[0.07] py-24 sm:py-28")}
     >
       <div className="mx-auto w-full max-w-[1320px] px-5 sm:px-8">
         {!compact ? (
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-balance font-display text-[44px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[54px]">
-              Start free. Scale when it pays for itself.
+            <h2 className="text-balance font-display text-[34px] font-bold leading-[1.06] tracking-[-0.035em] text-ink sm:text-[54px]">
+              Choose your monthly plan.
             </h2>
             <p className="mx-auto mt-4 max-w-lg text-[18px] leading-relaxed text-ink-soft">
               Simple pricing. No setup fees, no contracts, no WhatsApp API paperwork. Cancel renewal whenever you like.
@@ -196,7 +196,7 @@ export function PricingSection({
         ) : null}
 
         {error ? (
-          <div className="mx-auto mt-10 max-w-md rounded-2xl border border-white/[0.05] bg-surface p-6 text-center">
+          <div className="mx-auto mt-10 max-w-md rounded-2xl border border-line-soft bg-surface p-6 text-center">
             <p className="text-sm text-ink-soft">{error}</p>
             <button
               type="button"
@@ -252,7 +252,7 @@ const FAQS = [
   },
   {
     q: "Will using Fastpace get my number banned?",
-    a: "We can't promise what WhatsApp will do, so we built Fastpace to stay on the safe side: you set a minimum gap between messages (pacing), we pause your queue automatically if your phone disconnects, opt-out replies like STOP cancel queued messages instantly, and we never blindly retry a send that might have already gone through.",
+    a: "We can't promise what WhatsApp will do, so Fastpace includes safeguards. You set a minimum gap between messages (pacing), we pause your queue automatically if your phone disconnects, opt-out replies like STOP cancel queued messages instantly, and we never blindly retry a send that might have already gone through.",
   },
   {
     q: "What can I schedule?",
@@ -260,7 +260,7 @@ const FAQS = [
   },
   {
     q: "What happens if my phone is offline at send time?",
-    a: "Your WhatsApp number is linked to your phone, so sending needs it online. If it's disconnected, Fastpace pauses that message and the rest of the queue with it. When you reconnect within 10 minutes of the scheduled time, we send it; after that we mark it as not sent so you can decide what to do.",
+    a: "Your WhatsApp number is linked to your phone, so sending needs it online. If it's disconnected, Fastpace pauses that message and the rest of the queue with it. When you reconnect within 10 minutes of the scheduled time, we send it. After that we mark it as not sent so you can decide what to do.",
   },
   {
     q: "How does billing work?",
@@ -268,17 +268,17 @@ const FAQS = [
   },
   {
     q: "Can my team use it too?",
-    a: "Yes. Invite teammates to your workspace as admins or members. Admins can manage numbers, contacts, messages and billing; members can view everything and schedule messages without touching billing or workspace settings.",
+    a: "Yes. Invite teammates to your workspace as admins or members. Admins can manage numbers, contacts, messages and billing. Members can view everything and schedule messages without touching billing or workspace settings.",
   },
 ];
 
 export function FaqSection() {
   return (
-    <section id="faq" className="scroll-mt-20 border-t border-white/[0.07] py-24 sm:py-28">
+    <section id="faq" className="scroll-mt-20 border-t border-ink/[0.07] py-24 sm:py-28">
       <div className="mx-auto grid w-full max-w-[1320px] gap-12 px-5 sm:px-8 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
         <div>
-          <h2 className="text-balance font-display text-[36px] font-bold leading-[1.08] tracking-[-0.035em] text-white sm:text-[48px]">
-            Questions, answered plainly.
+          <h2 className="text-balance font-display text-[36px] font-bold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[48px]">
+            Common questions
           </h2>
           <p className="mt-4 max-w-xs text-[17px] leading-relaxed text-ink-soft">
             Still unsure? Write to{" "}
@@ -291,10 +291,10 @@ export function FaqSection() {
             and a real person will reply.
           </p>
         </div>
-        <div className="divide-y divide-white/10 rounded-3xl bg-surface px-6 sm:px-8">
+        <div className="divide-y divide-ink/10 rounded-3xl bg-surface px-6 sm:px-8">
           {FAQS.map((item) => (
             <details key={item.q} className="group">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left font-display text-[18px] font-semibold tracking-[-0.015em] text-white transition hover:text-brand-bright [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left font-display text-[18px] font-semibold tracking-[-0.015em] text-ink transition hover:text-brand-bright [&::-webkit-details-marker]:hidden">
                 {item.q}
                 <ChevronDown className="size-4.5 shrink-0 text-ink-mute transition-transform duration-200 group-open:rotate-180 group-open:text-pink" />
               </summary>
@@ -311,62 +311,62 @@ export function FaqSection() {
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-white/[0.08] bg-[#0a0a0a]">
+    <footer data-theme="dark" className="border-t border-ink/[0.08] bg-[#0a0a0a]">
       <div className="mx-auto grid w-full max-w-[1320px] gap-10 px-5 py-16 sm:px-8 md:grid-cols-[1.45fr_1fr_1fr_1fr]">
         <div className="max-w-xs">
           <Logo />
-          <p className="mt-4 text-[16px] leading-relaxed text-ink-soft">
+          <p className="mt-4 text-[15px] leading-relaxed text-ink-soft">
             Schedule WhatsApp messages from your own number. Paced like a person, paused when your phone is offline.
           </p>
         </div>
         <div>
-          <div className="text-[14px] font-semibold text-white">Product</div>
-          <ul className="mt-4 space-y-2.5 text-[16px] text-ink-soft">
+          <div className="text-[14px] font-semibold text-ink">Product</div>
+          <ul className="mt-4 space-y-2.5 text-[15px] text-ink-soft">
             <li>
-              <a href="/#how-it-works" className="transition hover:text-white">
+              <a href="/#how-it-works" className="transition hover:text-ink">
                 How it works
               </a>
             </li>
             <li>
-              <a href="/#features" className="transition hover:text-white">
+              <a href="/#features" className="transition hover:text-ink">
                 Features
               </a>
             </li>
             <li>
-              <Link to="/pricing" className="transition hover:text-white">
+              <Link to="/pricing" className="transition hover:text-ink">
                 Pricing
               </Link>
             </li>
             <li>
-              <a href="/#faq" className="transition hover:text-white">
+              <a href="/#faq" className="transition hover:text-ink">
                 FAQ
               </a>
             </li>
           </ul>
         </div>
         <div>
-          <div className="text-[14px] font-semibold text-white">Account</div>
-          <ul className="mt-4 space-y-2.5 text-[16px] text-ink-soft">
+          <div className="text-[14px] font-semibold text-ink">Account</div>
+          <ul className="mt-4 space-y-2.5 text-[15px] text-ink-soft">
             <li>
-              <Link to="/signup" className="transition hover:text-white">
+              <Link to="/signup" className="transition hover:text-ink">
                 Create an account
               </Link>
             </li>
             <li>
-              <Link to="/login" className="transition hover:text-white">
+              <Link to="/login" className="transition hover:text-ink">
                 Log in
               </Link>
             </li>
             <li>
-              <Link to="/forgot-password" className="transition hover:text-white">
+              <Link to="/forgot-password" className="transition hover:text-ink">
                 Reset password
               </Link>
             </li>
           </ul>
         </div>
         <div>
-          <div className="text-[14px] font-semibold text-white">Contact</div>
-          <ul className="mt-4 space-y-2.5 text-[16px] text-ink-soft">
+          <div className="text-[14px] font-semibold text-ink">Contact</div>
+          <ul className="mt-4 space-y-2.5 text-[15px] text-ink-soft">
             <li>
               <a href="mailto:hello@fastpace.app" className="transition hover:text-brand-bright">
                 hello@fastpace.app
@@ -376,7 +376,7 @@ export function MarketingFooter() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/[0.07]">
+      <div className="border-t border-ink/[0.07]">
         <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-2 px-5 py-6 text-[15px] text-ink-mute sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <span>© {new Date().getFullYear()} Fastpace. All rights reserved.</span>
           <span className="inline-flex items-center gap-1.5">
