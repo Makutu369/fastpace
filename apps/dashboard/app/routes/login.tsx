@@ -105,14 +105,14 @@ export default function LoginPage() {
           </Alert>
         ) : null}
         {error ? (
-          <div className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-[15px] text-danger">
+          <div className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-[15px] text-[#fecaca]">
             <div className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="font-semibold">{error}</div>
                 {errorCode === "email_not_verified" ? (
                   resent ? (
-                    <div className="mt-1.5 flex items-center gap-1.5 text-lime">
+                    <div className="mt-1.5 flex items-center gap-1.5 text-[#a7f3d0]">
                       <CheckCircle2 className="size-3.5" /> Confirmation email sent. Check your inbox.
                     </div>
                   ) : (
@@ -120,7 +120,7 @@ export default function LoginPage() {
                       type="button"
                       onClick={() => void resendVerification()}
                       disabled={resending}
-                      className="mt-1 inline-flex items-center rounded-full px-2 py-1 font-semibold text-ink-soft transition hover:bg-ink/[0.06] hover:text-ink disabled:opacity-60"
+                      className="mt-1 inline-flex items-center rounded-full px-2 py-1 font-semibold text-ink-soft transition hover:bg-white/[0.06] hover:text-white disabled:opacity-60"
                     >
                       {resending ? "Sending…" : "Resend confirmation email"}
                     </button>
@@ -150,7 +150,7 @@ export default function LoginPage() {
           label="Password"
           htmlFor="password"
           action={
-            <Link to="/forgot-password" className="text-sm font-semibold text-brand-bright underline-offset-4 hover:underline">
+            <Link to="/forgot-password" className="text-[14.5px] font-semibold text-brand-bright underline-offset-4 hover:underline">
               Forgot password?
             </Link>
           }

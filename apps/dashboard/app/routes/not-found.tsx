@@ -16,7 +16,7 @@ export default function NotFoundPage() {
         <p className="mt-10 font-display text-[108px] font-extrabold leading-none tracking-[-0.05em] text-brand-bright">
           404
         </p>
-        <h1 className="-mt-2 font-display text-[36px] font-bold tracking-[-0.03em] text-ink">
+        <h1 className="-mt-2 font-display text-[36px] font-bold tracking-[-0.03em] text-white">
           This page took the day off.
         </h1>
         <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">

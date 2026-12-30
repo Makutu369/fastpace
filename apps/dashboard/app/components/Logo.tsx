@@ -1,11 +1,28 @@
 import { cn } from "~/lib/utils";
 
 export function LogoMark({ className, tone = "brand" }: { className?: string; tone?: "brand" | "light" | "ink" }) {
+  const bg =
+    tone === "light"
+      ? "bg-white text-[#612bd3] shadow-[0_0_24px_rgba(255,255,255,0.2)]"
+      : tone === "ink"
+        ? "bg-[#242323] border border-white/15 text-white"
+        : "bg-brand text-white ring-1 ring-inset ring-white/20";
+
+  const clockStroke = tone === "light" ? "#612bd3" : tone === "ink" ? "#242323" : "#4c27e1";
+
   return (
-    <svg viewBox="0 0 40 40" className={cn("size-9 shrink-0", className)} aria-hidden>
-      <path fill={tone === "light" ? "#fff" : tone === "ink" ? "#11392e" : "#08785b"} d="M20 1.5C9.3 1.5 1 8.5 1 18.7c0 4.5 1.8 8.3 5 11.4L4.4 37a1.2 1.2 0 0 0 1.7 1.4l8.4-3.3c1.8.5 3.6.8 5.5.8 10.7 0 19-7 19-17.2S30.7 1.5 20 1.5Z"/>
-  <path fill={tone === "light" ? "#08785b" : "#a3ffcf"} d="M10 21.5a1 1 0 0 1-.6-1.8L23.1 8.4c.8-.7 2 .2 1.6 1.1l-3.2 7H30a1 1 0 0 1 .6 1.8L16.9 29.6c-.8.7-2-.2-1.6-1.1l3.2-7Z"/>
-    </svg>
+    <span
+      className={cn("relative inline-flex size-9.5 shrink-0 items-center justify-center rounded-[10px]", bg, className)}
+      aria-hidden
+    >
+      <svg viewBox="0 0 24 24" fill="none" className="size-[22px]">
+        <path
+          d="M5.1 7.2A2.7 2.7 0 0 1 7.8 4.5h8.4a2.7 2.7 0 0 1 2.7 2.7v5.6a2.7 2.7 0 0 1-2.7 2.7h-4.3l-3.6 3.05a.4.4 0 0 1-.66-.3V15.5h-.14a2.7 2.7 0 0 1-2.7-2.7V7.2Z"
+          fill="currentColor"
+        />
+        <path d="M12 7.7v2.15l1.85 1.1" stroke={clockStroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
   );
 }
 
@@ -19,10 +36,10 @@ export function Logo({
   showWord?: boolean;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
+    <span className={cn("inline-flex items-center gap-3", className)}>
       <LogoMark tone={tone} />
       {showWord ? (
-        <span className="font-display text-[24px] font-bold leading-none tracking-[-0.055em] text-ink">
+        <span className="font-display text-[22px] font-extrabold leading-none tracking-[-0.04em] text-white">
           fastpace
         </span>
       ) : null}

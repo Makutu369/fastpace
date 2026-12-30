@@ -221,7 +221,7 @@ function StatusMediaFrame({
 
   if (!enabled || failed) {
     return (
-      <div className={cn("flex h-full w-full items-center justify-center bg-black/30 text-ink/45", className)}>
+      <div className={cn("flex h-full w-full items-center justify-center bg-black/30 text-white/45", className)}>
         <MediaKindIcon kind={item.mediaKind} className="size-7" />
       </div>
     );
@@ -229,8 +229,8 @@ function StatusMediaFrame({
 
   if (!url) {
     return (
-      <div className={cn("flex h-full w-full items-center justify-center bg-ink/[0.04]", className)}>
-        <span className="size-6 animate-spin rounded-full border-2 border-ink/20 border-t-white/70" />
+      <div className={cn("flex h-full w-full items-center justify-center bg-white/[0.04]", className)}>
+        <span className="size-6 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
       </div>
     );
   }
@@ -633,10 +633,10 @@ export default function StatusPage() {
             <Card className="overflow-hidden">
               <div className="flex flex-col gap-3 border-b border-line-soft bg-paper/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
-                  <h2 className="font-display text-[17px] font-semibold tracking-[-0.015em] text-ink">Create a status</h2>
+                  <h2 className="font-display text-[17px] font-semibold tracking-[-0.015em] text-white">Create a status</h2>
                   <p className="mt-0.5 text-[14px] text-ink-mute">Choose where it goes, who sees it, and what it says.</p>
                 </div>
-                <div className="flex w-full items-center gap-0.5 rounded-full bg-ink/[0.06] p-1 sm:inline-flex sm:w-fit" role="group" aria-label="When to post">
+                <div className="flex w-full items-center gap-0.5 rounded-full bg-white/[0.06] p-1 sm:inline-flex sm:w-fit" role="group" aria-label="When to post">
                   <button
                     type="button"
                     onClick={() => {
@@ -647,7 +647,7 @@ export default function StatusPage() {
                     className={cn(
                       "inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition sm:flex-initial",
                       !scheduled
-                        ? "bg-surface-raised text-ink"
+                        ? "bg-surface-raised text-white"
                         : "text-ink-mute hover:text-ink-soft",
                     )}
                   >
@@ -660,7 +660,7 @@ export default function StatusPage() {
                     className={cn(
                       "inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition sm:flex-initial",
                       scheduled
-                        ? "bg-surface-raised text-ink"
+                        ? "bg-surface-raised text-white"
                         : "text-ink-mute hover:text-ink-soft",
                     )}
                   >
@@ -696,7 +696,7 @@ export default function StatusPage() {
                           <button
                             type="button"
                             onClick={() => setScheduledFor(null)}
-                            className="inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[12.5px] font-medium text-ink-mute transition hover:bg-ink/[0.06] hover:text-ink"
+                            className="inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[12.5px] font-medium text-ink-mute transition hover:bg-white/[0.06] hover:text-white"
                             aria-label="Clear schedule"
                           >
                             Clear
@@ -704,7 +704,7 @@ export default function StatusPage() {
                         ) : null}
                       </div>
                     ) : (
-                      <div className="flex h-10 items-center gap-2 rounded-full border border-line-soft bg-ink/[0.03] px-4 text-[13px] text-ink-mute">
+                      <div className="flex h-10 items-center gap-2 rounded-full border border-line-soft bg-white/[0.03] px-4 text-[13px] text-ink-mute">
                         <Send className="size-3.5 shrink-0 text-ink-soft" />
                         Goes out immediately to your audience
                       </div>
@@ -734,20 +734,20 @@ export default function StatusPage() {
                             className={cn(
                               "flex items-center gap-3 rounded-xl border border-transparent px-3.5 py-2.5 text-left transition",
                               active
-                                ? "bg-ink/[0.1]"
-                                : "bg-surface hover:bg-ink/[0.05]",
+                                ? "bg-white/[0.1]"
+                                : "bg-surface hover:bg-white/[0.05]",
                             )}
                           >
                             <span
                               className={cn(
                                 "flex size-8 shrink-0 items-center justify-center rounded-full transition",
-                                active ? "bg-brand text-white" : "bg-ink/[0.06] text-ink-soft",
+                                active ? "bg-white text-[#0e0e0e]" : "bg-white/[0.06] text-ink-soft",
                               )}
                             >
                               <Icon className="size-4" />
                             </span>
                             <span className="min-w-0">
-                              <span className="block truncate text-[13px] font-semibold text-ink">{option.title}</span>
+                              <span className="block truncate text-[13px] font-semibold text-white">{option.title}</span>
                               <span className="block truncate text-[11.5px] text-ink-mute">{option.desc}</span>
                             </span>
                           </button>
@@ -775,7 +775,7 @@ export default function StatusPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedContacts([])}
-                              className="inline-flex h-9 shrink-0 items-center rounded-full px-3 text-[12px] font-medium text-ink-mute transition hover:bg-ink/[0.06] hover:text-ink"
+                              className="inline-flex h-9 shrink-0 items-center rounded-full px-3 text-[12px] font-medium text-ink-mute transition hover:bg-white/[0.06] hover:text-white"
                             >
                               Clear ({selectedContacts.length})
                             </button>
@@ -783,7 +783,7 @@ export default function StatusPage() {
                         </div>
                         {contactsLoading ? (
                           <div className="flex items-center justify-center gap-2 py-5 text-xs text-ink-mute">
-                            <span className="size-3.5 animate-spin rounded-full border-2 border-ink/20 border-t-white/70" />
+                            <span className="size-3.5 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
                             Loading contacts…
                           </div>
                         ) : contactsError ? (
@@ -810,8 +810,8 @@ export default function StatusPage() {
                                   className={cn(
                                     "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition",
                                     checked
-                                      ? "bg-ink/[0.09] text-ink"
-                                      : "text-ink-soft hover:bg-ink/[0.04] hover:text-ink",
+                                      ? "bg-white/[0.09] text-white"
+                                      : "text-ink-soft hover:bg-white/[0.04] hover:text-white",
                                   )}
                                 >
                                   <span className="min-w-0">
@@ -823,7 +823,7 @@ export default function StatusPage() {
                                   <span
                                     className={cn(
                                       "flex size-[18px] shrink-0 items-center justify-center rounded-md border transition",
-                                      checked ? "border-brand bg-brand text-white" : "border-ink/20",
+                                      checked ? "border-white bg-white text-black" : "border-white/20",
                                     )}
                                   >
                                     {checked ? <Check className="size-3" /> : null}
@@ -859,7 +859,7 @@ export default function StatusPage() {
 
               <div className="space-y-5 border-t border-line-soft px-5 py-6 sm:px-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex w-full gap-0.5 rounded-full bg-ink/[0.06] p-1 sm:inline-flex sm:w-fit" role="tablist" aria-label="Status type">
+                  <div className="flex w-full gap-0.5 rounded-full bg-white/[0.06] p-1 sm:inline-flex sm:w-fit" role="tablist" aria-label="Status type">
                     <button
                       type="button"
                       role="tab"
@@ -868,7 +868,7 @@ export default function StatusPage() {
                       className={cn(
                         "inline-flex h-8 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium transition sm:flex-initial",
                         mode === "text"
-                          ? "bg-surface-raised text-ink"
+                          ? "bg-surface-raised text-white"
                           : "text-ink-mute hover:text-ink-soft",
                       )}
                     >
@@ -882,7 +882,7 @@ export default function StatusPage() {
                       className={cn(
                         "inline-flex h-8 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium transition sm:flex-initial",
                         mode === "image"
-                          ? "bg-surface-raised text-ink"
+                          ? "bg-surface-raised text-white"
                           : "text-ink-mute hover:text-ink-soft",
                       )}
                     >
@@ -926,7 +926,7 @@ export default function StatusPage() {
                               className={cn(
                                 "size-7 rounded-full border border-transparent transition",
                                 bgColor === c.hex
-                                  ? "scale-110 ring-2 ring-ink/40 ring-offset-2 ring-offset-surface"
+                                  ? "scale-110 ring-2 ring-white/40 ring-offset-2 ring-offset-surface"
                                   : "hover:scale-105",
                               )}
                               style={{ backgroundColor: c.hex }}
@@ -937,7 +937,7 @@ export default function StatusPage() {
 
                       <div className="space-y-2">
                         <div className="text-[12.5px] font-medium text-ink-mute">Font</div>
-                        <div className="flex items-center gap-0.5 rounded-full bg-ink/[0.06] p-1">
+                        <div className="flex items-center gap-0.5 rounded-full bg-white/[0.06] p-1">
                           {FONTS.map((f) => (
                             <button
                               key={f.id}
@@ -947,7 +947,7 @@ export default function StatusPage() {
                               className={cn(
                                 "rounded-full px-3 py-1 text-[12px] font-medium transition",
                                 fontId === f.id
-                                  ? "bg-surface-raised text-ink"
+                                  ? "bg-surface-raised text-white"
                                   : "text-ink-mute hover:text-ink-soft",
                               )}
                             >
@@ -980,7 +980,7 @@ export default function StatusPage() {
                           ) : null}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-[14px] font-medium text-ink">{file.name}</div>
+                          <div className="truncate text-[14px] font-medium text-white">{file.name}</div>
                           <div className="mt-0.5 text-[12px] text-ink-mute">
                             {file.type.startsWith("video/") ? "Video" : "Image"} · {formatBytes(file.size)}
                           </div>
@@ -988,7 +988,7 @@ export default function StatusPage() {
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="inline-flex h-9 shrink-0 items-center rounded-full border border-line bg-surface px-3.5 text-[12.5px] font-semibold text-ink transition hover:bg-surface-raised"
+                          className="inline-flex h-9 shrink-0 items-center rounded-full border border-line bg-surface px-3.5 text-[12.5px] font-semibold text-white transition hover:bg-surface-raised"
                         >
                           Replace
                         </button>
@@ -996,7 +996,7 @@ export default function StatusPage() {
                           type="button"
                           onClick={() => onPickFile(null)}
                           aria-label="Remove file"
-                          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-ink-mute transition hover:bg-ink/[0.08] hover:text-ink"
+                          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
                         >
                           <X className="size-4" />
                         </button>
@@ -1005,12 +1005,12 @@ export default function StatusPage() {
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="flex w-full flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-line bg-paper-deep/50 px-6 py-10 text-center transition hover:border-ink/25 hover:bg-ink/[0.02]"
+                        className="flex w-full flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-line bg-paper-deep/50 px-6 py-10 text-center transition hover:border-white/25 hover:bg-white/[0.02]"
                       >
                         <span className="flex size-10 items-center justify-center rounded-lg border border-line-soft bg-surface text-ink-soft">
                           <Upload className="size-4" />
                         </span>
-                        <span className="text-[14px] font-semibold text-ink">Upload a photo or video</span>
+                        <span className="text-[14px] font-semibold text-white">Upload a photo or video</span>
                         <span className="text-[12.5px] text-ink-mute">JPG, PNG, WEBP, MP4 or MOV</span>
                       </button>
                     )}
@@ -1078,12 +1078,12 @@ export default function StatusPage() {
         <div className="space-y-3 xl:sticky xl:top-20">
           <div className="flex items-center justify-between px-1">
             <div className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-ink-mute">Live preview</div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-ink/[0.05] px-2.5 py-1 text-[11px] font-medium text-ink-mute">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-ink-mute">
               <Clock3 className="size-3" /> 24 hours
             </span>
           </div>
 
-          <div data-theme="dark" className="relative mx-auto w-full max-w-[320px] rounded-[2.5rem] border border-ink/10 bg-[#0b0b0b] p-2 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
+          <div className="relative mx-auto w-full max-w-[320px] rounded-[2.5rem] border border-white/10 bg-[#0b0b0b] p-2 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
             <div
               className="relative flex aspect-[9/16] w-full flex-col items-center justify-center overflow-hidden rounded-[2rem] p-5 text-center"
               style={{ backgroundColor: mode === "text" ? bgColor : "#0a0a0a" }}
@@ -1095,24 +1095,24 @@ export default function StatusPage() {
                 />
               ) : null}
               <div className="absolute left-3 right-3 top-3 flex gap-1">
-                <span className="h-0.5 flex-1 rounded-full bg-ink/90" />
-                <span className="h-0.5 flex-1 rounded-full bg-ink/30" />
-                <span className="h-0.5 flex-1 rounded-full bg-ink/30" />
+                <span className="h-0.5 flex-1 rounded-full bg-white/90" />
+                <span className="h-0.5 flex-1 rounded-full bg-white/30" />
+                <span className="h-0.5 flex-1 rounded-full bg-white/30" />
               </div>
               <div className="absolute left-3.5 top-6 flex max-w-[calc(100%-28px)] items-center gap-2 text-left">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-ink/20 text-[11px] font-bold text-ink backdrop-blur-sm">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/20 text-[11px] font-bold text-white backdrop-blur-sm">
                   {(selectedAccountName || "W").slice(0, 1).toUpperCase()}
                 </span>
                 <div className="min-w-0">
-                  <div className="truncate text-[12px] font-semibold leading-tight text-ink">My Status</div>
-                  <div className="truncate text-[10.5px] leading-tight text-ink/70">{previewWhen}</div>
+                  <div className="truncate text-[12px] font-semibold leading-tight text-white">My Status</div>
+                  <div className="truncate text-[10.5px] leading-tight text-white/70">{previewWhen}</div>
                 </div>
               </div>
 
               {mode === "text" ? (
                 <p
                   className={cn(
-                    "relative z-[1] max-w-full whitespace-pre-wrap break-words text-[21px] leading-snug text-ink drop-shadow-sm",
+                    "relative z-[1] max-w-full whitespace-pre-wrap break-words text-[21px] leading-snug text-white drop-shadow-sm",
                     activeFont.className,
                   )}
                 >
@@ -1131,14 +1131,14 @@ export default function StatusPage() {
                   <img src={previewUrl} alt="Status preview" className="relative z-[1] max-h-full max-w-full rounded-2xl object-contain" />
                 )
               ) : (
-                <div className="flex flex-col items-center gap-2 text-ink/40">
+                <div className="flex flex-col items-center gap-2 text-white/40">
                   <ImageIcon className="size-7" />
                   <span className="text-[13px]">No media selected</span>
                 </div>
               )}
 
               {mode === "image" && caption.trim() ? (
-                <div className="absolute bottom-4 left-3 right-3 rounded-2xl bg-black/65 px-3 py-2 text-left text-[12.5px] leading-snug text-ink backdrop-blur-sm">
+                <div className="absolute bottom-4 left-3 right-3 rounded-2xl bg-black/65 px-3 py-2 text-left text-[12.5px] leading-snug text-white backdrop-blur-sm">
                   {caption.trim()}
                 </div>
               ) : null}
@@ -1162,7 +1162,7 @@ export default function StatusPage() {
       <section className="space-y-4" aria-labelledby="status-history-heading">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 id="status-history-heading" className="font-display text-[22px] font-bold tracking-[-0.025em] text-ink">
+            <h2 id="status-history-heading" className="font-display text-[22px] font-bold tracking-[-0.025em] text-white">
               Status history
             </h2>
             <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">
@@ -1193,7 +1193,7 @@ export default function StatusPage() {
         </div>
 
         <div className="no-scrollbar max-w-full overflow-x-auto pb-1">
-          <div className="inline-flex min-w-max items-center gap-1 rounded-full border border-line-soft bg-ink/[0.04] p-1" role="tablist" aria-label="Status history filter">
+          <div className="inline-flex min-w-max items-center gap-1 rounded-full border border-line-soft bg-white/[0.04] p-1" role="tablist" aria-label="Status history filter">
             {HISTORY_TABS.map((tab) => {
               const active = historyFilter === tab.id;
               const count = historyCounts?.[tab.countKey];
@@ -1206,7 +1206,7 @@ export default function StatusPage() {
                   onClick={() => setHistoryFilter(tab.id)}
                   className={cn(
                     "inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-semibold transition",
-                    active ? "bg-brand text-white" : "text-ink-mute hover:bg-ink/[0.05] hover:text-ink",
+                    active ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:bg-white/[0.05] hover:text-white",
                   )}
                 >
                   {tab.label}
@@ -1214,7 +1214,7 @@ export default function StatusPage() {
                     <span
                       className={cn(
                         "rounded-full px-1.5 py-0.5 text-[10.5px] leading-none tabular",
-                        active ? "bg-white/20 text-white" : "bg-ink/[0.07] text-ink-mute",
+                        active ? "bg-black/10 text-[#0e0e0e]" : "bg-white/[0.07] text-ink-mute",
                       )}
                     >
                       {count}
@@ -1274,7 +1274,7 @@ export default function StatusPage() {
               ))}
             </div>
             <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-              <span className="text-[13px] text-ink-mute">
+              <span className="text-[13.5px] text-ink-mute">
                 Showing {historyItems.length.toLocaleString()} of {historyTotal.toLocaleString()} status
                 {historyTotal === 1 ? "" : "es"}
               </span>
@@ -1315,34 +1315,34 @@ function StatusHistoryCard({
       : formatTimeAgo(when);
 
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-ink/[0.07] bg-surface shadow-card transition hover:border-ink/[0.14] hover:shadow-lift">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-surface shadow-card transition hover:border-white/[0.14] hover:shadow-lift">
       <div
-        data-theme="dark" className="relative aspect-[16/10] w-full overflow-hidden"
+        className="relative aspect-[16/10] w-full overflow-hidden"
         style={!media ? { backgroundColor: bg } : undefined}
       >
         {media ? (
           <StatusMediaFrame item={item} />
         ) : (
           <div className="flex h-full w-full items-center justify-center p-4">
-            <p className={cn("line-clamp-4 whitespace-pre-wrap text-center text-[16px] font-semibold leading-snug text-ink", fontClass)}>
+            <p className={cn("line-clamp-4 whitespace-pre-wrap text-center text-[16px] font-semibold leading-snug text-white", fontClass)}>
               {item.body || "Text status"}
             </p>
           </div>
         )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-black/20" />
         <div className="absolute left-3 top-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-ink backdrop-blur-md">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
             {media ? <MediaKindIcon kind={item.mediaKind} className="size-3" /> : <Type className="size-3" />}
             {media ? (item.mediaKind === "video" ? "Video" : "Image") : "Text"}
           </span>
         </div>
         {media && item.mediaKind === "video" ? (
-          <span className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-black/50 text-ink backdrop-blur-md">
+          <span className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md">
             <Play className="size-3.5 fill-current" />
           </span>
         ) : null}
         {media && item.body ? (
-          <p className="absolute bottom-3 left-3 right-3 line-clamp-2 text-[12.5px] font-medium leading-snug text-ink drop-shadow">
+          <p className="absolute bottom-3 left-3 right-3 line-clamp-2 text-[12.5px] font-medium leading-snug text-white drop-shadow">
             {item.body}
           </p>
         ) : null}
@@ -1351,7 +1351,7 @@ function StatusHistoryCard({
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-[14px] font-semibold text-ink">
+            <p className="truncate text-[14px] font-semibold text-white">
               {item.accountLabel || item.accountPhone || "WhatsApp"}
             </p>
             <p className="mt-0.5 truncate text-[12px] text-ink-mute">{statusWhen}</p>
@@ -1427,19 +1427,19 @@ function StatusDetailModal({
       }
     >
       <div className="space-y-5">
-        <div data-theme="dark" className="mx-auto w-full max-w-[230px] overflow-hidden rounded-[2rem] border-4 border-ink/10 bg-black shadow-pop">
+        <div className="mx-auto w-full max-w-[230px] overflow-hidden rounded-[2rem] border-4 border-white/10 bg-black shadow-pop">
           <div className="relative aspect-[9/16] w-full" style={!media ? { backgroundColor: bg } : undefined}>
             {media ? (
               <StatusMediaFrame item={item} fit="contain" />
             ) : (
               <div className="flex h-full w-full items-center justify-center p-5">
-                <p className={cn("whitespace-pre-wrap break-words text-center text-[19px] font-semibold leading-snug text-ink", fontClass)}>
+                <p className={cn("whitespace-pre-wrap break-words text-center text-[19px] font-semibold leading-snug text-white", fontClass)}>
                   {item.body || "Text status"}
                 </p>
               </div>
             )}
             {media && item.body ? (
-              <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-black/65 px-3 py-2 text-left text-[12px] leading-snug text-ink backdrop-blur-md">
+              <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-black/65 px-3 py-2 text-left text-[12px] leading-snug text-white backdrop-blur-md">
                 {item.body}
               </div>
             ) : null}

@@ -32,14 +32,14 @@ export function meta() {
 export default function PricingPage() {
   const { plans } = useLoaderData<typeof loader>();
   return (
-    <div className="min-h-screen overflow-x-clip bg-paper text-ink">
+    <div className="min-h-screen overflow-x-clip bg-paper text-white">
       <MarketingNav variant="pricing" />
-      <section className="relative overflow-hidden border-b border-ink/[0.07]">
-        <div className="relative mx-auto w-full max-w-[1320px] px-5 pt-16 pb-14 text-center sm:px-8 sm:pt-16">
-          <h1 className="mx-auto max-w-3xl text-balance font-display text-[40px] font-extrabold leading-[1.03] tracking-[-0.04em] text-ink sm:text-[68px]">
-            A plan for every message.
+      <section className="relative overflow-hidden border-b border-white/[0.07]">
+        <div className="relative mx-auto w-full max-w-[1320px] px-5 pt-16 pb-14 text-center sm:px-8 sm:pt-24">
+          <h1 className="mx-auto max-w-3xl text-balance font-display text-[50px] font-extrabold leading-[1.03] tracking-[-0.04em] text-white sm:text-[68px]">
+            Pay for the messages you send. Nothing else.
           </h1>
-          <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-ink-soft">
+          <p className="mx-auto mt-5 max-w-xl text-[19px] leading-relaxed text-ink-soft">
             Every plan includes scheduling, attachments, delivery receipts, contacts and opt-out protection. Start free, upgrade when you&apos;re ready, and cancel renewal whenever you like.
           </p>
         </div>

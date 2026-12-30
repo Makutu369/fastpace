@@ -92,7 +92,7 @@ export default function SignupPage() {
           </Link>
         }
       >
-        <div className="rounded-2xl border border-line-soft bg-surface p-6 text-center shadow-card">
+        <div className="rounded-2xl border border-white/[0.05] bg-surface p-6 text-center shadow-card">
           <MailCheck className="mx-auto size-7 text-ink-mute" />
           <p className="mt-4 text-[16px] leading-relaxed text-ink-soft">
             Open the email we sent to <span className="font-semibold text-ink">{email.trim().toLowerCase()}</span> and tap the
@@ -122,12 +122,12 @@ export default function SignupPage() {
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {plan && plan !== "free" ? (
-          <div className="rounded-xl border border-[#10b981]/30 bg-[#10b981]/14 px-4 py-2.5 text-sm font-medium text-lime">
+          <div className="rounded-xl border border-[#10b981]/30 bg-[#10b981]/14 px-4 py-2.5 text-[14.5px] font-medium text-[#a7f3d0]">
             You picked the <span className="font-bold capitalize">{plan}</span> plan. You can review it after creating your workspace.
           </div>
         ) : null}
         {error ? (
-          <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-[15px] text-danger">
+          <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-[15px] text-[#fecaca]">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{error}</div>

@@ -55,7 +55,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-[env(safe-area-inset-bottom)] z-[100] flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:right-4 sm:items-end"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:right-4 sm:items-end"
         aria-live="polite"
         aria-atomic="false"
       >
@@ -64,10 +64,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={item.id}
             role={item.tone === "error" ? "alert" : "status"}
             className={cn(
-              "pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium leading-snug shadow-pop animate-pop-in backdrop-blur-xl",
-              item.tone === "success" && "border-lime/40 bg-surface text-ink",
-              item.tone === "error" && "border-danger/45 bg-surface text-danger",
-              item.tone === "info" && "border-ink/15 bg-surface-raised/95 text-ink",
+              "pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-2xl border px-4 py-3 text-[15.5px] font-medium leading-snug shadow-pop animate-pop-in backdrop-blur-xl",
+              item.tone === "success" && "border-[#682ee1]/50 bg-[#1a1919]/95 text-white",
+              item.tone === "error" && "border-danger/45 bg-[#2a1215]/95 text-[#fecaca]",
+              item.tone === "info" && "border-white/15 bg-surface-raised/95 text-white",
             )}
           >
             {item.tone === "success" ? (

@@ -270,7 +270,7 @@ export default function BillingPage() {
             <button
               type="button"
               onClick={() => setVerifyBanner(null)}
-              className="inline-flex h-8 items-center rounded-full bg-ink/[0.08] px-3.5 text-[13px] font-semibold text-ink transition hover:bg-ink/[0.15]"
+              className="inline-flex h-8 items-center rounded-full bg-white/[0.08] px-3.5 text-[13.5px] font-semibold text-white transition hover:bg-white/[0.15]"
             >
               Dismiss
             </button>
@@ -310,7 +310,7 @@ export default function BillingPage() {
               <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
                 {currentPlanRow?.description || "Your current Fastpace plan."}
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-mute">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14.5px] text-ink-mute">
                 <span className="font-semibold text-ink">
                   {money(plan.priceMinor, plan.currency)}
                   <span className="font-normal text-ink-mute">{isFree ? " forever" : planIntervalLabel(plan.interval)}</span>
@@ -348,7 +348,7 @@ export default function BillingPage() {
         </div>
 
         {sub?.cancelAtPeriodEnd && periodEnd && !isFree ? (
-          <div className="flex items-start gap-2.5 border-t border-warn/30 bg-warn-soft px-5 py-3 text-sm leading-relaxed text-warn sm:px-6">
+          <div className="flex items-start gap-2.5 border-t border-warn/30 bg-warn-soft px-5 py-3 text-[14.5px] leading-relaxed text-[#fde68a] sm:px-6">
             <Info className="mt-0.5 size-4 shrink-0" />
             <span>
               Renewal is canceled. You keep {plan.name} features until <span className="font-semibold">{formatDateShort(periodEnd)}</span>, then the workspace
@@ -357,7 +357,7 @@ export default function BillingPage() {
           </div>
         ) : null}
         {!isFree && sub && !sub.recurring && !sub.cancelAtPeriodEnd && periodEnd ? (
-          <div className="flex items-start gap-2.5 border-t border-line-soft bg-paper/60 px-5 py-3 text-sm leading-relaxed text-ink-soft sm:px-6">
+          <div className="flex items-start gap-2.5 border-t border-line-soft bg-paper/60 px-5 py-3 text-[14.5px] leading-relaxed text-ink-soft sm:px-6">
             <Info className="mt-0.5 size-4 shrink-0 text-ink-mute" />
             <span>
               This plan was paid as a one-time period and doesn&apos;t renew automatically. It stays active until{" "}
@@ -402,7 +402,7 @@ export default function BillingPage() {
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink">Choose the right plan</h2>
-              <p className="mt-1 text-[15px] text-ink-soft">
+              <p className="mt-1 text-[15.5px] text-ink-soft">
                 Switch anytime. When you move to a bigger plan, you get the higher limits right away and the new period starts today.
               </p>
             </div>
@@ -448,7 +448,7 @@ export default function BillingPage() {
                 action = (
                   <Button
                     variant={p.code === "starter" ? "primary" : "secondary"}
-                    className={cn("w-full", p.code === "starter" && "bg-brand text-white hover:bg-brand-deep hover:text-white")}
+                    className={cn("w-full", p.code === "starter" && "bg-white text-[#0e0e0e] hover:bg-pink hover:text-white")}
                     loading={loadingThis}
                     disabled={checkingOut !== null || canceling}
                     onClick={() => void startCheckout(p)}
@@ -469,7 +469,7 @@ export default function BillingPage() {
               );
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line-soft bg-surface/70 px-4 py-3 text-[14px] text-ink-mute">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-white/[0.05] bg-surface/70 px-4 py-3 text-[14px] text-ink-mute">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="size-3.5 text-brand-bright" /> Payments handled securely by Paystack
             </span>
@@ -570,13 +570,13 @@ function UsageCard({
 }) {
   return (
     <Card className="p-5">
-      <div className="text-sm font-medium text-ink-soft">{title}</div>
+      <div className="text-[14.5px] font-medium text-ink-soft">{title}</div>
       <div className="mt-3 flex items-baseline gap-1.5">
         <span className="font-display text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink tabular">{used.toLocaleString()}</span>
         <span className="text-[15px] font-medium text-ink-mute tabular">/ {limit.toLocaleString()}</span>
       </div>
       <UsageMeter used={used} limit={limit} className="mt-3" showLabel={false} />
-      <div className="mt-2 text-[13px] text-ink-mute">{note}</div>
+      <div className="mt-2 text-[13.5px] text-ink-mute">{note}</div>
     </Card>
   );
 }
@@ -597,7 +597,7 @@ function PaymentTableRow({ payment, planName, tz }: { payment: PaymentRow; planN
         {formatFullDateTime(payment.paidAt || payment.createdAt, tz)}
       </td>
       <td className="whitespace-nowrap px-5 py-3 font-semibold text-ink">{planName}</td>
-      <td className="whitespace-nowrap px-5 py-3 font-mono text-[13px] text-ink-mute">{payment.reference}</td>
+      <td className="whitespace-nowrap px-5 py-3 font-mono text-[13.5px] text-ink-mute">{payment.reference}</td>
       <td className="whitespace-nowrap px-5 py-3">
         <Status tone={status.tone} icon={status.icon}>
           {status.label}

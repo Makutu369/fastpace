@@ -15,7 +15,7 @@ export function LoadError({
   return (
     <Card className={cn("p-8 text-center", className)}>
       <AlertTriangle className="mx-auto size-6 text-danger" />
-      <p className="mt-3 text-[16px] font-medium text-ink">{message}</p>
+      <p className="mt-3 text-[16px] font-medium text-white">{message}</p>
       {onRetry ? (
         <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
           <RefreshCw className="size-3.5" /> Try again
@@ -54,7 +54,7 @@ export function MediaChip({
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-lg border border-ink/10 bg-paper-deep px-2.5 py-1 text-[13px] font-medium text-ink-soft",
+        "inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/10 bg-paper-deep px-2.5 py-1 text-[13.5px] font-medium text-ink-soft",
         className,
       )}
     >
@@ -82,10 +82,10 @@ export function UsageMeter({
       ? "bg-[#d96b6b]"
       : pct >= 75
         ? "bg-[#c9a96e]"
-        : "bg-brand-bright";
+        : "bg-white/80";
   return (
     <div className={className}>
-      <div className="h-1.5 overflow-hidden rounded-full bg-ink/10">
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
         <div
           className={cn("h-full rounded-full transition-all", bar)}
           style={{ width: `${Math.max(pct, used > 0 ? 3 : 0)}%` }}
@@ -114,8 +114,8 @@ export function DetailRow({
 }) {
   return (
     <div className="flex flex-col gap-0.5 border-b border-line-soft py-2.5 last:border-b-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <dt className="shrink-0 text-[13px] font-medium text-ink-mute">{label}</dt>
-      <dd className={cn("min-w-0 break-words text-[15px] text-ink sm:text-right", mono && "font-mono text-[14px] text-ink-soft")}>
+      <dt className="shrink-0 text-[13.5px] font-medium text-ink-mute">{label}</dt>
+      <dd className={cn("min-w-0 break-words text-[15px] text-white sm:text-right", mono && "font-mono text-[14px] text-ink-soft")}>
         {children}
       </dd>
     </div>

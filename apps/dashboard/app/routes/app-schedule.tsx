@@ -530,7 +530,7 @@ export default function SchedulePage() {
     <div>
       <PageHeader
         title="Schedule a message"
-        description="Choose a recipient, write your message and set a delivery time."
+        description="Write it now. Fastpace sends it at the right moment, with human pacing and opt-out protection built in."
         actions={
           <Link to="/app/queue" className={buttonClasses({ variant: "secondary", size: "md" })}>
             <Clock3 className="size-4" /> View queue
@@ -559,7 +559,7 @@ export default function SchedulePage() {
         <div className="min-w-0 space-y-5">
           {/* Recipient & sender */}
           <Card>
-            <CardHeader title="Who is it for?" description="Pick a saved contact or type a number. " />
+            <CardHeader title="Who is it for?" description="Pick a saved contact or type a number. One message at a time keeps things personal." />
             <div className="space-y-4 px-5 pb-5 sm:px-6 sm:pb-6">
               <Field
                 label="Send from"
@@ -578,7 +578,7 @@ export default function SchedulePage() {
               </Field>
 
               {!accountConnected && selectedAccount ? (
-                <div className="flex items-start gap-2.5 rounded-lg border border-warn/20 bg-warn-soft px-3.5 py-2.5 text-sm leading-relaxed text-warn">
+                <div className="flex items-start gap-2.5 rounded-lg border border-warn/20 bg-warn-soft px-3.5 py-2.5 text-[14.5px] leading-relaxed text-warn">
                   <Info className="mt-0.5 size-4 shrink-0" />
                   <div>
                     This number isn&apos;t connected right now. You can still schedule the message — it will pause safely and send once you{" "}
@@ -594,7 +594,7 @@ export default function SchedulePage() {
                 label="Send to"
                 action={
                   <div
-                    className="inline-flex rounded-full border border-line-soft bg-ink/[0.03] p-0.5"
+                    className="inline-flex rounded-full border border-line-soft bg-white/[0.03] p-0.5"
                     role="group"
                     aria-label="Recipient type"
                   >
@@ -609,7 +609,7 @@ export default function SchedulePage() {
                       className={cn(
                         "inline-flex h-7 items-center rounded-full px-2.5 text-[12.5px] font-semibold transition",
                         recipientMode === "contact"
-                          ? "bg-brand text-white"
+                          ? "bg-white text-[#0e0e0e]"
                           : "text-ink-mute hover:text-ink",
                       )}
                     >
@@ -633,7 +633,7 @@ export default function SchedulePage() {
                       className={cn(
                         "inline-flex h-7 items-center rounded-full px-2.5 text-[12.5px] font-semibold transition",
                         recipientMode === "group"
-                          ? "bg-brand text-white"
+                          ? "bg-white text-[#0e0e0e]"
                           : "text-ink-mute hover:text-ink",
                       )}
                     >
@@ -650,7 +650,7 @@ export default function SchedulePage() {
                       className={cn(
                         "inline-flex h-7 items-center rounded-full px-2.5 text-[12.5px] font-semibold transition",
                         recipientMode === "manual"
-                          ? "bg-brand text-white"
+                          ? "bg-white text-[#0e0e0e]"
                           : "text-ink-mute hover:text-ink",
                       )}
                     >
@@ -712,7 +712,7 @@ export default function SchedulePage() {
                             .catch(() => setGroups([]))
                             .finally(() => setGroupsLoading(false));
                         }}
-                        className="inline-flex h-7 items-center rounded-full px-2.5 font-medium text-ink-soft transition hover:bg-ink/[0.06] hover:text-ink"
+                        className="inline-flex h-7 items-center rounded-full px-2.5 font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
                       >
                         {groupsLoading ? "Syncing…" : "Sync groups"}
                       </button>
@@ -721,10 +721,10 @@ export default function SchedulePage() {
                 ) : recipientMode === "manual" && namedRecipient ? (
                   <div className={cn(inputClasses, "flex h-10 items-center justify-between gap-2.5")}>
                     <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink/10 text-[11px] font-bold text-ink-soft">
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold text-ink-soft">
                         {initials(namedRecipient.name)}
                       </span>
-                      <span className="truncate text-sm font-medium text-ink">
+                      <span className="truncate text-[14.5px] font-medium text-white">
                         {namedRecipient.name}
                       </span>
                     </span>
@@ -734,7 +734,7 @@ export default function SchedulePage() {
                         setNamedRecipient(null);
                         setManualPhone("");
                       }}
-                      className="inline-flex h-7 items-center rounded-full px-2.5 text-[12px] font-medium text-ink-mute transition hover:bg-ink/[0.06] hover:text-ink"
+                      className="inline-flex h-7 items-center rounded-full px-2.5 text-[12px] font-medium text-ink-mute transition hover:bg-white/[0.06] hover:text-white"
                     >
                       Change
                     </button>
@@ -753,16 +753,16 @@ export default function SchedulePage() {
                     >
                       {selectedContact ? (
                         <span className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink/10 text-[12px] font-bold text-ink-soft">
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12px] font-bold text-ink-soft">
                             {initials(selectedContact.name || selectedContact.phone)}
                           </span>
-                          <span className="truncate text-[15px] font-medium text-ink">
+                          <span className="truncate text-[15.5px] font-medium text-ink">
                             {selectedContact.name ? `${selectedContact.name} · ` : ""}
                             {displayPhone(selectedContact.phone)}
                           </span>
                         </span>
                       ) : (
-                        <span className="truncate text-[15px]">Choose a contact…</span>
+                        <span className="truncate text-[15.5px]">Choose a contact…</span>
                       )}
                       <ChevronDown className="size-4 shrink-0 text-ink-mute" />
                     </button>
@@ -796,8 +796,8 @@ export default function SchedulePage() {
                                   }}
                                   className={cn(
                                     "flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-[15px] transition",
-                                    c.optedOut ? "cursor-not-allowed opacity-55" : "hover:bg-ink/[0.06]",
-                                    active && "bg-ink/[0.08]",
+                                    c.optedOut ? "cursor-not-allowed opacity-55" : "hover:bg-white/[0.06]",
+                                    active && "bg-white/[0.08]",
                                   )}
                                 >
                                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-paper-deep text-[13px] font-bold text-ink-soft">
@@ -805,18 +805,18 @@ export default function SchedulePage() {
                                   </span>
                                   <span className="min-w-0 flex-1">
                                     <span className="block truncate font-medium text-ink">{c.name || displayPhone(c.phone)}</span>
-                                    <span className="block truncate text-[13px] text-ink-mute">
+                                    <span className="block truncate text-[13.5px] text-ink-mute">
                                       {displayPhone(c.phone)}
                                       {c.optedOut ? " · opted out" : ""}
                                     </span>
                                   </span>
-                                  {active ? <Check className="size-4 shrink-0 text-ink" /> : null}
+                                  {active ? <Check className="size-4 shrink-0 text-white" /> : null}
                                 </button>
                               </li>
                             );
                           })}
                           {filteredContacts.length === 0 ? (
-                            <li className="px-3 py-5 text-center text-sm text-ink-mute">
+                            <li className="px-3 py-5 text-center text-[14.5px] text-ink-mute">
                               No contacts match “{contactQuery}”. Try a different search or enter the number manually.
                             </li>
                           ) : null}
@@ -872,14 +872,14 @@ export default function SchedulePage() {
                   void handleFile(e.dataTransfer.files?.[0]);
                 }}
                 className={cn(
-                  "rounded-2xl border bg-ink/[0.03] transition",
-                  dragging ? "border-ink/30 bg-ink/[0.06]" : "border-ink/[0.07] focus-within:border-ink/20",
+                  "rounded-2xl border bg-white/[0.03] transition",
+                  dragging ? "border-white/30 bg-white/[0.06]" : "border-white/[0.07] focus-within:border-white/20",
                 )}
               >
                 {attachment || uploading ? (
                   <div className="px-3 pt-3">
                     {attachment ? (
-                      <div className="flex items-center gap-3 rounded-xl bg-ink/[0.05] p-2 pr-2.5">
+                      <div className="flex items-center gap-3 rounded-xl bg-white/[0.05] p-2 pr-2.5">
                         {attachment.previewUrl ? (
                           <img
                             src={attachment.previewUrl}
@@ -887,26 +887,26 @@ export default function SchedulePage() {
                             className="size-12 shrink-0 rounded-lg object-cover"
                           />
                         ) : (
-                          <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-ink/[0.06] text-ink-soft">
+                          <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-ink-soft">
                             <MediaKindIcon kind={attachment.asset.kind} className="size-5" />
                           </span>
                         )}
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[15px] font-semibold text-ink">{attachment.asset.filename}</div>
-                          <div className="mt-0.5 text-[13px] text-ink-mute">{formatBytes(attachment.asset.size)}</div>
+                          <div className="mt-0.5 text-[13.5px] text-ink-mute">{formatBytes(attachment.asset.size)}</div>
                         </div>
                         <button
                           type="button"
                           onClick={removeAttachment}
                           aria-label="Remove attachment"
-                          className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-mute transition hover:bg-ink/[0.08] hover:text-ink"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
                         >
                           <X className="size-4" />
                         </button>
                       </div>
                     ) : (
                       <div className="flex items-center gap-2.5 px-1 py-1 text-[14px] text-ink-mute">
-                        <span className="size-4 animate-spin rounded-full border-2 border-ink/20 border-t-white" />
+                        <span className="size-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
                         Uploading…
                       </div>
                     )}
@@ -930,20 +930,20 @@ export default function SchedulePage() {
                     disabled={uploading || !!attachment}
                     aria-label="Attach a file"
                     title="Attach a photo or file"
-                    className="flex size-9 items-center justify-center rounded-full text-ink-mute transition hover:bg-ink/[0.08] hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex size-9 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {uploading ? (
-                      <span className="size-4 animate-spin rounded-full border-2 border-ink/20 border-t-white" />
+                      <span className="size-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
                     ) : (
                       <Paperclip className="size-[18px]" />
                     )}
                   </button>
-                  <span className="pr-1 text-[13px] tabular text-ink-mute">{text.length} / 4096</span>
+                  <span className="pr-1 text-[13.5px] tabular text-ink-mute">{text.length} / 4096</span>
                 </div>
               </div>
 
               {uploadError ? (
-                <p className="mt-2 flex items-start gap-1.5 text-sm font-medium text-danger" role="alert">
+                <p className="mt-2 flex items-start gap-1.5 text-[14.5px] font-medium text-danger" role="alert">
                   <Info className="mt-0.5 size-3.5 shrink-0" /> {uploadError}
                 </p>
               ) : null}
@@ -963,7 +963,7 @@ export default function SchedulePage() {
             <div className="space-y-5 px-5 pb-5 sm:px-6 sm:pb-6">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div
-                  className="inline-flex w-full rounded-full border border-ink/[0.07] bg-ink/[0.03] p-1 sm:w-auto"
+                  className="inline-flex w-full rounded-full border border-white/[0.07] bg-white/[0.03] p-1 sm:w-auto"
                   role="group"
                   aria-label="When to send"
                 >
@@ -973,7 +973,7 @@ export default function SchedulePage() {
                     aria-pressed={mode === "later"}
                     className={cn(
                       "inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[15px] font-semibold transition sm:flex-none",
-                      mode === "later" ? "bg-brand text-white" : "text-ink-mute hover:text-ink",
+                      mode === "later" ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
                     )}
                   >
                     <CalendarClock className="size-4" /> Schedule for later
@@ -985,7 +985,7 @@ export default function SchedulePage() {
                     aria-pressed={mode === "now"}
                     className={cn(
                       "inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[15px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none",
-                      mode === "now" ? "bg-brand text-white" : "text-ink-mute hover:text-ink",
+                      mode === "now" ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
                     )}
                   >
                     <Zap className="size-4" /> Send now
@@ -1003,9 +1003,9 @@ export default function SchedulePage() {
               {mode === "later" ? (
                 <div className="space-y-4">
                   {whenUtc && whenInFuture ? (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-ink/[0.07] bg-ink/[0.04] px-3.5 py-3">
+                    <div className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3.5 py-3">
                       <Clock3 className="mt-0.5 size-4 shrink-0 text-ink-mute" aria-hidden="true" />
-                      <div className="min-w-0 text-[13px] leading-relaxed">
+                      <div className="min-w-0 text-[13.5px] leading-relaxed">
                         <span className="text-ink-mute">Sends </span>
                         <span className="font-semibold text-ink">{formatScheduleTime(whenUtc.toISOString(), tz)}</span>
                         {repeat.frequency !== "none" ? (
@@ -1044,7 +1044,7 @@ export default function SchedulePage() {
                         key={q}
                         type="button"
                         onClick={() => applyQuickTime(q)}
-                        className="h-9 rounded-full border border-ink/[0.07] bg-ink/[0.03] px-3.5 text-[14px] font-medium text-ink-soft transition hover:border-ink/20 hover:bg-ink/[0.07] hover:text-ink"
+                        className="h-9 rounded-full border border-white/[0.07] bg-white/[0.03] px-3.5 text-[14px] font-medium text-ink-soft transition hover:border-white/20 hover:bg-white/[0.07] hover:text-ink"
                       >
                         {quickTimeLabel(q)}
                       </button>
@@ -1053,19 +1053,19 @@ export default function SchedulePage() {
 
                   <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
                     <div
-                      className="rounded-2xl border border-line-soft bg-ink/[0.02] p-3 sm:p-4"
+                      className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 sm:p-4"
                       role="group"
                       aria-label="Choose a date"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="text-[15px] font-semibold text-ink">{monthLabel}</div>
+                        <div className="text-[15.5px] font-semibold text-ink">{monthLabel}</div>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => shiftMonth(-1)}
                             disabled={prevMonthDisabled}
                             aria-label="Previous month"
-                            className="flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-ink/[0.08] hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                            className="flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
                           >
                             <ChevronLeft className="size-4" />
                           </button>
@@ -1073,7 +1073,7 @@ export default function SchedulePage() {
                             type="button"
                             onClick={() => shiftMonth(1)}
                             aria-label="Next month"
-                            className="flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-ink/[0.08] hover:text-ink"
+                            className="flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-ink"
                           >
                             <ChevronRight className="size-4" />
                           </button>
@@ -1108,12 +1108,12 @@ export default function SchedulePage() {
                               className={cn(
                                 "flex h-9 items-center justify-center rounded-full text-[14px] transition",
                                 isSelected
-                                  ? "bg-brand font-semibold text-white"
+                                  ? "bg-white font-semibold text-[#0e0e0e]"
                                   : isPast
                                     ? "cursor-not-allowed text-ink-mute/30"
                                     : cn(
-                                        "text-ink-soft hover:bg-ink/[0.08] hover:text-ink",
-                                        isToday && "font-semibold text-ink",
+                                        "text-ink-soft hover:bg-white/[0.08] hover:text-white",
+                                        isToday && "font-semibold text-white",
                                       ),
                               )}
                             >
@@ -1125,8 +1125,8 @@ export default function SchedulePage() {
                     </div>
 
                     <div className="flex min-w-0 flex-col gap-3">
-                      <div className="rounded-2xl border border-line-soft bg-ink/[0.02] p-3 sm:p-4">
-                        <div className="text-[13px] font-medium text-ink-mute">Time</div>
+                      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 sm:p-4">
+                        <div className="text-[13.5px] font-medium text-ink-mute">Time</div>
                         <div className="mt-2 grid grid-cols-3 gap-1.5">
                           <select
                             aria-label="Hour"
@@ -1135,7 +1135,7 @@ export default function SchedulePage() {
                               const h12 = Number(e.target.value);
                               setWhenTime((h12 % 12) + (meridiem === "PM" ? 12 : 0), selectedMinute);
                             }}
-                            className="h-10 w-full min-w-0 rounded-xl border border-ink/[0.07] bg-ink/[0.04] px-2 text-sm text-ink focus:border-ink/20 focus:outline-none [&>option]:bg-surface [&>option]:text-ink"
+                            className="h-10 w-full min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.04] px-2 text-[14.5px] text-white focus:border-white/20 focus:outline-none [&>option]:bg-[#141414] [&>option]:text-white"
                           >
                             {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
                               <option key={h} value={h}>
@@ -1147,7 +1147,7 @@ export default function SchedulePage() {
                             aria-label="Minute"
                             value={selectedMinute}
                             onChange={(e) => setWhenTime(selectedHour, Number(e.target.value))}
-                            className="h-10 w-full min-w-0 rounded-xl border border-ink/[0.07] bg-ink/[0.04] px-2 text-sm text-ink focus:border-ink/20 focus:outline-none [&>option]:bg-surface [&>option]:text-ink"
+                            className="h-10 w-full min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.04] px-2 text-[14.5px] text-white focus:border-white/20 focus:outline-none [&>option]:bg-[#141414] [&>option]:text-white"
                           >
                             {minuteOptions.map((m) => (
                               <option key={m} value={m}>
@@ -1162,14 +1162,14 @@ export default function SchedulePage() {
                               const next = e.target.value === "PM" ? "PM" : "AM";
                               setWhenTime((hour12 % 12) + (next === "PM" ? 12 : 0), selectedMinute);
                             }}
-                            className="h-10 w-full min-w-0 rounded-xl border border-ink/[0.07] bg-ink/[0.04] px-2 text-sm text-ink focus:border-ink/20 focus:outline-none [&>option]:bg-surface [&>option]:text-ink"
+                            className="h-10 w-full min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.04] px-2 text-[14.5px] text-white focus:border-white/20 focus:outline-none [&>option]:bg-[#141414] [&>option]:text-white"
                           >
                             <option value="AM">AM</option>
                             <option value="PM">PM</option>
                           </select>
                         </div>
                       </div>
-                      <div className="rounded-2xl border border-line-soft bg-ink/[0.02] p-3 text-[14px] leading-relaxed sm:p-4">
+                      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 text-[14px] leading-relaxed sm:p-4">
                         <div className="text-ink-mute">Scheduled for</div>
                         <div className="mt-1 font-semibold text-ink">
                           {whenUtc && whenInFuture ? formatScheduleTime(whenUtc.toISOString(), tz) : "Pick a future time"}
@@ -1191,7 +1191,7 @@ export default function SchedulePage() {
                   ) : null}
                 </div>
               ) : (
-                <div className="flex items-start gap-2.5 rounded-2xl border border-line-soft bg-ink/[0.02] px-3.5 py-3 text-sm leading-relaxed text-ink-soft">
+                <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3 text-[14.5px] leading-relaxed text-ink-soft">
                   <Send className="mt-0.5 size-3.5 shrink-0 text-ink-mute" />
                   <span>
                     We&apos;ll queue this the moment you press <span className="font-semibold text-ink">Send now</span>. It normally goes out
@@ -1224,7 +1224,7 @@ export default function SchedulePage() {
                 {!submitting ? mode === "now" ? <Send className="size-4" /> : <CalendarClock className="size-4" /> : null}
                 {submitting ? (mode === "now" ? "Starting…" : "Scheduling…") : mode === "now" ? "Send now" : "Schedule message"}
               </Button>
-              <span className="text-center text-[13px] text-ink-mute sm:text-right">
+              <span className="text-center text-[13.5px] text-ink-mute sm:text-right">
                 {mode === "now" ? "Sends from " : "Will be sent from "}
                 {selectedAccount?.label ?? "your number"}
               </span>
@@ -1233,28 +1233,28 @@ export default function SchedulePage() {
         </div>
 
         {/* Live preview */}
-        <div className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <div className="overflow-hidden rounded-2xl border border-line-soft bg-surface shadow-card">
-            <div data-theme="dark" className="flex items-center gap-2.5 bg-[#10493e] px-4 py-3.5 text-ink">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink/10">
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-6 lg:self-start">
+          <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414] shadow-card">
+            <div className="flex items-center gap-2.5 bg-[#1e1e1e] px-4 py-3.5 text-white">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10">
                 <Smartphone className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-semibold">{selectedAccount?.label || "Your business"}</div>
+                <div className="truncate text-[15.5px] font-semibold">{selectedAccount?.label || "Your business"}</div>
                 <div className="truncate text-[13px] text-ink-mute">
                   {selectedAccount?.phone ? displayPhone(selectedAccount.phone) : "WhatsApp number"}
                 </div>
               </div>
             </div>
-            <div className="relative min-h-[340px] bg-paper-deep bg-dots p-4">
+            <div className="relative min-h-[340px] bg-[#171717] p-4">
               <div className="relative">
                 <div className="mb-3 flex justify-center">
-                  <span className="max-w-full truncate rounded-md bg-ink/[0.06] px-2.5 py-1 text-[12.5px] font-medium text-ink-mute">
+                  <span className="max-w-full truncate rounded-md bg-white/[0.06] px-2.5 py-1 text-[12.5px] font-medium text-ink-mute">
                     {recipientLabel ? `To ${recipientLabel}` : "Choose a recipient"}
                   </span>
                 </div>
                 {text.trim() || attachment ? (
-                  <div className="ml-auto w-fit max-w-[88%] rounded-lg rounded-tr-sm bg-brand-soft px-3 py-2 shadow-[0_1px_1px_rgba(0,0,0,0.3)]">
+                  <div className="ml-auto w-fit max-w-[88%] rounded-lg rounded-tr-sm bg-[#2a2a2a] px-3 py-2 shadow-[0_1px_1px_rgba(0,0,0,0.3)]">
                     {attachment?.previewUrl ? (
                       <img
                         src={attachment.previewUrl}
@@ -1263,15 +1263,15 @@ export default function SchedulePage() {
                       />
                     ) : attachment ? (
                       <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-black/20 px-2.5 py-2">
-                        <MediaKindIcon kind={attachment.asset.kind} className="size-5 shrink-0 text-ink" />
+                        <MediaKindIcon kind={attachment.asset.kind} className="size-5 shrink-0 text-white" />
                         <div className="min-w-0">
-                          <div className="truncate text-[14px] font-semibold text-ink">{attachment.asset.filename}</div>
+                          <div className="truncate text-[14px] font-semibold text-white">{attachment.asset.filename}</div>
                           <div className="text-[12.5px] text-ink-mute">{formatBytes(attachment.asset.size)}</div>
                         </div>
                       </div>
                     ) : null}
                     {text.trim() ? (
-                      <p className="whitespace-pre-wrap break-words text-[15px] leading-snug text-ink">{text}</p>
+                      <p className="whitespace-pre-wrap break-words text-[15px] leading-snug text-white">{text}</p>
                     ) : null}
                     <div className="mt-1 flex items-center justify-end gap-1 text-[12px] text-ink-mute">
                       <span>{previewTime}</span>
@@ -1280,7 +1280,7 @@ export default function SchedulePage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="mx-auto mt-12 max-w-[220px] rounded-lg border border-ink/[0.07] bg-ink/[0.03] px-4 py-6 text-center text-[14px] leading-relaxed text-ink-mute">
+                  <div className="mx-auto mt-12 max-w-[220px] rounded-lg border border-white/[0.07] bg-white/[0.03] px-4 py-6 text-center text-[14px] leading-relaxed text-ink-mute">
                     Your message preview will appear here as you type or attach a file.
                   </div>
                 )}
@@ -1302,7 +1302,7 @@ export default function SchedulePage() {
             </p>
           </Card>
 
-          <div className="flex items-start gap-2.5 rounded-lg border border-line-soft bg-surface px-3.5 py-3 text-[14px] leading-relaxed text-ink-soft">
+          <div className="flex items-start gap-2.5 rounded-lg border border-white/[0.05] bg-surface px-3.5 py-3 text-[14px] leading-relaxed text-ink-soft">
             <Upload className="mt-0.5 size-3.5 shrink-0 text-ink-mute" />
             <span>
               <span className="font-semibold text-ink">Number safety:</span> messages from each number go out one at a time with a{" "}

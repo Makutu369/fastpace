@@ -98,7 +98,7 @@ export default function InvitePage() {
           {!signedIn ? (
             <Card className="p-7 text-center sm:p-8">
               <Mail className="mx-auto size-7 text-ink-mute" />
-              <p className="mt-4 text-sm font-medium text-ink-mute">Workspace invitation</p>
+              <p className="mt-4 text-[14.5px] font-medium text-ink-mute">Workspace invitation</p>
               <h1 className="mt-2 font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.025em] text-ink">
                 You’ve been invited to a team on Fastpace.
               </h1>
@@ -129,7 +129,7 @@ export default function InvitePage() {
               <div className="flex items-center gap-3">
                 <Mail className="size-6 shrink-0 text-ink-mute" />
                 <div>
-                  <p className="text-sm font-medium text-ink-soft">Workspace invitation</p>
+                  <p className="text-[14.5px] font-medium text-ink-soft">Workspace invitation</p>
                   <p className="text-[15px] text-ink-mute">Sent to {details.invite.email}</p>
                 </div>
               </div>
@@ -145,7 +145,7 @@ export default function InvitePage() {
                 . You’ll be able to see the queue, schedule messages and work with the team.
               </p>
 
-              <div className="mt-5 rounded-xl border border-line-soft bg-paper/60 px-4 py-3 text-[15px] text-ink-soft">
+              <div className="mt-5 rounded-xl border border-white/[0.05] bg-paper/60 px-4 py-3 text-[15px] text-ink-soft">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-ink">Signed in as</span> {details.currentUser.email}
                 </div>

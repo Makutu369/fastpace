@@ -63,45 +63,145 @@ export default function HomePage() {
   const [showcaseMode, setShowcaseMode] = React.useState<"queue" | "timeline">("queue");
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-paper text-ink">
+    <div className="min-h-screen overflow-x-clip bg-paper text-white">
       <MarketingNav variant="home" />
 
-      <section className="relative overflow-hidden bg-surface">
-        <div className="mx-auto max-w-[1320px] px-5 pt-12 text-center sm:px-8 sm:pt-20">
-          <div className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1.5 text-[13px] font-semibold text-brand-bright">
-            <CalendarClock className="size-4" /> WhatsApp scheduling
-          </div>
-          <h1 className="mx-auto mt-6 max-w-[1060px] text-balance text-[clamp(2.6rem,6.1vw,5.75rem)] font-bold leading-[1.02] tracking-[-0.06em] text-ink">
-            Write it now.<br />
-            <span className="text-brand-bright">Send it right on time.</span>
+      {/* ------------------------------------------------------------- Hero */}
+      <section className="relative overflow-hidden">
+        {/* Decorative Postiz-style white loop squiggle (left) */}
+        <svg
+          aria-hidden
+          viewBox="0 0 180 140"
+          fill="none"
+          className="pointer-events-none absolute -left-8 top-44 hidden h-32 w-44 text-white/75 lg:block xl:left-4"
+        >
+          <path
+            d="M2 52c28-14 54 18 42 36-10 15-30-6-10-22 22-18 58 6 44 36-12 24-40 12-28-14 14-28 58-22 86-4 18 12 26 30 14 48"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+
+        {/* Decorative Postiz-style sparkles (right) */}
+        <svg
+          aria-hidden
+          viewBox="0 0 120 120"
+          fill="none"
+          className="pointer-events-none absolute right-2 top-32 hidden size-28 text-white/75 lg:block xl:right-12"
+        >
+          <path
+            d="M60 12c2 24 14 36 38 38-24 2-36 14-38 38-2-24-14-36-38-38 24-2 36-14 38-38Z"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M96 78c1 10 6 15 16 16-10 1-15 6-16 16-1-10-6-15-16-16 10-1 15-6 16-16Z"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+        </svg>
+
+        <div className="relative mx-auto w-full max-w-[1320px] px-5 pt-16 text-center sm:px-8 sm:pt-24">
+          {/* Massive Postiz-style Display H1 with hot-pink hand-drawn underline */}
+          <h1 className="mx-auto max-w-[1060px] animate-fade-up text-balance font-display text-[52px] font-extrabold leading-[1.03] tracking-[-0.04em] text-white sm:text-[70px] lg:text-[82px]">
+            Schedule WhatsApp messages on{" "}
+            <span className="relative inline-block whitespace-nowrap">
+              <span className="relative z-10">autopilot</span>
+              <svg
+                aria-hidden
+                viewBox="0 0 280 26"
+                fill="none"
+                className="pointer-events-none absolute -bottom-2 left-1/2 h-auto w-[108%] -translate-x-1/2 sm:-bottom-3"
+              >
+                <path
+                  d="M4 17C62 6 164 4 274 9"
+                  stroke="#FF4CE2"
+                  strokeWidth="4.2"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M28 22C96 15 190 13 256 16"
+                  stroke="#FC69FF"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  opacity="0.85"
+                />
+              </svg>
+            </span>
           </h1>
-          <p className="mx-auto mt-6 max-w-[580px] text-pretty text-[17px] leading-relaxed text-ink-soft sm:text-xl">
-            Schedule reminders, receipts and follow-ups from your own WhatsApp number. Track every delivery in one queue.
+
+          <p className="mx-auto mt-8 max-w-[780px] animate-fade-up text-pretty text-[19px] leading-[1.55] text-ink-soft [animation-delay:110ms] sm:text-[24px]">
+            Fastpace holds your reminders, follow-ups and receipts and sends them right on time — paced like a human, paused when your phone is offline, respectful of every opt-out.
           </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <Link to="/signup" className={buttonClasses({ size: "lg" })}>
-              Start free <ChevronsRight className="size-4.5" />
+
+          {/* Postiz signature white pill button + outline pill */}
+          <div className="mt-9 flex animate-fade-up flex-wrap items-center justify-center gap-3 [animation-delay:160ms]">
+            <Link to="/signup" className={buttonClasses({ variant: "primary", size: "lg", className: "group px-8 text-[18px]" })}>
+              Start for $0
+              <ChevronsRight className="size-4.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
-            <a href="#how-it-works" className={buttonClasses({ variant: "secondary", size: "lg" })}>How it works</a>
+            <a href="#how-it-works" className={buttonClasses({ variant: "secondary", size: "lg", className: "px-7 text-[17.5px]" })}>
+              See how it works
+            </a>
           </div>
-          <p className="mt-4 text-sm text-ink-mute">50 free messages a month · No card required</p>
-          <div data-theme="dark" className="relative mx-auto mt-12 max-w-[1120px] overflow-hidden rounded-t-[30px] bg-[#0b483b] px-3 pt-5 sm:mt-16 sm:px-9 sm:pt-7">
-            <div aria-hidden className="bg-dots pointer-events-none absolute inset-0" />
-            <div className="relative mb-5 inline-flex rounded-full bg-black/20 p-1 text-sm">
-              {(["queue", "timeline"] as const).map((mode) => (
-                <button key={mode} type="button" aria-pressed={showcaseMode === mode} onClick={() => setShowcaseMode(mode)}
-                  className={cn("rounded-full px-4 py-2 font-medium transition", showcaseMode === mode ? "bg-[#c9fae4] text-[#063e32]" : "text-white hover:bg-white/10")}>
-                  {mode === "queue" ? "Message queue" : "Timeline"}
-                </button>
-              ))}
+
+          <p className="mt-4 animate-fade-up text-[15px] text-ink-mute [animation-delay:200ms]">
+            Free forever plan · 50 messages a month · No card required
+          </p>
+
+          {/* Postiz signature dual-label pink/purple toggle */}
+          <div className="mt-12 flex animate-fade-up items-center justify-center gap-3.5 text-[16px] [animation-delay:260ms]">
+            <button
+              type="button"
+              onClick={() => setShowcaseMode("queue")}
+              className={cn(
+                "rounded-full px-2.5 py-1 font-medium transition hover:bg-white/[0.06]",
+                showcaseMode === "queue" ? "text-white" : "text-ink-mute hover:text-ink-soft",
+              )}
+            >
+              Visual queue
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showcaseMode === "timeline"}
+              aria-label="Toggle between visual queue and pacing timeline preview"
+              onClick={() => setShowcaseMode((m) => (m === "queue" ? "timeline" : "queue"))}
+              className="relative inline-flex h-7 w-13 items-center rounded-full bg-brand p-1 transition hover:bg-pink"
+            >
+              <span
+                className={cn(
+                  "size-5 rounded-full bg-white shadow transition-transform duration-200",
+                  showcaseMode === "timeline" ? "translate-x-6" : "translate-x-0",
+                )}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowcaseMode("timeline")}
+              className={cn(
+                "rounded-full px-2.5 py-1 font-medium transition hover:bg-white/[0.06]",
+                showcaseMode === "timeline" ? "text-white" : "text-ink-mute hover:text-ink-soft",
+              )}
+            >
+              Pacing engine
+            </button>
+          </div>
+
+          {/* Signature Postiz Electric Purple Showcase Frame */}
+          <div className="relative mx-auto mt-8 max-w-[1160px] animate-fade-up [animation-delay:300ms]">
+            <div className="relative rounded-[28px] bg-brand p-3 sm:rounded-[34px] sm:p-5 lg:p-6">
+              <AppPreview mode={showcaseMode} />
             </div>
-            <AppPreview mode={showcaseMode} />
           </div>
         </div>
       </section>
 
       {/* -------------------------------------------------------- Trust strip */}
-      <section className="border-y border-ink/[0.08] bg-paper-deep/80">
+      <section className="mt-20 border-y border-white/[0.08] bg-paper-deep/80">
         <div className="mx-auto grid w-full max-w-[1320px] px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
           {[
             { title: "No API approval", body: "Link your number with a QR code, just like WhatsApp Web." },
@@ -109,8 +209,8 @@ export default function HomePage() {
             { title: "Respects opt-outs", body: "STOP replies cancel anything still queued." },
             { title: "Simple pricing", body: "Start free, upgrade through Paystack when ready." },
           ].map((item) => (
-            <div key={item.title} className="py-8 sm:px-6 sm:first:pl-0 lg:border-l lg:border-ink/[0.08] lg:first:border-l-0">
-              <div className="font-display text-[17px] font-bold tracking-[-0.015em] text-ink">{item.title}</div>
+            <div key={item.title} className="py-8 sm:px-6 sm:first:pl-0 lg:border-l lg:border-white/[0.08] lg:first:border-l-0">
+              <div className="font-display text-[17px] font-bold tracking-[-0.015em] text-white">{item.title}</div>
               <p className="mt-1.5 text-[15.5px] leading-relaxed text-ink-mute">{item.body}</p>
             </div>
           ))}
@@ -118,11 +218,11 @@ export default function HomePage() {
       </section>
 
       {/* ------------------------------------------------------ How it works */}
-      <section id="how-it-works" className="scroll-mt-20 py-16 sm:py-24">
+      <section id="how-it-works" className="scroll-mt-20 py-24 sm:py-28">
         <div className="mx-auto w-full max-w-[1320px] px-5 sm:px-8">
           <div className="grid gap-12 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
             <div>
-              <h2 className="text-balance font-display text-[34px] font-bold leading-[1.06] tracking-[-0.035em] text-ink sm:text-[54px]">
+              <h2 className="text-balance font-display text-[44px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[54px]">
                 Three steps. Then it runs without you.
               </h2>
               <p className="mt-5 max-w-sm text-[18px] leading-relaxed text-ink-soft">
@@ -140,19 +240,19 @@ export default function HomePage() {
                   key={step.n}
                   className="grid gap-5 rounded-[32px] bg-surface p-6 sm:grid-cols-[52px_1fr] sm:gap-6 sm:p-7"
                 >
-                  <span className="flex size-11 items-center justify-center rounded-full border border-ink/[0.12] bg-ink/[0.06] font-mono text-[15px] font-bold text-ink">
+                  <span className="flex size-11 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.06] font-mono text-[15px] font-bold text-white">
                     {step.n}
                   </span>
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h3 className="font-display text-[23px] font-bold tracking-[-0.02em] text-ink">{step.title}</h3>
+                      <h3 className="font-display text-[23px] font-bold tracking-[-0.02em] text-white">{step.title}</h3>
                       <span className="inline-flex items-center gap-1.5 text-[14px] text-ink-mute">
                         <step.icon className="size-3.5" />
                         {step.meta}
                       </span>
                     </div>
                     <p className="mt-2 max-w-lg text-[16.5px] leading-relaxed text-ink-soft">{step.body}</p>
-                    <div data-theme="dark" className="mt-5 overflow-hidden rounded-2xl bg-paper text-ink">{step.visual}</div>
+                    <div className="mt-5">{step.visual}</div>
                   </div>
                 </li>
               ))}
@@ -162,15 +262,15 @@ export default function HomePage() {
       </section>
 
       {/* ---------------------------------------------------------- Features */}
-      <section id="features" className="scroll-mt-20 border-t border-ink/[0.07] py-16 sm:py-24">
+      <section id="features" className="scroll-mt-20 border-t border-white/[0.07] py-24 sm:py-28">
         <div className="mx-auto w-full max-w-[1320px] px-5 sm:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-balance font-display text-[34px] font-bold leading-[1.06] tracking-[-0.035em] text-ink sm:text-[54px]">
-              From the first draft to the delivery receipt.
+            <h2 className="text-balance font-display text-[44px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[54px]">
+              All the tools to send on time. Nothing that risks your number.
             </h2>
           </div>
 
-          <div data-theme="dark" className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             <PacingFeatureCard />
             <AttachmentsFeatureCard />
             <ReceiptsFeatureCard />
@@ -181,10 +281,10 @@ export default function HomePage() {
       </section>
 
       {/* ------------------------------------------------------------ Safety */}
-      <section className="relative overflow-hidden border-t border-ink/[0.07] bg-paper-deep">
+      <section className="relative overflow-hidden border-t border-white/[0.07] bg-paper-deep">
         <div className="relative mx-auto grid w-full max-w-[1320px] gap-12 px-5 py-24 sm:px-8 sm:py-28 lg:grid-cols-[1fr_0.95fr] lg:items-center lg:gap-16">
           <div>
-            <h2 className="text-balance font-display text-[34px] font-bold leading-[1.06] tracking-[-0.035em] text-ink sm:text-[52px]">
+            <h2 className="text-balance font-display text-[44px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[52px]">
               Built to keep your number in good standing.
             </h2>
             <p className="mt-5 max-w-lg text-[18px] leading-relaxed text-ink-soft">
@@ -207,7 +307,7 @@ export default function HomePage() {
             </ul>
           </div>
 
-          <div data-theme="dark"><OfflineSafetyCard /></div>
+          <OfflineSafetyCard />
         </div>
       </section>
 
@@ -215,22 +315,22 @@ export default function HomePage() {
       <FaqSection />
 
       {/* --------------------------------------------------------- Final CTA */}
-      <section className="border-t border-ink/[0.07] py-20 sm:py-24">
+      <section className="border-t border-white/[0.07] py-20 sm:py-24">
         <div className="mx-auto w-full max-w-[1320px] px-5 sm:px-8">
-          <div className="relative overflow-hidden rounded-[32px] bg-[#09483a] px-6 py-16 text-center sm:px-12 sm:py-20">
+          <div className="relative overflow-hidden rounded-[32px] bg-brand px-6 py-16 text-center sm:px-12 sm:py-20">
             <div className="bg-dots pointer-events-none absolute inset-0 opacity-20" />
             <div className="relative mx-auto max-w-xl">
               <div className="mx-auto inline-flex items-center gap-2 text-[15px] font-medium text-white/90">
                 <Check className="size-4" strokeWidth={2.4} /> First 50 messages free every month
               </div>
-              <h2 className="mt-5 text-balance font-display text-[34px] font-bold leading-[1.04] tracking-[-0.035em] text-white sm:text-[56px]">
+              <h2 className="mt-5 text-balance font-display text-[44px] font-extrabold leading-[1.04] tracking-[-0.035em] text-white sm:text-[56px]">
                 Start with tonight&apos;s reminder.
               </h2>
               <p className="mx-auto mt-4 max-w-md text-[18px] leading-relaxed text-white/85">
                 Create a workspace, link your WhatsApp number and schedule your first message in the next five minutes.
               </p>
               <div className="mt-9 flex flex-wrap justify-center gap-3">
-                <Link to="/signup" className={buttonClasses({ variant: "light", size: "lg", className: "group px-8" })}>
+                <Link to="/signup" className={buttonClasses({ variant: "primary", size: "lg", className: "group px-8" })}>
                   Start for $0
                   <ChevronsRight className="size-4.5 transition-transform group-hover:translate-x-0.5" />
                 </Link>
@@ -255,9 +355,9 @@ export default function HomePage() {
 
 function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-[#10201f] text-left shadow-[0_30px_70px_rgba(10,0,40,0.55)]">
+    <div className="relative overflow-hidden rounded-2xl bg-[#121214] text-left shadow-[0_30px_70px_rgba(10,0,40,0.55)]">
       {/* Window chrome */}
-      <div className="flex h-11 items-center gap-3 border-b border-white/[0.08] bg-[#1c322f] px-4">
+      <div className="flex h-11 items-center gap-3 border-b border-white/[0.08] bg-[#1a1919] px-4">
         <div className="flex gap-1.5" aria-hidden>
           <span className="size-2.5 rounded-full bg-[#ff5f57]" />
           <span className="size-2.5 rounded-full bg-[#febc2e]" />
@@ -273,7 +373,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
 
       <div className="grid md:grid-cols-[200px_1fr]">
         {/* Mini sidebar */}
-        <div className="hidden border-r border-white/[0.08] bg-[#152925] p-3.5 md:block">
+        <div className="hidden border-r border-white/[0.08] bg-[#141414] p-3.5 md:block">
           <div className="px-2.5 pb-2.5 font-display text-[14px] font-bold text-white">Ada&apos;s Kitchen</div>
           <div className="space-y-1 text-[14px]">
             {[
@@ -302,7 +402,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
               </div>
             ))}
           </div>
-          <div className="mt-5 rounded-xl border border-white/[0.06] bg-[#1c322f] p-3">
+          <div className="mt-5 rounded-xl border border-white/[0.06] bg-[#1a1919] p-3">
             <div className="flex items-center justify-between text-[12.5px] text-ink-mute">
               <span>This month</span>
               <span className="font-mono tabular text-white">12 / 50</span>
@@ -386,7 +486,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
                     <p className="mt-1 truncate text-[14.5px] text-ink-soft sm:pl-7.5">{row.msg}</p>
                     {row.file ? (
                       <div className="mt-2 sm:pl-7.5">
-                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1c322f] px-2 py-0.5 text-[13px] text-ink-soft">
+                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1a1919] px-2 py-0.5 text-[13px] text-ink-soft">
                           <FileText className="size-3 text-brand-bright" /> {row.file}
                         </span>
                       </div>
@@ -399,7 +499,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#152925] px-4 py-2.5 text-[13px] text-ink-mute sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#141414] px-4 py-2.5 text-[13px] text-ink-mute sm:px-5">
               <span className="inline-flex items-center gap-1.5">
                 <Clock3 className="size-3.5 text-brand-bright" /> Pacing: 1 message every 3s
               </span>
@@ -427,14 +527,14 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
                 { label: "Offline grace", value: "10 min", note: "Auto-pause & resume" },
                 { label: "Duplicate guard", value: "On", note: "Never retries blindly" },
               ].map((stat) => (
-                <div key={stat.label} className="rounded-2xl border border-white/[0.06] bg-[#1c322f] p-4">
+                <div key={stat.label} className="rounded-2xl border border-white/[0.06] bg-[#1a1919] p-4">
                   <div className="text-[13.5px] font-medium text-ink-mute">{stat.label}</div>
                   <div className="mt-2 font-display text-[26px] font-extrabold text-white">{stat.value}</div>
                   <div className="mt-1 text-[14px] text-brand-bright">{stat.note}</div>
                 </div>
               ))}
             </div>
-            <div className="mt-5 flex items-end gap-3 rounded-2xl border border-white/[0.06] bg-[#1c322f] p-5">
+            <div className="mt-5 flex items-end gap-3 rounded-2xl border border-white/[0.06] bg-[#1a1919] p-5">
               {[42, 68, 54, 82, 60, 74, 48, 66].map((h, idx) => (
                 <div key={idx} className="flex flex-1 flex-col items-center gap-2">
                   <div
