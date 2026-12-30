@@ -1,26 +1,11 @@
-export interface R2ObjectBodyLike {
-  body: ReadableStream;
-  arrayBuffer(): Promise<ArrayBuffer>;
-  size?: number;
-  httpMetadata?: { contentType?: string };
-}
-
-export interface R2BucketLike {
-  put(
-    key: string,
-    value: ArrayBuffer | ReadableStream | Blob | string,
-    options?: { httpMetadata?: { contentType?: string; contentDisposition?: string } },
-  ): Promise<unknown>;
-  get(key: string): Promise<R2ObjectBodyLike | null>;
-  delete(key: string | string[]): Promise<void>;
-}
+import type { MediaEnv } from "@fastpace/shared";
 
 export interface QueueLike {
   send(message: unknown, options?: { delaySeconds?: number }): Promise<void>;
   sendBatch?(messages: { body: unknown }[]): Promise<void>;
 }
 
-export interface Env {
+export interface Env extends MediaEnv {
   DATABASE_URL?: string;
   BETTER_AUTH_SECRET: string;
   /** Public origin users visit, e.g. https://app.fastpace.ng (Better Auth base URL). */
@@ -44,6 +29,5 @@ export interface Env {
   PAYSTACK_SECRET_KEY?: string;
   PAYSTACK_API_URL?: string;
 
-  MEDIA_BUCKET?: R2BucketLike;
   JOBS_QUEUE?: QueueLike;
 }

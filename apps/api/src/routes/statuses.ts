@@ -1,3 +1,4 @@
+import { neonMedia } from "@fastpace/shared";
 import { and, count, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import * as schema from "@fastpace/db/schema";
 import { z } from "zod";
@@ -134,14 +135,13 @@ app.get("/:id/media", async (c) => {
   const row = rows[0];
   if (!row?.mediaKey) throw notFound("Status media not found", "status_media_not_found");
 
-  const bucket = c.env.MEDIA_BUCKET;
-  if (!bucket) throw new ApiError(503, "media_not_configured", "Media storage is not configured");
+  const bucket = neonMedia(c.env);
   const object = await bucket.get(row.mediaKey);
-  if (!object) throw notFound("Status media not found in storage", "status_media_not_found");
+  if (!object?.body) throw notFound("Status media not found in storage", "status_media_not_found");
 
   const headers = new Headers();
-  headers.set("Content-Type", row.mediaMime || object.httpMetadata?.contentType || "application/octet-stream");
-  if (typeof object.size === "number") headers.set("Content-Length", String(object.size));
+  headers.set("Content-Type", row.mediaMime || object.headers.get("Content-Type") || "application/octet-stream");
+  if (object.headers.has("Content-Length")) headers.set("Content-Length", object.headers.get("Content-Length")!);
   const filename = (row.mediaFilename || "status-media").replace(/["\\]/g, "");
   headers.set("Content-Disposition", `inline; filename="${filename}"`);
   headers.set("Cache-Control", "private, max-age=3600");

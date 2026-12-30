@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { withDb, type AppEnv } from "./context";
 import { getAuth } from "./auth";
 import { ApiError, errorResponse } from "./errors";
@@ -27,7 +26,7 @@ app.get("/health", async (c) => {
     return c.json({ ok: true, service: "fastpace-api", time: new Date().toISOString() });
   } catch (err) {
     console.error("Health check failed", err);
-    return c.json({ ok: false, service: "fastpace-api", error: err instanceof Error ? err.message : "db_error" }, 503);
+    return c.json({ ok: false, service: "fastpace-api", error: "db_error" }, 503);
   }
 });
 

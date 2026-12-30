@@ -37,7 +37,6 @@ GATEWAY_API_KEY="${GATEWAY_API_KEY:-dev-api-key}"
 GATEWAY_PROVIDER="${GATEWAY_PROVIDER:-neon-baileys}"
 GATEWAY_WEBHOOK_SECRET="${GATEWAY_WEBHOOK_SECRET:-dev-webhook-secret}"
 BETTER_AUTH_SECRET="${BETTER_AUTH_SECRET:-fastpace-local-development-secret-please-change-me}"
-MEDIA_DIR="${MEDIA_DIR:-$ROOT/.dev-media}"
 
 export DATABASE_URL GATEWAY_API_KEY GATEWAY_WEBHOOK_SECRET GATEWAY_PROVIDER
 
@@ -61,7 +60,7 @@ wait_for_http() {
 }
 
 LOG_DIR="$ROOT/.dev-logs"
-mkdir -p "$LOG_DIR" "$MEDIA_DIR"
+mkdir -p "$LOG_DIR"
 
 PIDS=()
 NAMES=()
@@ -174,7 +173,6 @@ start_proc api "$C_C" "$ROOT/apps/api" \
   API_PUBLIC_URL="http://127.0.0.1:${API_PORT}" \
   ENVIRONMENT="development" \
   GATEWAY_URL="$ACTIVE_GATEWAY_URL" \
-  MEDIA_DIR="$MEDIA_DIR" \
   pnpm exec tsx src/node-dev.ts
 wait_for_http "http://127.0.0.1:${API_PORT}/health" "API" 80 || fail_start api
 
@@ -184,7 +182,6 @@ start_proc worker "$C_Y" "$ROOT/apps/worker" \
   ENVIRONMENT="development" \
   GATEWAY_URL="$ACTIVE_GATEWAY_URL" \
   TICK_INTERVAL_MS="$TICK_INTERVAL_MS" \
-  MEDIA_DIR="$MEDIA_DIR" \
   pnpm exec tsx src/node-dev.ts
 sleep 0.5
 kill -0 "${PIDS[-1]}" 2>/dev/null || fail_start worker

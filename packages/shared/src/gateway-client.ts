@@ -50,11 +50,7 @@ export interface GatewayMediaInput {
   mimeType: string;
   fileName: string;
   caption?: string;
-  data: Blob | ArrayBuffer | Uint8Array;
-}
-
-function isFormData(): boolean {
-  return typeof FormData !== "undefined";
+  mediaKey: string;
 }
 
 export class GatewayClient {
@@ -81,8 +77,8 @@ export class GatewayClient {
 
   private mapNeonSession(data: any, fallbackId?: string): GatewayTenant {
     const id = data?.session || fallbackId || "";
-    const hasSavedAuth = Boolean(data?.hasCredentials || data?.registered);
-    const connected = Boolean(data?.connected || data?.state === "open" || hasSavedAuth);
+    const hasSavedAuth = Boolean(data?.registered ?? (data?.hasCredentials && data?.user?.id));
+    const connected = Boolean(data?.connected || data?.state === "open" || (hasSavedAuth && !data?.hasQr));
     const jid = data?.user?.id || null;
     return {
       id,
@@ -328,30 +324,25 @@ export class GatewayClient {
       backgroundColor?: string;
       font?: number;
       recipients?: string[];
-      media?: { data: Blob | ArrayBuffer | Uint8Array; mimeType: string; fileName: string };
+      mediaKey?: string;
+      idempotencyKey?: string;
     },
   ): Promise<GatewaySendResult> {
+    if (input.recipients !== undefined && !input.recipients.length) {
+      return { ok: false, status: 400, outcome: "not_sent", code: "invalid_recipient", error: "Empty Status audience" };
+    }
     if (!this.isNeonBaileys) {
       return { ok: false, status: 501, outcome: "not_sent", code: "status_unsupported", error: "Status posting requires the Neon Baileys gateway." };
     }
     let res: Response;
     let raw = "";
     try {
-      let mediaKey: string | undefined;
-      if (input.media) {
-        const uploadForm = new FormData();
-        uploadForm.set("sessionId", tenantId);
-        const bytes = input.media.data instanceof Blob ? input.media.data : new Blob([input.media.data as any], { type: input.media.mimeType });
-        uploadForm.set("file", bytes, input.media.fileName || "status");
-        const uploadRes = await this.request("/api/media/upload", { method: "POST", body: uploadForm }, 120000);
-        const uploadData = await this.jsonOrThrow(uploadRes, "status media upload");
-        mediaKey = uploadData?.mediaKey;
-      }
+      const mediaKey = input.mediaKey;
       res = await this.request(
         "/api/status/send",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...(input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : {}) },
           body: JSON.stringify({
             sessionId: tenantId,
             type: input.type,
@@ -381,6 +372,10 @@ export class GatewayClient {
       data = null;
     }
     if (res.ok) {
+      if (this.isNeonBaileys && (data?.success !== true || typeof data?.messageId !== "string" || !data.messageId.trim())) {
+        return { ok: false, status: res.status, outcome: "unknown", code: "send_unconfirmed",
+          error: "WhatsApp did not confirm the send. Check the chat before sending again." };
+      }
       return {
         ok: true,
         status: res.status,
@@ -395,7 +390,7 @@ export class GatewayClient {
       status: res.status,
       outcome,
       code: data?.code || (res.status === 409 ? "session_not_connected" : res.status === 400 ? "invalid_request" : "send_failed"),
-      error: data?.error || data?.message || `Gateway send failed (${res.status})`,
+      error: typeof data?.error === "string" ? data.error : typeof data?.message === "string" ? data.message : `Gateway send failed (${res.status})`,
     };
   }
 
@@ -412,7 +407,7 @@ export class GatewayClient {
           isGroup ? "/api/groups/send" : "/api/messages/send",
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "Idempotency-Key": input.idempotencyKey },
             body: JSON.stringify(
               isGroup
                 ? { sessionId: tenantId, groupJid: input.to, type: "text", text: input.text }
@@ -444,65 +439,29 @@ export class GatewayClient {
     tenantId: string,
     input: GatewayMediaInput & { idempotencyKey: string },
   ): Promise<GatewaySendResult> {
-    if (!isFormData()) {
-      return { ok: false, status: 0, outcome: "not_sent", code: "media_unsupported", error: "FormData unavailable" };
+    if (!this.isNeonBaileys) {
+      return { ok: false, status: 501, outcome: "not_sent", code: "media_unsupported", error: "Media requires Neon Baileys." };
     }
-    if (this.isNeonBaileys) {
-      let res: Response;
-      let raw = "";
-      try {
-        const uploadForm = new FormData();
-        uploadForm.set("sessionId", tenantId);
-        const bytes = input.data instanceof Blob ? input.data : new Blob([input.data as any], { type: input.mimeType });
-        uploadForm.set("file", bytes, input.fileName || "file");
-        const uploadRes = await this.request(
-          "/api/media/upload",
-          { method: "POST", body: uploadForm },
-          120000,
-        );
-        const uploadData = await this.jsonOrThrow(uploadRes, "media upload");
-        const isGroup = input.to.endsWith("@g.us");
-        res = await this.request(
-          isGroup ? "/api/groups/send" : "/api/messages/send",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              sessionId: tenantId,
-              ...(isGroup ? { groupJid: input.to } : { to: input.to }),
-              type: input.kind,
-              mediaKey: uploadData?.mediaKey,
-              caption: input.caption,
-              mimetype: input.mimeType,
-              fileName: input.fileName,
-            }),
-          },
-          60000,
-        );
-        raw = await res.text();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        return { ok: false, status: 0, outcome: "unknown", code: "gateway_unreachable", error: message };
-      }
-      return this.parseSendResponse(res, raw);
-    }
-    const form = new FormData();
-    form.set("to", input.to);
-    form.set("kind", input.kind);
-    if (input.caption) form.set("caption", input.caption);
-    const bytes = input.data instanceof Blob ? input.data : new Blob([input.data as any], { type: input.mimeType });
-    form.set("file", bytes, input.fileName || "file");
     let res: Response;
     let raw = "";
     try {
+      const isGroup = input.to.endsWith("@g.us");
       res = await this.request(
-        `/v1/tenants/${encodeURIComponent(tenantId)}/messages/media`,
+        isGroup ? "/api/groups/send" : "/api/messages/send",
         {
           method: "POST",
-          headers: { "Idempotency-Key": input.idempotencyKey },
-          body: form,
+          headers: { "Content-Type": "application/json", "Idempotency-Key": input.idempotencyKey },
+          body: JSON.stringify({
+            sessionId: tenantId,
+            ...(isGroup ? { groupJid: input.to } : { to: input.to }),
+            type: input.kind,
+            mediaKey: input.mediaKey,
+            caption: input.caption,
+            mimetype: input.mimeType,
+            fileName: input.fileName,
+          }),
         },
-        120000,
+        60000,
       );
       raw = await res.text();
     } catch (err) {

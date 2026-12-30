@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { normalizeGatewayStatus, accountStatusLabel } from "@fastpace/shared";
 import * as schema from "@fastpace/db/schema";
 import type { Database } from "@fastpace/db";
@@ -22,45 +22,51 @@ export async function applyGatewayStatus(
   meta: GatewayStatusMeta,
   now = new Date(),
 ) {
-  const rows = await db.select().from(schema.whatsappAccounts).where(eq(schema.whatsappAccounts.id, accountId)).limit(1);
-  const account = rows[0];
-  if (!account) return null;
-  if (account.archivedAt) return { account, paused: 0, resumed: 0, expired: 0 };
+  return db.transaction(async (tx) => {
+    const rows = await tx.select().from(schema.whatsappAccounts)
+      .where(eq(schema.whatsappAccounts.id, accountId)).limit(1).for("update");
+    const account = rows[0];
+    if (!account) return null;
+    const manuallyPaused = account.status === "paused" && account.lastError === "Sending paused by you";
+    if (account.archivedAt || (manuallyPaused && meta.source !== "manual_disconnect")) {
+      return { account, paused: 0, resumed: 0, expired: 0 };
+    }
 
-  const status = normalizeGatewayStatus(rawStatus);
-  const wasConnected = account.status === "connected";
-  const isConnected = status === "connected";
-  const connectedAt = isConnected ? (wasConnected && account.connectedAt ? account.connectedAt : now) : account.connectedAt;
-  const lastError = isConnected
-    ? null
-    : (meta.lastError?.trim() || (wasConnected || !account.lastError ? null : account.lastError));
+    const status = normalizeGatewayStatus(rawStatus);
+    const wasConnected = account.status === "connected";
+    const isConnected = status === "connected";
+    const connectedAt = isConnected ? (wasConnected && account.connectedAt ? account.connectedAt : now) : account.connectedAt;
+    const lastError = isConnected
+      ? null
+      : (meta.lastError?.trim() || (wasConnected || !account.lastError ? null : account.lastError));
 
-  const [updated] = await db
-    .update(schema.whatsappAccounts)
-    .set({
-      status,
-      lastError: lastError ?? (isConnected ? null : account.lastError),
-      deviceJid: meta.deviceJid || account.deviceJid,
-      lastSeenAt: now,
-      connectedAt,
-      updatedAt: now,
-    })
-    .where(eq(schema.whatsappAccounts.id, accountId))
-    .returning();
+    const [updated] = await tx
+      .update(schema.whatsappAccounts)
+      .set({
+        status,
+        lastError: lastError ?? (isConnected ? null : account.lastError),
+        deviceJid: meta.deviceJid || account.deviceJid,
+        lastSeenAt: now,
+        connectedAt,
+        updatedAt: now,
+      })
+      .where(eq(schema.whatsappAccounts.id, accountId))
+      .returning();
 
-  let paused = 0;
-  let resumed = 0;
-  let expired = 0;
-  if (isConnected) {
-    const result = await resumePausedForAccount(db, accountId, now);
-    resumed = result.resumed;
-    expired = result.expired;
-  } else if (status !== "pairing") {
-    paused = await pauseScheduledForAccount(
-      db,
-      accountId,
-      `Your WhatsApp number is ${accountStatusLabel(status).toLowerCase()}. Reconnect it to resume sending.`,
-    );
-  }
-  return { account: updated, paused, resumed, expired };
+    let paused = 0;
+    let resumed = 0;
+    let expired = 0;
+    if (isConnected) {
+      const result = await resumePausedForAccount(tx, accountId, now);
+      resumed = result.resumed;
+      expired = result.expired;
+    } else if (status !== "pairing") {
+      paused = await pauseScheduledForAccount(
+        tx,
+        accountId,
+        `Your WhatsApp number is ${accountStatusLabel(status).toLowerCase()}. Reconnect it to resume sending.`,
+      );
+    }
+    return { account: updated, paused, resumed, expired };
+  });
 }

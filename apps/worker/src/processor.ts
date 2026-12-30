@@ -96,7 +96,7 @@ function friendlyFailure(code: string, fallback?: string): string {
     case "media_empty":
       return "The attached file was empty.";
     case "media_missing":
-      return "The attached file is no longer available. Edit and attach it again.";
+      return "The attachment is missing. Schedule a new message with the file attached.";
     case "account_unavailable":
       return "Your WhatsApp number was not available to send this message.";
     case "session_not_connected":
@@ -218,38 +218,30 @@ export async function runTick(db: Database, env: WorkerEnv, options: { now?: Dat
   }
 
   // 1. Recover jobs whose worker lock expired (e.g. isolate crashed mid-send).
-  //    Retries are safe because the gateway deduplicates by Idempotency-Key.
+  //    Only a confirmed non-send is safe to retry.
   const staleCutoff = new Date(now.getTime() - STALE_JOB_LOCK_SECONDS * 1000).toISOString();
-  const staleRows = await rows<{ scheduled_message_id: string; status: string }>(
-    db,
-    sql`
+  const staleRows = await rows<{ status: string }>(db, sql`
+    WITH recovered AS (
       UPDATE message_jobs SET
-        status = CASE WHEN attempts >= max_attempts THEN 'unknown' ELSE 'retry' END,
-        outcome = CASE WHEN attempts >= max_attempts THEN 'unknown' ELSE outcome END,
+        status = CASE WHEN outcome = 'not_sent' AND attempts < max_attempts THEN 'retry' ELSE 'unknown' END,
+        outcome = CASE WHEN outcome = 'not_sent' AND attempts < max_attempts THEN outcome ELSE 'unknown' END,
         last_error = 'Worker lock expired before the result was recorded',
-        last_error_code = 'stale_lock',
-        locked_at = NULL,
-        locked_by = NULL,
-        next_attempt_at = ${nowIso}::timestamptz,
-        updated_at = now()
-      WHERE status = 'processing' AND locked_at < ${staleCutoff}::timestamptz
+        last_error_code = 'stale_lock', locked_at = NULL, locked_by = NULL,
+        next_attempt_at = ${nowIso}::timestamptz, updated_at = now()
+      WHERE status = 'processing' AND COALESCE(locked_at, updated_at) < ${staleCutoff}::timestamptz
       RETURNING scheduled_message_id, status
-    `,
-  );
+    )
+    UPDATE scheduled_messages sm SET
+      status = CASE WHEN r.status = 'retry' THEN 'scheduled' ELSE 'unknown' END,
+      failure_code = CASE WHEN r.status = 'unknown' THEN 'stale_lock' END,
+      failure_reason = CASE WHEN r.status = 'unknown' THEN ${UNKNOWN_REASON}::text END,
+      updated_at = now()
+    FROM recovered r WHERE sm.id = r.scheduled_message_id AND sm.status IN ('processing','scheduled')
+    RETURNING r.status
+  `);
   for (const row of staleRows) {
-    if (row.status === "unknown") {
-      summary.staleUnknown += 1;
-      await db
-        .update(schema.scheduledMessages)
-        .set({ status: "unknown", failureCode: "stale_lock", failureReason: UNKNOWN_REASON, updatedAt: now })
-        .where(eq(schema.scheduledMessages.id, row.scheduled_message_id));
-    } else {
-      summary.staleRecovered += 1;
-      await db
-        .update(schema.scheduledMessages)
-        .set({ status: "scheduled", failureReason: null, failureCode: null, updatedAt: now })
-        .where(sql`${schema.scheduledMessages.id} = ${row.scheduled_message_id}::uuid AND ${schema.scheduledMessages.status} IN ('processing','scheduled')`);
-    }
+    if (row.status === "unknown") summary.staleUnknown += 1;
+    else summary.staleRecovered += 1;
   }
 
   // 2. Expire paid plans whose period ended and will not renew.
@@ -289,53 +281,36 @@ export async function runTick(db: Database, env: WorkerEnv, options: { now?: Dat
   summary.subscriptionsExpired = expiredWorkspaces.length;
 
   // 3. Pause due jobs whose account is not connected; cancel jobs whose message was canceled.
-  const blocked = await rows<{
-    job_id: string;
-    scheduled_message_id: string;
-    account_id: string;
-    archived_at: Date | null;
-    sm_status: string | null;
-  }>(
-    db,
-    sql`
-      SELECT j.id AS job_id, j.scheduled_message_id, j.account_id, a.archived_at, sm.status AS sm_status
+  // Hold the account lock through both updates so a simultaneous reconnect
+  // cannot leave a message paused on an already connected account.
+  const blocked = await rows<{ status: string }>(db, sql`
+    WITH targets AS (
+      SELECT j.id, a.archived_at IS NOT NULL OR sm.status = 'canceled' AS cancel_job
       FROM message_jobs j
       JOIN whatsapp_accounts a ON a.id = j.account_id
-      LEFT JOIN scheduled_messages sm ON sm.id = j.scheduled_message_id
-      WHERE j.status IN ('pending','retry')
-        AND j.next_attempt_at <= ${nowIso}::timestamptz
+      JOIN scheduled_messages sm ON sm.id = j.scheduled_message_id
+      WHERE j.status IN ('pending','retry') AND j.next_attempt_at <= ${nowIso}::timestamptz
         AND (a.status <> 'connected' OR a.archived_at IS NOT NULL OR sm.status = 'canceled')
         AND NOT EXISTS (SELECT 1 FROM message_jobs p WHERE p.account_id = j.account_id AND p.status = 'processing')
-      ORDER BY j.next_attempt_at ASC
-      LIMIT 100
-    `,
-  );
+      ORDER BY j.next_attempt_at, j.id LIMIT 100 FOR UPDATE OF a, j SKIP LOCKED
+    ), deferred AS (
+      UPDATE message_jobs j SET
+        status = CASE WHEN t.cancel_job THEN 'canceled' ELSE j.status END,
+        next_attempt_at = CASE WHEN t.cancel_job THEN j.next_attempt_at
+          ELSE ${nowIso}::timestamptz + make_interval(secs => ${DISCONNECTED_RECHECK_SECONDS}) END,
+        updated_at = now()
+      FROM targets t WHERE j.id = t.id
+      RETURNING j.scheduled_message_id, j.status
+    ), paused AS (
+      UPDATE scheduled_messages sm SET status = 'paused', failure_code = 'account_not_connected',
+        failure_reason = 'Waiting for your WhatsApp number to reconnect.', updated_at = now()
+      FROM deferred d WHERE sm.id = d.scheduled_message_id AND sm.status = 'scheduled' AND d.status <> 'canceled'
+    )
+    SELECT status FROM deferred
+  `);
   for (const row of blocked) {
-    if (row.sm_status === "canceled" || row.archived_at) {
-      await db
-        .update(schema.messageJobs)
-        .set({ status: "canceled", updatedAt: now })
-        .where(sql`${schema.messageJobs.id} = ${row.job_id}::uuid AND ${schema.messageJobs.status} IN ('pending','retry')`);
-      summary.canceledOrphans += 1;
-    } else {
-      await db
-        .update(schema.messageJobs)
-        .set({
-          nextAttemptAt: new Date(now.getTime() + DISCONNECTED_RECHECK_SECONDS * 1000),
-          updatedAt: now,
-        })
-        .where(sql`${schema.messageJobs.id} = ${row.job_id}::uuid AND ${schema.messageJobs.status} IN ('pending','retry')`);
-      await db
-        .update(schema.scheduledMessages)
-        .set({
-          status: "paused",
-          failureCode: "account_not_connected",
-          failureReason: "Waiting for your WhatsApp number to reconnect.",
-          updatedAt: now,
-        })
-        .where(sql`${schema.scheduledMessages.id} = ${row.scheduled_message_id}::uuid AND ${schema.scheduledMessages.status} IN ('scheduled','processing')`);
-      summary.pausedDisconnected += 1;
-    }
+    if (row.status === "canceled") summary.canceledOrphans += 1;
+    else summary.pausedDisconnected += 1;
   }
 
   // 4. Claim at most one due job per connected account, honouring pacing and
@@ -345,14 +320,15 @@ export async function runTick(db: Database, env: WorkerEnv, options: { now?: Dat
     sql`
       SELECT a.id AS account_id,
         (SELECT j.id FROM message_jobs j
-          WHERE j.account_id = a.id AND j.status IN ('pending','retry') AND j.next_attempt_at <= ${nowIso}::timestamptz
-          ORDER BY j.next_attempt_at ASC LIMIT 1) AS job_id
+          JOIN scheduled_messages sm ON sm.id = j.scheduled_message_id
+          WHERE j.account_id = a.id AND sm.status = 'scheduled' AND j.status IN ('pending','retry') AND j.next_attempt_at <= ${nowIso}::timestamptz
+          ORDER BY j.next_attempt_at, j.id LIMIT 1) AS job_id
       FROM whatsapp_accounts a
       WHERE a.status = 'connected'
         AND a.archived_at IS NULL
         AND (a.last_sent_at IS NULL OR a.last_sent_at + make_interval(secs => a.pacing_seconds) <= ${nowIso}::timestamptz)
         AND NOT EXISTS (SELECT 1 FROM message_jobs p WHERE p.account_id = a.id AND p.status = 'processing')
-        AND EXISTS (SELECT 1 FROM message_jobs j WHERE j.account_id = a.id AND j.status IN ('pending','retry') AND j.next_attempt_at <= ${nowIso}::timestamptz)
+        AND EXISTS (SELECT 1 FROM message_jobs j JOIN scheduled_messages s ON s.id = j.scheduled_message_id WHERE j.account_id = a.id AND s.status = 'scheduled' AND j.status IN ('pending','retry') AND j.next_attempt_at <= ${nowIso}::timestamptz)
       ORDER BY a.last_sent_at ASC NULLS FIRST
       LIMIT 20
     `,
@@ -360,25 +336,42 @@ export async function runTick(db: Database, env: WorkerEnv, options: { now?: Dat
 
   for (const due of dueAccounts) {
     if (!due.job_id) continue;
-    const claimed = await rows<JobRow>(
-      db,
-      sql`
+    // Lock only during the claim. Recheck eligibility after concurrent cron,
+    // queue and manual actions, then release before doing any network I/O.
+    const claimedAt = options.now ?? new Date();
+    const claimIso = claimedAt.toISOString();
+    const job = await db.transaction(async (tx) => {
+      const [account] = await rows(tx, sql`
+        SELECT id FROM whatsapp_accounts WHERE id = ${due.account_id}::uuid
+          AND status = 'connected' AND archived_at IS NULL
+          AND (last_sent_at IS NULL OR last_sent_at + make_interval(secs => pacing_seconds) <= ${claimIso}::timestamptz)
+        FOR UPDATE SKIP LOCKED
+      `);
+      if (!account) return;
+      const [claimed] = await rows<JobRow>(tx, sql`
         UPDATE message_jobs j
-        SET status = 'processing', locked_at = ${nowIso}::timestamptz, locked_by = ${workerId}, attempts = j.attempts + 1, updated_at = now()
-        WHERE j.id = ${due.job_id}::uuid AND j.status IN ('pending','retry') AND j.next_attempt_at <= ${nowIso}::timestamptz
-        RETURNING j.id, j.scheduled_message_id, j.workspace_id, j.account_id, j.status, j.attempts, j.max_attempts, j.next_attempt_at, j.last_error_code
-      `,
-    );
-    const job = claimed[0];
+        SET status = 'processing', outcome = NULL, locked_at = ${claimIso}::timestamptz,
+            locked_by = ${workerId}, attempts = j.attempts + 1, updated_at = now()
+        WHERE j.id = ${due.job_id}::uuid AND j.account_id = ${due.account_id}::uuid
+          AND j.status IN ('pending','retry') AND j.next_attempt_at <= ${claimIso}::timestamptz
+          AND NOT EXISTS (SELECT 1 FROM message_jobs p WHERE p.account_id = j.account_id AND p.status = 'processing')
+          AND EXISTS (SELECT 1 FROM scheduled_messages sm WHERE sm.id = j.scheduled_message_id AND sm.status = 'scheduled')
+        RETURNING j.*
+      `);
+      if (!claimed) return;
+      const [message] = await tx.update(schema.scheduledMessages)
+        .set({ status: "processing", updatedAt: claimedAt })
+        .where(sql`${schema.scheduledMessages.id} = ${claimed.scheduled_message_id}::uuid AND ${schema.scheduledMessages.status} = 'scheduled'`)
+        .returning({ id: schema.scheduledMessages.id });
+      if (!message) throw new Error("Message state changed during claim");
+      await tx.update(schema.whatsappAccounts)
+        .set({ lastSentAt: claimedAt, updatedAt: claimedAt })
+        .where(eq(schema.whatsappAccounts.id, due.account_id));
+      return claimed;
+    });
     if (!job) continue;
     summary.claimed += 1;
-
-    await db
-      .update(schema.whatsappAccounts)
-      .set({ lastSentAt: now, updatedAt: now })
-      .where(eq(schema.whatsappAccounts.id, due.account_id));
-
-    await processJob(db, env, client, job, now, summary);
+    await processJob(db, client, job, claimedAt, summary);
   }
 
   // 5. Schedule a follow-up wake-up if more messages are waiting within a minute.
@@ -413,6 +406,7 @@ export async function computeFollowUpDelay(db: Database, now: Date): Promise<num
         EXISTS (SELECT 1 FROM message_jobs p WHERE p.account_id = a.id AND p.status = 'processing') AS has_processing
       FROM whatsapp_accounts a
       JOIN message_jobs j ON j.account_id = a.id
+      JOIN scheduled_messages sm ON sm.id = j.scheduled_message_id AND sm.status = 'scheduled'
       WHERE a.status = 'connected' AND a.archived_at IS NULL AND j.status IN ('pending','retry')
       GROUP BY a.id
     `,
@@ -432,7 +426,7 @@ export async function computeFollowUpDelay(db: Database, now: Date): Promise<num
 
 async function sendStatusJob(
   client: GatewayClient,
-  env: WorkerEnv,
+  idempotencyKey: string,
   ctx: ScheduledContext,
 ): Promise<GatewaySendResult> {
   const meta = ctx.status_meta && typeof ctx.status_meta === "object" ? ctx.status_meta : {};
@@ -463,6 +457,7 @@ async function sendStatusJob(
         return { ok: false, status: 0, outcome: "not_sent", code: "empty_message", error: "Status has no text" };
       }
       return await client.sendStatus(ctx.gateway_tenant_id, {
+        idempotencyKey,
         type: "text",
         text: body,
         ...(typeof meta.backgroundColor === "string" && meta.backgroundColor ? { backgroundColor: meta.backgroundColor } : {}),
@@ -474,28 +469,12 @@ async function sendStatusJob(
     if (!ctx.media_key) {
       return { ok: false, status: 0, outcome: "not_sent", code: "media_missing", error: "Status media not found in storage" };
     }
-    let bytes: ArrayBuffer | null = null;
-    if (env.MEDIA_BUCKET) {
-      try {
-        const object = await env.MEDIA_BUCKET.get(ctx.media_key);
-        if (object) bytes = await object.arrayBuffer();
-      } catch (err) {
-        console.error("Failed to read status media from R2", ctx.media_key, err);
-      }
-    }
-    if (!bytes) {
-      return { ok: false, status: 0, outcome: "not_sent", code: "media_missing", error: "Status media not found in storage" };
-    }
-    const mime = ctx.media_mime || (kind === "video" ? "video/mp4" : "image/jpeg");
     return await client.sendStatus(ctx.gateway_tenant_id, {
+      idempotencyKey,
       type: kind,
       ...(body ? { caption: body } : {}),
       ...(recipients ? { recipients } : {}),
-      media: {
-        data: bytes,
-        mimeType: mime,
-        fileName: ctx.media_filename || `status.${kind === "video" ? "mp4" : "jpg"}`,
-      },
+      mediaKey: ctx.media_key,
     });
   } catch (err) {
     console.error("Unexpected error sending status", err);
@@ -511,7 +490,6 @@ async function sendStatusJob(
 
 async function processJob(
   db: Database,
-  env: WorkerEnv,
   client: GatewayClient,
   job: JobRow,
   now: Date,
@@ -567,13 +545,6 @@ async function processJob(
     return;
   }
 
-  const markProcessing = async () => {
-    await db
-      .update(schema.scheduledMessages)
-      .set({ status: "processing", updatedAt: now })
-      .where(sql`${schema.scheduledMessages.id} = ${ctx.id}::uuid AND ${schema.scheduledMessages.status} IN ('scheduled','paused')`);
-  };
-
   const failPermanently = async (code: string, message: string) => {
     await db.transaction(async (tx) => {
       await tx
@@ -611,38 +582,18 @@ async function processJob(
     return;
   }
 
-  await markProcessing();
-
   // ---- Send through the gateway. Status jobs broadcast via status@broadcast (no single
   //      recipient); regular messages are addressed to the recipient phone.
   let result: GatewaySendResult;
   const to = isStatus ? "" : ctx.to_phone!.includes("@") ? ctx.to_phone! : phoneDigits(ctx.to_phone!);
 
+  if (!ctx.media_key && ctx.media_kind && ctx.media_kind !== "text") {
+    await failPermanently("media_missing", "The scheduled attachment has no storage key");
+    return;
+  }
   if (isStatus) {
-    result = await sendStatusJob(client, env, ctx);
+    result = await sendStatusJob(client, idempotencyKey, ctx);
   } else if (ctx.media_key) {
-    let bytes: ArrayBuffer | null = null;
-    if (env.MEDIA_BUCKET) {
-      try {
-        const object = await env.MEDIA_BUCKET.get(ctx.media_key);
-        if (object) bytes = await object.arrayBuffer();
-      } catch (err) {
-        console.error("Failed to read media from R2", ctx.media_key, err);
-        result = {
-          ok: false,
-          status: 0,
-          outcome: "not_sent",
-          code: "media_missing",
-          error: "Could not read the attached file",
-        };
-        await failPermanently("media_missing", result.error ?? "Media missing");
-        return;
-      }
-    }
-    if (!bytes) {
-      await failPermanently("media_missing", "Attached file not found in storage");
-      return;
-    }
     const kind = (ctx.media_kind || "document") as "image" | "video" | "audio" | "document";
     const mime = ctx.media_mime || "application/octet-stream";
     try {
@@ -652,7 +603,7 @@ async function processJob(
         mimeType: mime,
         fileName: ctx.media_filename || "attachment",
         caption: ctx.body ?? undefined,
-        data: new Blob([bytes], { type: mime }),
+        mediaKey: ctx.media_key,
         idempotencyKey,
       });
     } catch (err) {
@@ -729,7 +680,7 @@ async function processJob(
 
   // Concurrent duplicate request still in flight: safe to retry because the
   // gateway deduplicates on the idempotency key.
-  if (code === "send_in_progress") {
+  if (code === "send_in_progress" && client.provider === "legacy") {
     const nextAttemptAt = new Date(now.getTime() + 15_000);
     await releaseLock({
       status: "retry",
@@ -748,7 +699,7 @@ async function processJob(
 
   if (result.outcome === "not_sent") {
     // The gateway says nothing was sent: safe to retry, fail, or pause.
-    if (code === "session_not_connected" || (result.status === 409 && !PERMANENT_SEND_ERROR_CODES.has(code))) {
+    if (code === "session_not_connected" || (client.provider === "legacy" && result.status === 409 && !PERMANENT_SEND_ERROR_CODES.has(code))) {
       // Account is offline: pause this and every other scheduled message for the account.
       const pausedAt = now;
       await db.transaction(async (tx) => {
@@ -760,7 +711,7 @@ async function processJob(
             lastSeenAt: pausedAt,
             updatedAt: pausedAt,
           })
-          .where(eq(schema.whatsappAccounts.id, ctx.account_id));
+          .where(sql`${schema.whatsappAccounts.id} = ${ctx.account_id}::uuid AND ${schema.whatsappAccounts.status} = 'connected'`);
         await tx
           .update(schema.scheduledMessages)
           .set({
@@ -847,6 +798,7 @@ async function processJob(
         .update(schema.messageJobs)
         .set({
           status: "retry",
+          outcome: "not_sent",
           nextAttemptAt,
           lastError: errorMessage,
           lastErrorCode: code,

@@ -373,14 +373,17 @@ app.post("/:id/send-now", async (c) => {
     throw conflict("Reconnect your WhatsApp number before sending.", "account_not_connected");
   }
   await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(schema.messageJobs)
+      .set({ nextAttemptAt: now, status: "pending", updatedAt: now })
+      .where(and(eq(schema.messageJobs.id, job.id), inArray(schema.messageJobs.status, ["pending", "retry"])))
+      .returning({ id: schema.messageJobs.id });
+    if (!updated) throw conflict("Delivery state changed. Refresh the queue.", "invalid_state");
+
     await tx
       .update(schema.scheduledMessages)
       .set({ scheduledFor: now, status: "scheduled", failureReason: null, failureCode: null, updatedAt: now })
       .where(eq(schema.scheduledMessages.id, scheduled.id));
-    await tx
-      .update(schema.messageJobs)
-      .set({ nextAttemptAt: now, status: job.status === "retry" ? "pending" : job.status, updatedAt: now })
-      .where(eq(schema.messageJobs.id, job.id));
   });
   await logAudit(db, {
     workspaceId: c.var.workspace.id,
@@ -404,14 +407,17 @@ app.post("/:id/cancel", async (c) => {
     throw conflict("This message is being sent right now and can no longer be canceled.", "job_in_progress");
   }
   await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(schema.messageJobs)
+      .set({ status: "canceled", updatedAt: now })
+      .where(and(eq(schema.messageJobs.id, job.id), inArray(schema.messageJobs.status, ["pending", "retry"])))
+      .returning({ id: schema.messageJobs.id });
+    if (!updated) throw conflict("Delivery state changed. Refresh the queue.", "invalid_state");
+
     await tx
       .update(schema.scheduledMessages)
       .set({ status: "canceled", canceledAt: now, failureReason: "Canceled by you", failureCode: "canceled", updatedAt: now })
       .where(eq(schema.scheduledMessages.id, scheduled.id));
-    await tx
-      .update(schema.messageJobs)
-      .set({ status: "canceled", updatedAt: now })
-      .where(eq(schema.messageJobs.id, job.id));
   });
   await logAudit(db, {
     workspaceId: c.var.workspace.id,
@@ -435,7 +441,7 @@ app.post("/:id/retry", async (c) => {
       "invalid_state",
     );
   }
-  if (job.outcome !== "not_sent" && !scheduled.failureCode) {
+  if (job.outcome !== "not_sent") {
     throw conflict("This message may already have been sent, so it cannot be retried automatically.", "invalid_state");
   }
   const accountRows = await db.select().from(schema.whatsappAccounts).where(eq(schema.whatsappAccounts.id, scheduled.accountId)).limit(1);
@@ -460,11 +466,7 @@ app.post("/:id/retry", async (c) => {
   }
 
   await db.transaction(async (tx) => {
-    await tx
-      .update(schema.scheduledMessages)
-      .set({ status: "scheduled", scheduledFor: now, failureReason: null, failureCode: null, canceledAt: null, updatedAt: now })
-      .where(eq(schema.scheduledMessages.id, scheduled.id));
-    await tx
+    const [updated] = await tx
       .update(schema.messageJobs)
       .set({
         status: "pending",
@@ -478,7 +480,14 @@ app.post("/:id/retry", async (c) => {
         gatewayMessageId: null,
         updatedAt: now,
       })
-      .where(eq(schema.messageJobs.id, job.id));
+      .where(and(eq(schema.messageJobs.id, job.id), eq(schema.messageJobs.status, "failed"), eq(schema.messageJobs.outcome, "not_sent")))
+      .returning({ id: schema.messageJobs.id });
+    if (!updated) throw conflict("Delivery state changed. Refresh the queue.", "invalid_state");
+
+    await tx
+      .update(schema.scheduledMessages)
+      .set({ status: "scheduled", scheduledFor: now, failureReason: null, failureCode: null, canceledAt: null, updatedAt: now })
+      .where(eq(schema.scheduledMessages.id, scheduled.id));
   });
   await logAudit(db, {
     workspaceId: c.var.workspace.id,

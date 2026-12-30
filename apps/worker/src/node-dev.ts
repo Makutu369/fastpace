@@ -5,7 +5,6 @@
  *
  *   pnpm dev:worker
  */
-import { LocalR2Bucket } from "@fastpace/shared/node/local-r2";
 import { getDb } from "./db";
 import type { WorkerEnv } from "./env";
 import { runTick } from "./processor";
@@ -19,7 +18,6 @@ const env: WorkerEnv = {
   GATEWAY_PROVIDER: process.env.GATEWAY_PROVIDER,
   CF_ACCESS_CLIENT_ID: process.env.CF_ACCESS_CLIENT_ID,
   CF_ACCESS_CLIENT_SECRET: process.env.CF_ACCESS_CLIENT_SECRET,
-  MEDIA_BUCKET: new LocalR2Bucket(process.env.MEDIA_DIR ?? ".local/media"),
 };
 
 const intervalMs = Math.max(500, parseInt(process.env.TICK_INTERVAL_MS ?? "2000", 10) || 2000);

@@ -1,3 +1,4 @@
+import { neonMedia, MEDIA_LIMITS } from "@fastpace/shared";
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { createGatewayClient, createAccountSchema, dialCodeForCountry, normalizePhone, PhoneError, isConnectedStatus, JOB_MAX_ATTEMPTS } from "@fastpace/shared";
 import type { GatewayClient } from "@fastpace/shared";
@@ -190,7 +191,7 @@ app.get("/:id/pair/qr/stream", async (c) => {
   await c.var.db
     .update(schema.whatsappAccounts)
     .set({ status: "pairing", updatedAt: new Date() })
-    .where(eq(schema.whatsappAccounts.id, account.id));
+    .where(and(eq(schema.whatsappAccounts.id, account.id), ne(schema.whatsappAccounts.status, "paused")));
   return new Response(upstream.body, {
     status: 200,
     headers: {
@@ -263,12 +264,15 @@ app.post("/:id/pause", async (c) => {
   requireRole(c.var.role, ["owner", "admin"]);
   const account = await loadAccount(c, c.req.param("id"));
   if (account.archivedAt) throw badRequest("This number has been archived", "account_archived");
-  const paused = await pauseScheduledForAccount(c.var.db, account.id, "Sending was paused for this number.");
-  const [updated] = await c.var.db
-    .update(schema.whatsappAccounts)
-    .set({ status: "paused", lastError: "Sending paused by you", updatedAt: new Date() })
-    .where(eq(schema.whatsappAccounts.id, account.id))
-    .returning();
+  const { updated, paused } = await c.var.db.transaction(async (tx) => {
+    const [updated] = await tx.update(schema.whatsappAccounts)
+      .set({ status: "paused", lastError: "Sending paused by you", updatedAt: new Date() })
+      .where(and(eq(schema.whatsappAccounts.id, account.id), isNull(schema.whatsappAccounts.archivedAt)))
+      .returning();
+    if (!updated) throw conflict("Account state changed. Refresh and try again.", "invalid_state");
+    const paused = await pauseScheduledForAccount(tx, account.id, "Sending was paused for this number.");
+    return { updated, paused };
+  });
   await logAudit(c.var.db, {
     workspaceId: c.var.workspace.id,
     actorUserId: c.var.user.id,
@@ -287,11 +291,17 @@ app.post("/:id/resume", async (c) => {
   if (!isConnectedStatus(account.status) && !manuallyPaused) {
     throw conflict("Reconnect your WhatsApp number first, then it will resume automatically.", "account_not_connected");
   }
-  const resumed = await resumePausedForAccount(c.var.db, account.id);
-  await c.var.db
-    .update(schema.whatsappAccounts)
-    .set({ status: manuallyPaused ? "connected" : account.status, lastError: null, updatedAt: new Date() })
-    .where(eq(schema.whatsappAccounts.id, account.id));
+  const resumed = await c.var.db.transaction(async (tx) => {
+    const [updated] = await tx.update(schema.whatsappAccounts)
+      .set({ status: "connected", lastError: null, updatedAt: new Date() })
+      .where(and(
+        eq(schema.whatsappAccounts.id, account.id), isNull(schema.whatsappAccounts.archivedAt),
+        eq(schema.whatsappAccounts.status, account.status),
+        manuallyPaused ? eq(schema.whatsappAccounts.lastError, "Sending paused by you") : undefined,
+      )).returning({ id: schema.whatsappAccounts.id });
+    if (!updated) throw conflict("Account state changed. Refresh and try again.", "invalid_state");
+    return resumePausedForAccount(tx, account.id);
+  });
   await logAudit(c.var.db, {
     workspaceId: c.var.workspace.id,
     actorUserId: c.var.user.id,
@@ -518,8 +528,13 @@ async function parseStatusInput(c: AppContext): Promise<StatusInput> {
     }
     const fileValue = form.get("file");
     if (!(fileValue instanceof File)) throw badRequest("Attach an image or video file.", "missing_file");
-    const mime = (fileValue.type || "image/jpeg").toLowerCase();
+    const mime = fileValue.type.toLowerCase();
+    if (!mime.startsWith("image/") && !mime.startsWith("video/")) {
+      throw badRequest("Attach an image or video file.", "unsupported_media_kind");
+    }
     const kind: "image" | "video" = mime.startsWith("video/") ? "video" : "image";
+    if (!fileValue.size) throw badRequest("The attached file is empty.", "media_empty");
+    if (fileValue.size > MEDIA_LIMITS[kind]) throw new ApiError(413, "media_too_large", "Status media exceeds the upload limit.");
     const caption = String(form.get("caption") || "").trim() || undefined;
     const scheduledFor = String(form.get("scheduledFor") || "").trim() || undefined;
     const recipients = normalizeStatusRecipients(form.get("recipients"));
@@ -570,12 +585,9 @@ function statusMetaFor(input: StatusInput) {
 
 async function uploadStatusMedia(c: AppContext, input: StatusInput): Promise<string | null> {
   if (!input.file) return null;
-  const bucket = c.env.MEDIA_BUCKET;
-  if (!bucket) {
-    throw new ApiError(503, "media_not_configured", "Media storage is not configured (MEDIA_BUCKET binding missing).");
-  }
+  const bucket = neonMedia(c.env);
   const key = `ws/${c.var.workspace.id}/status-${crypto.randomUUID()}${statusFileExtension(input.file.name, input.file.mime)}`;
-  await bucket.put(key, input.file.bytes, { httpMetadata: { contentType: input.file.mime } });
+  await bucket.put(key, input.file.bytes, input.file.mime);
   return key;
 }
 
@@ -590,7 +602,7 @@ async function recordImmediateStatus(
   input: StatusInput,
   mediaKey: string | null,
   outcome: {
-    status: "sent" | "failed";
+    status: "sent" | "failed" | "unknown";
     failureCode?: string | null;
     failureReason?: string | null;
     now: Date;
@@ -633,6 +645,7 @@ app.post("/:id/status", async (c) => {
   requireRole(c.var.role, ["owner", "admin", "member"]);
   const account = await loadAccount(c, c.req.param("id"));
   if (account.archivedAt) throw badRequest("This number has been archived", "account_archived");
+  if (account.status === "paused") throw conflict("Resume sending before posting a Status.", "account_paused");
   const input = await parseStatusInput(c);
   const now = new Date();
   const mediaKey = await uploadStatusMedia(c, input);
@@ -645,15 +658,7 @@ app.post("/:id/status", async (c) => {
         ? { text: input.text, backgroundColor: input.backgroundColor, font: input.font }
         : {
             caption: input.caption,
-            ...(input.file
-              ? {
-                  media: {
-                    data: input.file.bytes,
-                    mimeType: input.file.mime,
-                    fileName: input.file.name,
-                  },
-                }
-              : {}),
+            mediaKey: mediaKey ?? undefined,
           }),
       ...(input.recipients ? { recipients: input.recipients } : {}),
     });
@@ -678,9 +683,10 @@ app.post("/:id/status", async (c) => {
 
   if (!result.ok) {
     const code = result.code || "status_failed";
-    const message = result.error || "Couldn't post WhatsApp status.";
+    const uncertain = result.outcome === "unknown";
+    const message = uncertain ? "Delivery unconfirmed. Check WhatsApp before posting again." : result.error || "Couldn't post WhatsApp status.";
     const statusId = await recordImmediateStatus(c, account.id, input, mediaKey, {
-      status: "failed",
+      status: uncertain ? "unknown" : "failed",
       failureCode: code,
       failureReason: message,
       now,
@@ -688,7 +694,7 @@ app.post("/:id/status", async (c) => {
     await logAudit(c.var.db, {
       workspaceId: c.var.workspace.id,
       actorUserId: c.var.user.id,
-      action: "status.failed",
+      action: uncertain ? "status.unknown" : "status.failed",
       targetType: "scheduled_message",
       targetId: statusId,
       metadata: { accountId: account.id, kind: input.kind, code },

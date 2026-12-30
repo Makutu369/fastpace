@@ -1,3 +1,4 @@
+import { neonMedia } from "@fastpace/shared";
 import { and, eq } from "drizzle-orm";
 import * as schema from "@fastpace/db/schema";
 import { MEDIA_LIMITS, mediaKindFromMime, isMediaKind } from "@fastpace/shared";
@@ -47,8 +48,7 @@ function sanitizeFilename(name: string): string {
 }
 
 app.post("/", async (c) => {
-  const bucket = c.env.MEDIA_BUCKET;
-  if (!bucket) throw new ApiError(503, "media_not_configured", "Media storage is not configured (MEDIA_BUCKET binding missing).");
+  const bucket = neonMedia(c.env);
   let form: FormData;
   try {
     form = await c.req.formData();
@@ -70,7 +70,7 @@ app.post("/", async (c) => {
   const filename = sanitizeFilename(file.name || "attachment");
   const key = `ws/${c.var.workspace.id}/${crypto.randomUUID()}${safeExtension(filename, mime)}`;
   const bytes = await file.arrayBuffer();
-  await bucket.put(key, bytes, { httpMetadata: { contentType: mime } });
+  await bucket.put(key, bytes, mime);
 
   const [asset] = await c.var.db
     .insert(schema.mediaAssets)
@@ -122,10 +122,9 @@ async function loadAsset(c: AppContext, id: string) {
 
 app.get("/:id", async (c) => {
   const asset = await loadAsset(c, c.req.param("id"));
-  const bucket = c.env.MEDIA_BUCKET;
-  if (!bucket) throw new ApiError(503, "media_not_configured", "Media storage is not configured");
+  const bucket = neonMedia(c.env);
   const object = await bucket.get(asset.key);
-  if (!object) throw notFound("File not found in storage", "media_not_found");
+  if (!object?.body) throw notFound("File not found in storage", "media_not_found");
   const headers = new Headers();
   headers.set("Content-Type", asset.mimeType);
   headers.set("Content-Length", String(asset.size));
@@ -136,10 +135,9 @@ app.get("/:id", async (c) => {
 
 app.get("/:id/download", async (c) => {
   const asset = await loadAsset(c, c.req.param("id"));
-  const bucket = c.env.MEDIA_BUCKET;
-  if (!bucket) throw new ApiError(503, "media_not_configured", "Media storage is not configured");
+  const bucket = neonMedia(c.env);
   const object = await bucket.get(asset.key);
-  if (!object) throw notFound("File not found in storage", "media_not_found");
+  if (!object?.body) throw notFound("File not found in storage", "media_not_found");
   const headers = new Headers();
   headers.set("Content-Type", asset.mimeType);
   headers.set("Content-Disposition", `attachment; filename="${asset.filename.replace(/"/g, "")}"`);

@@ -7,7 +7,6 @@
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { serve } from "@hono/node-server";
-import { LocalR2Bucket } from "@fastpace/shared/node/local-r2";
 import app from "./index";
 import type { Env } from "./env";
 import { closeAllDbPools } from "./db";
@@ -47,7 +46,10 @@ const env: Env = {
   PAYSTACK_SECRET_KEY: process.env.PAYSTACK_SECRET_KEY,
   PAYSTACK_API_URL: process.env.PAYSTACK_API_URL,
 
-  MEDIA_BUCKET: new LocalR2Bucket(process.env.MEDIA_DIR ?? ".local/media"),
+  NEON_STORAGE_ENDPOINT: process.env.NEON_STORAGE_ENDPOINT,
+  NEON_STORAGE_REGION: process.env.NEON_STORAGE_REGION,
+  NEON_STORAGE_ID: process.env.NEON_STORAGE_ID,
+  NEON_STORAGE_SECRET: process.env.NEON_STORAGE_SECRET,
 };
 
 const server = serve(

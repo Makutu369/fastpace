@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import {
   jidToPhone,
-  normalizePhone,
   isOptOutMessage,
   RECEIPT_RANK,
   type MessageStatus,
@@ -27,15 +26,22 @@ async function handleReceipt(db: Database, account: AccountRow, payload: Record<
   const receiptType = String(payload.receipt_type || "").toLowerCase();
   const rank = receiptType === "delivered" ? 2 : receiptType === "read" || receiptType === "played" ? 3 : 0;
   if (!rank || ids.length === 0) return;
-  const occurredAt = payload.receipt_ts ? new Date(payload.receipt_ts) : new Date();
   const now = new Date();
+  const parsedTs = payload.receipt_ts ? new Date(payload.receipt_ts) : now;
+  const occurredAt = Number.isFinite(parsedTs.getTime()) ? parsedTs : now;
 
   for (const waId of ids) {
     const rows = await db
       .select()
       .from(schema.messages)
-      .where(and(eq(schema.messages.workspaceId, account.workspaceId), eq(schema.messages.waMessageId, waId)))
-      .limit(1);
+      .where(and(
+        eq(schema.messages.workspaceId, account.workspaceId),
+        eq(schema.messages.accountId, account.id),
+        eq(schema.messages.direction, "outbound"),
+        eq(schema.messages.waMessageId, waId),
+      ))
+      .limit(1)
+      .for("update");
     const message = rows[0];
     if (!message) continue;
     const currentRank = RECEIPT_RANK[message.status] ?? 0;
@@ -56,7 +62,7 @@ async function handleReceipt(db: Database, account: AccountRow, payload: Record<
       messageId: message.id,
       type: `receipt.${receiptType}`,
       payload: { waMessageId: waId, receiptType, receiptTs: payload.receipt_ts ?? null },
-      occurredAt: Number.isNaN(occurredAt.getTime()) ? now : occurredAt,
+      occurredAt,
     });
   }
 }
@@ -144,59 +150,50 @@ app.post("/events", async (c) => {
   } catch {
     return c.json({ error: "Invalid JSON" }, 400);
   }
-  const event = String(payload.event || c.req.header("x-wa-event") || "");
-  const tenantId = String(payload.tenant_id || c.req.header("x-wa-tenant-id") || "");
-  const eventId = typeof payload.event_id === "string" && payload.event_id ? payload.event_id : null;
-  const db = c.var.db;
-
-  // Dedupe events that carry an event_id (receipts, session status).
-  if (eventId) {
-    const inserted = await db
-      .insert(schema.gatewayEvents)
-      .values({ id: eventId, type: event, tenantId, payload })
-      .onConflictDoNothing()
-      .returning({ id: schema.gatewayEvents.id });
-    if (!inserted[0]) return c.json({ ok: true, duplicate: true });
-  }
-
-  const accountRows = await db
-    .select()
-    .from(schema.whatsappAccounts)
-    .where(eq(schema.whatsappAccounts.gatewayTenantId, tenantId))
-    .limit(1);
-  const account = accountRows[0];
-  if (!account) return c.json({ ok: true, ignored: "unknown_tenant" });
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return c.json({ error: "Invalid event" }, 400);
+  const event = String(payload.event || "");
+  const tenantId = String(payload.tenant_id || "");
+  if (!tenantId || !event) return c.json({ error: "Missing signed event or tenant" }, 400);
+  const eventId = typeof payload.event_id === "string" && payload.event_id
+    ? payload.event_id
+    : event === "message.received" && payload.message_id ? `recv_${tenantId}_${payload.message_id}` : null;
 
   try {
-    if (event === "session.status") {
-      await applyGatewayStatus(db, account.id, String(payload.status || "disconnected"), {
-        lastError: typeof payload.last_error === "string" ? payload.last_error : null,
-        deviceJid: typeof payload.device_jid === "string" ? payload.device_jid : null,
-        source: "webhook",
-      });
-    } else if (event === "message.receipt") {
-      await handleReceipt(db, account, payload);
-    } else if (event === "message.received") {
-      await handleInbound(db, account, payload);
-      // Inbound messages are deduped by message_id; record them for observability.
-      await db
-        .insert(schema.gatewayEvents)
-        .values({ id: `recv_${account.id}_${payload.message_id ?? crypto.randomUUID()}`, type: "message.received", tenantId, payload })
-        .onConflictDoNothing();
-    }
-    if (eventId) {
-      await db.update(schema.gatewayEvents).set({ processedAt: new Date() }).where(eq(schema.gatewayEvents.id, eventId));
-    }
-    return c.json({ ok: true });
+    const result = await c.var.db.transaction(async (db) => {
+      // Reserve the event and apply its effects in the same transaction. A
+      // failed opt-out or receipt must remain retryable after a DB error.
+      if (eventId) {
+        const inserted = await db.insert(schema.gatewayEvents)
+          .values({ id: eventId, type: event, tenantId, payload })
+          .onConflictDoNothing()
+          .returning({ id: schema.gatewayEvents.id });
+        if (!inserted.length) return { ok: true, duplicate: true };
+      }
+      const [account] = await db.select().from(schema.whatsappAccounts)
+        .where(eq(schema.whatsappAccounts.gatewayTenantId, tenantId)).limit(1);
+      if (account && !account.archivedAt) {
+        if (event === "session.status") {
+          await applyGatewayStatus(db, account.id, String(payload.status || "disconnected"), {
+            lastError: typeof payload.last_error === "string" ? payload.last_error : null,
+            deviceJid: typeof payload.device_jid === "string" ? payload.device_jid : null,
+            source: "webhook",
+          });
+        } else if (event === "message.receipt") {
+          await handleReceipt(db, account, payload);
+        } else if (event === "message.received") {
+          await handleInbound(db, account, payload);
+        }
+      }
+      if (eventId) {
+        await db.update(schema.gatewayEvents).set({ processedAt: new Date() }).where(eq(schema.gatewayEvents.id, eventId));
+      }
+      return { ok: true };
+    });
+    return c.json(result);
   } catch (err) {
-    // Undo the dedupe marker so the gateway's retry can be processed again.
-    if (eventId) {
-      await db.delete(schema.gatewayEvents).where(eq(schema.gatewayEvents.id, eventId)).catch(() => {});
-    }
     console.error("Gateway webhook processing failed", event, err);
     return c.json({ error: "Webhook processing failed" }, 500);
   }
 });
 
 export default app;
-void normalizePhone;
