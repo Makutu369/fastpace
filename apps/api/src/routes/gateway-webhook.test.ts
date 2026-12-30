@@ -74,3 +74,20 @@ it("rolls back an interrupted inbound event, then records a retried opt-out once
   expect(await db.select().from(schema.gatewayEvents)).toHaveLength(1);
   expect((await db.select().from(schema.contacts))[0].optedOut).toBe(true);
 });
+
+it("ignores a late disconnect after a newer connection", async () => {
+  const later = new Date(Date.now() + 1000).toISOString();
+  await post({ event: "session.status", event_id: "new", status: "connected", occurred_at: later });
+  await post({ event: "session.status", event_id: "old", status: "disconnected", occurred_at: "2025-01-01T00:00:00Z" });
+  expect((await db.select().from(schema.whatsappAccounts))[0].status).toBe("connected");
+});
+
+it("retries an early receipt until the outbound message exists", async () => {
+  const receipt = { event_id: "early", event: "message.receipt", message_ids: ["early-id"],
+    receipt_type: "read", enqueued_at: new Date().toISOString() };
+  expect((await post(receipt)).status).toBe(503);
+  await pg.exec(`INSERT INTO messages (account_id,workspace_id,to_phone,wa_message_id)
+    SELECT id,workspace_id,'+12345678901','early-id' FROM whatsapp_accounts`);
+  expect((await post(receipt)).status).toBe(200);
+  expect((await pg.query("SELECT status FROM messages WHERE wa_message_id='early-id'")).rows[0]).toEqual({ status: "read" });
+});

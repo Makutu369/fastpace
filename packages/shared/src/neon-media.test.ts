@@ -10,6 +10,15 @@ const env = {
 };
 afterEach(() => vi.unstubAllGlobals());
 
+it("treats missing objects as deleted and refuses invalid deletion paths", async () => {
+  const fetcher = vi.fn(async (_request: Request) => new Response(null, { status: 404 }));
+  vi.stubGlobal("fetch", fetcher);
+  const store = neonMedia(env);
+  await store.delete(key);
+  await expect(store.delete("ws/abcdef/../file")).rejects.toThrow("Invalid workspace");
+  expect(fetcher.mock.calls.map(([req]) => req.method)).toEqual(["DELETE"]);
+});
+
 it("uses Workers-compatible redirects and rejects redirected uploads and reads", async () => {
   const fetcher = vi.fn(async (_request: Request) => Response.redirect("https://other.example.org/", 307));
   vi.stubGlobal("fetch", fetcher);

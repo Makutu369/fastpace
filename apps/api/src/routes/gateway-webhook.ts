@@ -43,7 +43,13 @@ async function handleReceipt(db: Database, account: AccountRow, payload: Record<
       .limit(1)
       .for("update");
     const message = rows[0];
-    if (!message) continue;
+    if (!message) {
+      // A receipt can arrive before the sending worker commits its message.
+      // Roll back the event reservation to let the outbox retry briefly.
+      const queued = Date.parse(payload.enqueued_at);
+      if (Number.isFinite(queued) && now.getTime() - queued < 120_000) throw new ReceiptPending();
+      continue;
+    }
     const currentRank = RECEIPT_RANK[message.status] ?? 0;
     if (rank > currentRank) {
       const nextStatus: MessageStatus = rank === 3 ? "read" : "delivered";
@@ -137,6 +143,8 @@ async function handleInbound(db: Database, account: AccountRow, payload: Record<
     .onConflictDoNothing();
 }
 
+class ReceiptPending extends Error {}
+
 app.post("/events", async (c) => {
   const rawBody = await c.req.text();
   const signature = c.req.header("x-wa-signature") ?? null;
@@ -177,6 +185,7 @@ app.post("/events", async (c) => {
             lastError: typeof payload.last_error === "string" ? payload.last_error : null,
             deviceJid: typeof payload.device_jid === "string" ? payload.device_jid : null,
             source: "webhook",
+            occurredAt: Number.isFinite(Date.parse(payload.occurred_at)) ? new Date(payload.occurred_at) : undefined,
           });
         } else if (event === "message.receipt") {
           await handleReceipt(db, account, payload);
@@ -191,6 +200,7 @@ app.post("/events", async (c) => {
     });
     return c.json(result);
   } catch (err) {
+    if (err instanceof ReceiptPending) return c.json({ error: "Awaiting message record" }, 503);
     console.error("Gateway webhook processing failed", event, err);
     return c.json({ error: "Webhook processing failed" }, 500);
   }

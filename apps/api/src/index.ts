@@ -14,6 +14,8 @@ import workspaceRoutes from "./routes/workspace";
 import inviteRoutes from "./routes/invites";
 import gatewayWebhookRoutes from "./routes/gateway-webhook";
 import paystackRoutes from "./routes/paystack";
+import { maintenance } from "./services/maintenance";
+import type { Env } from "./env";
 
 const app = new Hono<AppEnv>();
 
@@ -60,4 +62,9 @@ app.route("/api/v1/invites", inviteRoutes);
 app.route("/api/v1/workspace", workspaceRoutes);
 
 export { app };
-export default app;
+export default {
+  fetch: app.fetch,
+  scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(maintenance(env, controller.scheduledTime));
+  },
+};

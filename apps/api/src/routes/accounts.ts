@@ -293,7 +293,7 @@ app.post("/:id/resume", async (c) => {
   }
   const resumed = await c.var.db.transaction(async (tx) => {
     const [updated] = await tx.update(schema.whatsappAccounts)
-      .set({ status: "connected", lastError: null, updatedAt: new Date() })
+      .set({ status: "connected", lastError: null, updatedAt: new Date(), lastGatewayEventAt: new Date() })
       .where(and(
         eq(schema.whatsappAccounts.id, account.id), isNull(schema.whatsappAccounts.archivedAt),
         eq(schema.whatsappAccounts.status, account.status),
@@ -587,6 +587,11 @@ async function uploadStatusMedia(c: AppContext, input: StatusInput): Promise<str
   if (!input.file) return null;
   const bucket = neonMedia(c.env);
   const key = `ws/${c.var.workspace.id}/status-${crypto.randomUUID()}${statusFileExtension(input.file.name, input.file.mime)}`;
+  await c.var.db.insert(schema.mediaAssets).values({
+    workspaceId: c.var.workspace.id, key, filename: input.file.name,
+    kind: input.kind, mimeType: input.file.mime, size: input.file.bytes.byteLength,
+    uploadedBy: c.var.user.id,
+  });
   await bucket.put(key, input.file.bytes, input.file.mime);
   return key;
 }

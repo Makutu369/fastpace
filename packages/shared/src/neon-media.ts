@@ -14,7 +14,7 @@ export function neonMedia(env: MediaEnv) {
     throw new Error("Neon media storage is not configured");
   }
   const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region, retries: 2 });
-  async function request(key: string, method: "GET" | "PUT", body?: ArrayBuffer, mime?: string) {
+  async function request(key: string, method: "GET" | "PUT" | "DELETE", body?: ArrayBuffer, mime?: string) {
     if (!/^ws\/[a-f0-9-]+\/[a-zA-Z0-9_.-]+$/.test(key) || key.endsWith("/..") || key.endsWith("/.")) {
       throw new Error("Invalid workspace media key");
     }
@@ -33,5 +33,6 @@ export function neonMedia(env: MediaEnv) {
       await request(key, "PUT", body, mime);
     },
     async get(key: string) { return request(key, "GET"); },
+    async delete(key: string) { await request(key, "DELETE"); },
   };
 }

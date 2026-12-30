@@ -232,6 +232,16 @@ function activityDayKeys(now: Date, timeZone: string, count: number): string[] {
 }
 
 app.use("/overview", requireAuth, requireWorkspace);
+app.get("/overview/alerts", requireAuth, requireWorkspace, async (c) => {
+  const alerts = await c.var.db.select({
+    kind: schema.deliveryAlerts.kind,
+    count: schema.deliveryAlerts.count,
+    startedAt: schema.deliveryAlerts.startedAt,
+  }).from(schema.deliveryAlerts)
+    .where(and(eq(schema.deliveryAlerts.workspaceId, c.var.workspace.id),
+      sql`(${schema.deliveryAlerts.kind} <> 'gateway' OR ${schema.deliveryAlerts.startedAt} < now()-interval '5 minutes')`));
+  return c.json({ alerts });
+});
 app.get("/overview", async (c) => c.json(await overviewPayload(c)));
 
 export default app;

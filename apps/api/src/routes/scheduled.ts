@@ -289,6 +289,11 @@ app.post("/", async (c) => {
   let scheduledId: string;
   try {
     scheduledId = await db.transaction(async (tx) => {
+      if (media) {
+        const [available] = await tx.select({ id: schema.mediaAssets.id }).from(schema.mediaAssets)
+          .where(eq(schema.mediaAssets.id, media.id)).for("key share");
+        if (!available) throw badRequest("The attachment expired. Upload it again.", "media_not_found");
+      }
       const [scheduled] = await tx
         .insert(schema.scheduledMessages)
         .values({

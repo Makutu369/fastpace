@@ -70,8 +70,7 @@ app.post("/", async (c) => {
   const filename = sanitizeFilename(file.name || "attachment");
   const key = `ws/${c.var.workspace.id}/${crypto.randomUUID()}${safeExtension(filename, mime)}`;
   const bytes = await file.arrayBuffer();
-  await bucket.put(key, bytes, mime);
-
+  // Record the key first so failed or interrupted uploads are collectible too.
   const [asset] = await c.var.db
     .insert(schema.mediaAssets)
     .values({
@@ -85,6 +84,7 @@ app.post("/", async (c) => {
     })
     .returning();
 
+  await bucket.put(key, bytes, mime);
   await logAudit(c.var.db, {
     workspaceId: c.var.workspace.id,
     actorUserId: c.var.user.id,

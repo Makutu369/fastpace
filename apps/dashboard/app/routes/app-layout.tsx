@@ -34,7 +34,8 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "~/components/Logo";
-import { Avatar, Skeleton } from "~/components/ui";
+import { Alert, Avatar, Skeleton } from "~/components/ui";
+import { useInterval } from "~/lib/hooks";
 import { api, isAbort } from "~/lib/api";
 import { zonedParts } from "~/lib/datetime";
 import { displayPhone } from "~/lib/format";
@@ -825,6 +826,47 @@ function RouteTransitionSkeleton({ pathname }: { pathname: string }) {
   );
 }
 
+type DeliveryAlert = { kind: "message" | "status" | "webhook" | "gateway"; count: number };
+
+function DeliveryAlerts() {
+  const [alerts, setAlerts] = React.useState<DeliveryAlert[]>([]);
+  const request = React.useRef<AbortController | null>(null);
+  const check = React.useCallback(() => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    api<{ alerts: DeliveryAlert[] }>("/overview/alerts", { signal: controller.signal })
+      .then(({ alerts }) => { if (!controller.signal.aborted) setAlerts(alerts); })
+      .catch(() => { /* Keep the last known warning until the next successful check. */ });
+  }, []);
+  React.useEffect(() => {
+    check();
+    return () => request.current?.abort();
+  }, [check]);
+  useInterval(check, 60_000);
+  return alerts.map(({ kind, count }) => (
+    <div key={kind} role="status" className="mb-4">
+      <Alert
+        tone="warn"
+        title={kind === "gateway" ? "WhatsApp connection check failed" :
+          kind === "webhook" ? "WhatsApp updates are delayed" :
+          kind === "status" ? "Status publishing is delayed" : "Message delivery is delayed"}
+        action={kind === "webhook" || kind === "gateway" ? undefined : (
+          <Link className="font-medium underline" to={kind === "status" ? "/app/status" : "/app/queue"}>
+            {kind === "status" ? "View Status" : "Review queue"}
+          </Link>
+        )}
+      >
+        {kind === "gateway"
+          ? "Fastpace has been unable to check WhatsApp updates for five minutes. Check WhatsApp before resending."
+          : kind === "webhook"
+            ? `${count} pending ${count === 1 ? "update" : "updates"}. Fastpace will retry automatically. Check WhatsApp before resending.`
+            : `${count} overdue by more than five minutes. Check the linked number and queue before resending.`}
+      </Alert>
+    </div>
+  ));
+}
+
 function AppShell({ initialOverview }: { initialOverview?: OverviewResponse | null }) {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const location = useLocation();
@@ -925,6 +967,7 @@ function AppShell({ initialOverview }: { initialOverview?: OverviewResponse | nu
         {/* Curved inset main canvas (scrolls independently so the corner stays curved) */}
         <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden bg-paper lg:overflow-y-auto lg:rounded-tl-2xl lg:border-l lg:border-t lg:border-line-soft">
           <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 sm:px-8 sm:py-8 lg:px-10 lg:py-8">
+            <DeliveryAlerts key={me.activeWorkspaceId} />
             {pendingPath ? <RouteTransitionSkeleton pathname={pendingPath} /> : <Outlet />}
           </main>
 

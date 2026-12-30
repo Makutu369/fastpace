@@ -152,33 +152,48 @@ export default function ContactsPage() {
     return () => controller.abort();
   }, [queryKey, load]);
 
+  const directoryRequest = React.useRef<AbortController | null>(null);
+  const [directorySearch, setDirectorySearch] = React.useState("");
+  const directoryQuery = useDebounced(directorySearch, 300);
   const loadWaDirectory = React.useCallback(
     async (kind: "wa_contacts" | "groups", refresh = false) => {
       if (!selectedAccountId) return;
+      directoryRequest.current?.abort();
+      const controller = new AbortController();
+      directoryRequest.current = controller;
+      const { signal } = controller;
       setWaLoading(true);
       setWaError(null);
       try {
-        const q = buildQuery({ search: debouncedSearch.trim(), refresh: refresh ? "true" : undefined });
+        const q = buildQuery({ search: directoryQuery.trim(), refresh: refresh ? "true" : undefined });
         if (kind === "wa_contacts") {
-          const res = await api<{ contacts: typeof waContacts }>(`/accounts/${encodeURIComponent(selectedAccountId)}/wa-contacts${q}`);
-          setWaContacts(res.contacts ?? []);
+          const path = `/accounts/${encodeURIComponent(selectedAccountId)}/wa-contacts`;
+          let res = await api<{ contacts: typeof waContacts }>(path + q, { signal });
+          if (!signal.aborted && !refresh && !directoryQuery.trim() && !res.contacts?.length &&
+            accounts.some(a => a.id === selectedAccountId && a.status === "connected")) {
+            res = await api<{ contacts: typeof waContacts }>(path + "?refresh=true", { signal });
+          }
+          if (!signal.aborted) setWaContacts((res.contacts ?? []).filter(
+            wc => !wc.id.endsWith("@lid") || Boolean(wc.name || wc.notify || wc.verifiedName)
+          ));
         } else {
-          const res = await api<{ groups: typeof waGroups }>(`/accounts/${encodeURIComponent(selectedAccountId)}/wa-groups${q}`);
-          setWaGroups(res.groups ?? []);
+          const res = await api<{ groups: typeof waGroups }>(`/accounts/${encodeURIComponent(selectedAccountId)}/wa-groups${q}`, { signal });
+          if (!signal.aborted) setWaGroups(res.groups ?? []);
         }
       } catch (err) {
-        setWaError(errorMessage(err, `Couldn't load WhatsApp ${kind === "groups" ? "groups" : "contacts"}.`));
+        if (!signal.aborted) setWaError(errorMessage(err, `Couldn't load WhatsApp ${kind === "groups" ? "groups" : "contacts"}.`));
       } finally {
-        setWaLoading(false);
+        if (!signal.aborted) setWaLoading(false);
       }
     },
-    [selectedAccountId, debouncedSearch],
+    [selectedAccountId, directoryQuery, accounts],
   );
 
   React.useEffect(() => {
     if (directoryTab === "wa_contacts" || directoryTab === "groups") {
       void loadWaDirectory(directoryTab, false);
     }
+    return () => directoryRequest.current?.abort();
   }, [directoryTab, loadWaDirectory]);
 
   const maxContacts = me.plan.limits.maxContacts;
@@ -276,7 +291,7 @@ export default function ContactsPage() {
               type="button"
               role="tab"
               aria-selected={directoryTab === t.id}
-              onClick={() => setDirectoryTab(t.id)}
+              onClick={() => { setDirectorySearch(""); setDirectoryTab(t.id); }}
               className={cn(
                 "rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition",
                 directoryTab === t.id
@@ -306,6 +321,11 @@ export default function ContactsPage() {
 
       {directoryTab !== "saved" ? (
         <Card className="overflow-hidden">
+          <div className="border-b border-line-soft p-4">
+            <Input type="search" value={directorySearch} onChange={e => setDirectorySearch(e.target.value)}
+              aria-label="Search WhatsApp directory"
+              placeholder={directoryTab === "groups" ? "Search groups" : "Search by name or phone number"} />
+          </div>
           {!selectedAccountId ? (
             <EmptyState
               icon={<Users className="size-5" />}
@@ -324,6 +344,8 @@ export default function ContactsPage() {
             />
           ) : waError ? (
             <LoadError message={waError} onRetry={() => void loadWaDirectory(directoryTab, true)} />
+          ) : directoryQuery.trim() && !(directoryTab === "wa_contacts" ? waContacts : waGroups).length ? (
+            <EmptyState title="No matches" description="Try another search or clear the search field." />
           ) : directoryTab === "wa_contacts" ? (
             waContacts.length === 0 ? (
               <EmptyState
@@ -338,9 +360,7 @@ export default function ContactsPage() {
               />
             ) : (
               <div className="divide-y divide-line-soft">
-                {waContacts
-                  .filter((wc) => !wc.id.endsWith("@lid") || Boolean(wc.name || wc.notify || wc.verifiedName))
-                  .map((wc) => {
+                {waContacts.map((wc) => {
                   const isLid = wc.id.endsWith("@lid");
                   const rawPhone = wc.id.replace(/@(s\.whatsapp\.net|lid)$/i, "");
                   const label = wc.name || wc.notify || wc.verifiedName || (isLid ? "WhatsApp contact" : displayPhone(`+${rawPhone}`));

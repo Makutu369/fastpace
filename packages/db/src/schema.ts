@@ -222,6 +222,7 @@ export const whatsappAccounts = pgTable(
     lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
     connectedAt: timestamp("connected_at", { withTimezone: true }),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    lastGatewayEventAt: timestamp("last_gateway_event_at", { withTimezone: true }),
     pairedBy: text("paired_by").references(() => user.id, { onDelete: "set null" }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: now(),
@@ -258,7 +259,7 @@ export const contacts = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Media assets (metadata for R2 objects)
+// Media assets (metadata for Neon objects)
 // ---------------------------------------------------------------------------
 export const mediaAssets = pgTable(
   "media_assets",
@@ -275,8 +276,25 @@ export const mediaAssets = pgTable(
     uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: now(),
   },
-  (t) => [index("media_assets_workspace_idx").on(t.workspaceId)],
+  (t) => [
+    index("media_assets_workspace_idx").on(t.workspaceId),
+    index("media_assets_age_idx").on(t.createdAt),
+  ],
 );
+
+// A committed deletion request survives an unavailable storage endpoint.
+export const mediaDeletions = pgTable("media_deletions", {
+  key: text("key").primaryKey(),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const deliveryAlerts = pgTable("delivery_alerts", {
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  count: integer("count").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("delivery_alert_workspace_kind").on(t.workspaceId, t.kind)]);
 
 // ---------------------------------------------------------------------------
 // Scheduled messages & job queue (separate tables on purpose)
@@ -323,6 +341,8 @@ export const scheduledMessages = pgTable(
   (t) => [
     index("scheduled_workspace_time_idx").on(t.workspaceId, t.scheduledFor),
     index("scheduled_account_status_idx").on(t.accountId, t.status),
+    index("scheduled_asset_idx").on(t.mediaAssetId),
+    index("scheduled_media_key_idx").on(t.mediaKey),
     uniqueIndex("scheduled_workspace_idem_unique")
       .on(t.workspaceId, t.idempotencyKey)
       .where(sql`idempotency_key is not null`),
@@ -399,6 +419,7 @@ export const messages = pgTable(
       .on(t.workspaceId, t.waMessageId)
       .where(sql`wa_message_id is not null`),
     index("messages_scheduled_idx").on(t.scheduledMessageId),
+    index("messages_media_key_idx").on(t.mediaKey),
     index("messages_contact_phone_idx").on(t.workspaceId, t.toPhone),
   ],
 );

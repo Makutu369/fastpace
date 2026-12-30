@@ -285,6 +285,14 @@ export class GatewayClient {
     return this.jsonOrThrow(res, "logout");
   }
 
+  async drainWebhooks(): Promise<Array<{ tenant: string; count: number }>> {
+    if (!this.isNeonBaileys) return [];
+    const response = await this.request("/api/webhooks/drain", { method: "POST" }, 20000);
+    const data = await this.jsonOrThrow(response, "webhook recovery");
+    if (!Array.isArray(data?.stalled)) throw new Error("Invalid webhook recovery response");
+    return data.stalled;
+  }
+
   async listContacts(
     id: string,
     opts?: { search?: string; refresh?: boolean },
