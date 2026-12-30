@@ -13,6 +13,7 @@ export interface Env extends MediaEnv {
   /** Public base URL of this API Worker, used by the gateway for webhooks. */
   API_PUBLIC_URL?: string;
   APP_URL?: string;
+  PREVIOUS_APP_URLS?: string;
   ENVIRONMENT?: string;
 
   GATEWAY_URL?: string;

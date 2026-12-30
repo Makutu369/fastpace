@@ -17,7 +17,7 @@ function createAuthInstance(env: Env, db: Database) {
     baseURL: appUrl,
     basePath: "/api/auth",
     secret: env.BETTER_AUTH_SECRET,
-    trustedOrigins: [appUrl],
+    trustedOrigins: [appUrl, ...(env.PREVIOUS_APP_URLS?.split(",").map(url => url.trim()).filter(Boolean) ?? [])],
     database: drizzleAdapter(db, { provider: "pg", schema }),
     emailAndPassword: {
       enabled: true,

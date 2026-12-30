@@ -8,6 +8,8 @@
     "build": "react-router build",
     "preview": "vite preview",
     "deploy": "wrangler deploy",
+    "deploy:pages": "pnpm run build:pages && wrangler pages deploy build/pages --project-name pacesend --branch main --no-bundle",
+    "build:pages": "pnpm run build && wrangler deploy --dry-run --outdir build/pages-worker && node scripts/prepare-pages.mjs",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },

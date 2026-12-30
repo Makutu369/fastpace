@@ -12,8 +12,9 @@
     "NEON_STORAGE_ENDPOINT": "https://br-tiny-tooth-bel43syk.storage.c-9.us-east-2.aws.neon.tech",
     "NEON_STORAGE_REGION": "us-east-2",
     "ENVIRONMENT": "production",
-    "BETTER_AUTH_URL": "https://fastpace-dashboard.brightdreamfuture6.workers.dev",
-    "APP_URL": "https://fastpace-dashboard.brightdreamfuture6.workers.dev",
+    "BETTER_AUTH_URL": "https://pacesend.pages.dev",
+    "APP_URL": "https://pacesend.pages.dev",
+    "PREVIOUS_APP_URLS": "https://pacechat.pages.dev,https://fastpace-845.pages.dev,https://fastpace-dashboard.brightdreamfuture6.workers.dev",
     "API_PUBLIC_URL": "https://fastpace-api.brightdreamfuture6.workers.dev",
     "GATEWAY_PROVIDER": "neon-baileys",
     "REQUIRE_EMAIL_VERIFICATION": "false"
