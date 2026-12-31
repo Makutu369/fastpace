@@ -119,6 +119,7 @@ export interface PlanLimits {
 }
 
 export const PERMANENT_SEND_ERROR_CODES = new Set([
+  "status_rejected",
   "invalid_request",
   "invalid_recipient",
   "invalid_phone",

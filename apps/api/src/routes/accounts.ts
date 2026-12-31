@@ -652,7 +652,7 @@ async function recordImmediateStatus(
         status: outcome.status,
         source: "dashboard",
         createdBy: c.var.user.id,
-        sentAt: outcome.status === "sent" ? outcome.now : null,
+        sentAt: outcome.status === "sent" ? new Date() : null,
         failureCode: outcome.failureCode ?? null,
         failureReason: outcome.failureReason ?? null,
       })

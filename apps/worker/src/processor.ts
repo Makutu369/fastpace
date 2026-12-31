@@ -633,6 +633,8 @@ async function processJob(
   // ---- Apply the outcome.
   if (result.ok || result.outcome === "sent") {
     const waMessageId = result.waMessageId ?? null;
+    // A large Status audience can take tens of seconds to prepare before the ACK.
+    const sentAt = isStatus ? new Date() : now;
     await db.transaction(async (tx) => {
       await tx
         .update(schema.messageJobs)
@@ -644,12 +646,12 @@ async function processJob(
           lastErrorCode: null,
           lockedAt: null,
           lockedBy: null,
-          updatedAt: now,
+          updatedAt: sentAt,
         })
         .where(eq(schema.messageJobs.id, job.id));
       await tx
         .update(schema.scheduledMessages)
-        .set({ status: "sent", sentAt: now, failureCode: null, failureReason: null, updatedAt: now })
+        .set({ status: "sent", sentAt, failureCode: null, failureReason: null, updatedAt: sentAt })
         .where(eq(schema.scheduledMessages.id, ctx.id));
       if (!isStatus) {
         await insertOutboundMessage(tx, {
@@ -843,7 +845,12 @@ async function processJob(
       .where(eq(schema.messageJobs.id, job.id));
     await tx
       .update(schema.scheduledMessages)
-      .set({ status: "unknown", failureCode: code, failureReason: UNKNOWN_REASON, updatedAt: now })
+      .set({
+        status: "unknown", failureCode: code, updatedAt: now,
+        failureReason: isStatus
+          ? "WhatsApp didn't confirm this Status. Check My Status on your phone before posting it again."
+          : UNKNOWN_REASON,
+      })
       .where(eq(schema.scheduledMessages.id, ctx.id));
     if (!isStatus) {
       await insertOutboundMessage(tx, {

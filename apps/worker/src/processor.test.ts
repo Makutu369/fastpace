@@ -75,6 +75,25 @@ it("stops on a confirmed missing attachment and does not send its caption alone"
   await runTick(db, env, { now: new Date(+now + 600000) });
   expect(send).toHaveBeenCalledTimes(1);
 });
+it.each([
+  ["status_rejected", "not_sent", "failed"],
+  ["send_unconfirmed", "unknown", "unknown"],
+])("keeps a Status with %s out of automatic retries", async (code, outcome, status) => {
+  await pg.exec("UPDATE scheduled_messages SET to_phone=null,media_kind='text'");
+  const send = vi.fn().mockResolvedValueOnce(Response.json({
+    code, outcome, error: "WhatsApp rejected this Status (code 479).",
+  }, { status: outcome === "unknown" ? 502 : 400 }));
+  vi.stubGlobal("fetch", send);
+  await runTick(db, env, { now });
+  await runTick(db, env, { now: new Date(+now + 600000) });
+  expect(await state()).toMatchObject({ job: status, message: status, outcome });
+  expect(send).toHaveBeenCalledTimes(1);
+  const [post] = (await pg.query<{ sent_at: Date | null; failure_reason: string }>(
+    "SELECT sent_at, failure_reason FROM scheduled_messages",
+  )).rows;
+  expect(post.sent_at).toBeNull();
+  expect(post.failure_reason).toContain(status === "failed" ? "479" : "My Status");
+});
 it("does not claim an overdue job on a paused message", async () => {
   await pg.exec("UPDATE scheduled_messages SET status='paused'");
   expect((await runTick(db, env, { now })).claimed).toBe(0);
