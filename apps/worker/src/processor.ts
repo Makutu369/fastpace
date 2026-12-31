@@ -84,7 +84,12 @@ interface ScheduledContext {
 
 function friendlyFailure(code: string, fallback?: string): string {
   switch (code) {
+    case "status_contacts_unavailable":
+      return "No synced WhatsApp contacts are available for this Status. Sync contacts or choose specific recipients.";
     case "invalid_recipient":
+      if (fallback?.startsWith("No status recipients available")) {
+        return "No synced WhatsApp contacts are available for this Status. Sync contacts or choose specific recipients.";
+      }
     case "invalid_phone":
       return "WhatsApp rejected this phone number. Check the number and try again.";
     case "recipient_opted_out":
