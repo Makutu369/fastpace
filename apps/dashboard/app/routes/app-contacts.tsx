@@ -3,6 +3,8 @@ import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   BellOff,
   BellRing,
+  ChevronLeft,
+  ChevronRight,
   MessageSquareText,
   Pencil,
   Plus,
@@ -50,7 +52,42 @@ const FILTERS: Array<{ key: FilterKey; label: string }> = [
   { key: "opted_out", label: "Opted out" },
 ];
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 20;
+
+function ContactPagination({ page, total, onPage, loading = false }: {
+  page: number;
+  total: number;
+  onPage: (page: number) => void;
+  loading?: boolean;
+}) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (!total) return null;
+  return (
+    <nav aria-label="Directory pagination" className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft bg-paper/60 px-4 py-3 sm:px-5">
+      <span aria-live="polite" className="text-sm text-ink-mute">
+        {formatNumber(page * PAGE_SIZE + 1)}–{formatNumber(Math.min(total, (page + 1) * PAGE_SIZE))} of {formatNumber(total)}
+      </span>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="secondary" aria-label="Previous page" disabled={loading || page === 0} onClick={() => onPage(page - 1)}>
+          <ChevronLeft className="size-4" />
+        </Button>
+        <span className="px-1 text-sm tabular-nums text-ink">Page {page + 1} of {pages}</span>
+        <Button size="sm" variant="secondary" aria-label="Next page" disabled={loading || page + 1 >= pages} onClick={() => onPage(page + 1)}>
+          <ChevronRight className="size-4" />
+        </Button>
+      </div>
+    </nav>
+  );
+}
+
+function DirectoryHeading({ title, count }: { title: string; count: number }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-line-soft bg-paper/60 px-4 py-3 sm:px-5">
+      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+      <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand-bright">{formatNumber(count)}</span>
+    </div>
+  );
+}
 
 interface ContactForm {
   name: string;
@@ -115,6 +152,9 @@ export default function ContactsPage() {
   const [deleteTarget, setDeleteTarget] = React.useState<Contact | null>(null);
   const [actionLoading, setActionLoading] = React.useState(false);
   const requestRef = React.useRef(0);
+  const savedQuery = JSON.stringify([debouncedSearch.trim(), filter]);
+  const [savedPaging, setSavedPaging] = React.useState({ key: "", page: 0 });
+  const savedPage = savedPaging.key === savedQuery ? savedPaging.page : 0;
 
   const load = React.useCallback(
     async (mode: "filter" | "manual" | "silent", signal?: AbortSignal) => {
@@ -122,11 +162,14 @@ export default function ContactsPage() {
       if (mode === "filter") setLoading(true);
       if (mode === "manual") setRefreshing(true);
       try {
-        const query = buildQuery({ search: debouncedSearch.trim(), filter, limit: PAGE_SIZE });
+        const query = buildQuery({ search: debouncedSearch.trim(), filter, limit: PAGE_SIZE, offset: savedPage * PAGE_SIZE });
         const res = await api<{ contacts: Contact[]; total: number }>(`/contacts${query}`, { signal });
         if (reqId !== requestRef.current) return;
         setContacts(res.contacts);
         setTotal(res.total);
+        if (savedPage > 0 && savedPage * PAGE_SIZE >= res.total) {
+          setSavedPaging({ key: savedQuery, page: Math.max(0, Math.ceil(res.total / PAGE_SIZE) - 1) });
+        }
         setError(null);
       } catch (err) {
         if (isAbort(err)) return;
@@ -139,10 +182,10 @@ export default function ContactsPage() {
         }
       }
     },
-    [debouncedSearch, filter],
+    [debouncedSearch, filter, savedPage, savedQuery],
   );
 
-  const queryKey = buildQuery({ search: debouncedSearch.trim(), filter, limit: PAGE_SIZE });
+  const queryKey = JSON.stringify([savedQuery, savedPage]);
   const loadedQueryRef = React.useRef(queryKey);
   React.useEffect(() => {
     if (loadedQueryRef.current === queryKey) return;
@@ -155,6 +198,13 @@ export default function ContactsPage() {
   const directoryRequest = React.useRef<AbortController | null>(null);
   const [directorySearch, setDirectorySearch] = React.useState("");
   const directoryQuery = useDebounced(directorySearch, 300);
+  const directoryKey = JSON.stringify([directoryTab, selectedAccountId, directoryQuery]);
+  const [directoryPaging, setDirectoryPaging] = React.useState({ key: "", page: 0 });
+  const directoryTotal = directoryTab === "groups" ? waGroups.length : waContacts.length;
+  const directoryPage = directoryPaging.key === directoryKey
+    ? Math.min(directoryPaging.page, Math.max(0, Math.ceil(directoryTotal / PAGE_SIZE) - 1))
+    : 0;
+  const directoryStart = directoryPage * PAGE_SIZE;
   const loadWaDirectory = React.useCallback(
     async (kind: "wa_contacts" | "groups", refresh = false) => {
       if (!selectedAccountId) return;
@@ -360,7 +410,8 @@ export default function ContactsPage() {
               />
             ) : (
               <div className="divide-y divide-line-soft">
-                {waContacts.map((wc) => {
+                <DirectoryHeading title="WhatsApp contacts" count={directoryTotal} />
+                {waContacts.slice(directoryStart, directoryStart + PAGE_SIZE).map((wc) => {
                   const isLid = wc.id.endsWith("@lid");
                   const rawPhone = wc.id.replace(/@(s\.whatsapp\.net|lid)$/i, "");
                   const label = wc.name || wc.notify || wc.verifiedName || (isLid ? "WhatsApp contact" : displayPhone(`+${rawPhone}`));
@@ -399,7 +450,8 @@ export default function ContactsPage() {
             />
           ) : (
             <div className="divide-y divide-line-soft">
-              {waGroups.map((g) => (
+              <DirectoryHeading title="WhatsApp groups" count={directoryTotal} />
+              {waGroups.slice(directoryStart, directoryStart + PAGE_SIZE).map((g) => (
                 <div key={g.id} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.02] sm:gap-3.5 sm:px-5">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-white">
                     {initials(g.subject || "G")}
@@ -419,6 +471,10 @@ export default function ContactsPage() {
                 </div>
               ))}
             </div>
+          )}
+          {!waError && selectedAccountId && !waLoading && (
+            <ContactPagination page={directoryPage} total={directoryTotal}
+              onPage={page => setDirectoryPaging({ key: directoryKey, page })} />
           )}
         </Card>
       ) : null}
@@ -534,13 +590,7 @@ export default function ContactsPage() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          {total > contacts.length ? (
-            <div className="flex items-center justify-between gap-2 border-b border-line-soft bg-paper/60 px-5 py-2.5 text-[14px] text-ink-mute">
-              <span>
-                Showing {contacts.length} of {total.toLocaleString()} — refine your search to find someone specific.
-              </span>
-            </div>
-          ) : null}
+          <DirectoryHeading title="Saved contacts" count={total} />
           <ul className="divide-y divide-line-soft">
             {contacts.map((c) => (
               <li key={c.id} className="flex flex-col gap-3 px-4 py-3.5 transition hover:bg-paper/40 sm:flex-row sm:items-center sm:px-5">
@@ -627,6 +677,8 @@ export default function ContactsPage() {
               </li>
             ))}
           </ul>
+          <ContactPagination page={Math.min(savedPage, Math.max(0, Math.ceil(total / PAGE_SIZE) - 1))} total={total} loading={loading}
+            onPage={page => setSavedPaging({ key: savedQuery, page })} />
         </Card>
       )}
       </>
