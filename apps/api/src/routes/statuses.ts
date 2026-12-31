@@ -59,6 +59,8 @@ app.get("/", async (c) => {
       scheduledFor: schema.scheduledMessages.scheduledFor,
       timezone: schema.scheduledMessages.timezone,
       status: schema.scheduledMessages.status,
+      jobStatus: schema.messageJobs.status,
+      jobOutcome: schema.messageJobs.outcome,
       source: schema.scheduledMessages.source,
       sentAt: schema.scheduledMessages.sentAt,
       canceledAt: schema.scheduledMessages.canceledAt,
@@ -69,6 +71,7 @@ app.get("/", async (c) => {
     })
     .from(schema.scheduledMessages)
     .innerJoin(schema.whatsappAccounts, eq(schema.whatsappAccounts.id, schema.scheduledMessages.accountId))
+    .leftJoin(schema.messageJobs, eq(schema.messageJobs.scheduledMessageId, schema.scheduledMessages.id))
     .where(and(...conditions))
     .orderBy(
       desc(

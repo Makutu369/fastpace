@@ -123,6 +123,8 @@ export interface StatusMeta {
 
 export interface StatusItem {
   id: string;
+  jobStatus?: string | null;
+  jobOutcome?: string | null;
   accountId: string;
   accountLabel: string | null;
   accountPhone: string | null;

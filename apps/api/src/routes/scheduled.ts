@@ -385,6 +385,61 @@ app.get("/:id", async (c) => {
   return c.json({ scheduled: view });
 });
 
+const editScheduledSchema = z.object({
+  text: z.string().trim().max(4096),
+  scheduledFor: z.iso.datetime(),
+});
+
+async function changePendingSchedule(c: AppContext, id: string, edit?: z.infer<typeof editScheduledSchema>) {
+  const { scheduled, job } = await loadScheduledWithJob(c, id);
+  const now = new Date();
+  const nextTime = edit ? new Date(edit.scheduledFor) : null;
+  if (nextTime && nextTime <= now) throw badRequest("Choose a future send time.", "scheduled_in_past");
+  if (edit && !edit.text && !scheduled.mediaKey) throw badRequest("Enter a message or caption.", "empty_message");
+  if (edit && !scheduled.toPhone && edit.text.length > 700) {
+    throw badRequest("Status text can contain up to 700 characters.", "message_too_long");
+  }
+  await c.var.db.transaction(async (tx) => {
+    const [activeJob] = await tx.select().from(schema.messageJobs)
+      .where(eq(schema.messageJobs.id, job.id)).for("update");
+    if (!activeJob || !["pending", "retry", "paused"].includes(activeJob.status) ||
+      (activeJob.attempts > 0 && activeJob.outcome !== "not_sent")) {
+      throw conflict("This item can no longer be changed. Refresh the queue.", "invalid_state");
+    }
+    const predicate = and(eq(schema.scheduledMessages.id, scheduled.id),
+      eq(schema.scheduledMessages.workspaceId, c.var.workspace.id),
+      inArray(schema.scheduledMessages.status, ["scheduled", "paused"]));
+    const changed = edit && nextTime
+      ? await tx.update(schema.scheduledMessages)
+        .set({ body: edit.text || null, scheduledFor: nextTime, updatedAt: now })
+        .where(predicate).returning({ id: schema.scheduledMessages.id })
+      : await tx.delete(schema.scheduledMessages).where(predicate).returning({ id: schema.scheduledMessages.id });
+    if (!changed.length) throw conflict("Delivery state changed. Refresh the queue.", "invalid_state");
+    if (edit && nextTime) {
+      await tx.update(schema.messageJobs).set({
+        nextAttemptAt: nextTime > activeJob.nextAttemptAt || activeJob.status !== "retry"
+          ? nextTime : activeJob.nextAttemptAt,
+        updatedAt: now,
+      }).where(eq(schema.messageJobs.id, job.id));
+    }
+    await logAudit(tx, {
+      workspaceId: c.var.workspace.id,
+      actorUserId: c.var.user.id,
+      action: edit ? "message.edited" : "message.deleted",
+      targetType: "scheduled_message",
+      targetId: scheduled.id,
+    });
+  });
+  if (nextTime && nextTime.getTime() <= now.getTime() + 120_000) wakeWorker(c);
+  return c.json({ ok: true });
+}
+
+app.patch("/:id", async (c) => {
+  const edit = parseInput(editScheduledSchema, await c.req.json().catch(() => ({})));
+  return changePendingSchedule(c, c.req.param("id"), edit);
+});
+app.delete("/:id", async (c) => changePendingSchedule(c, c.req.param("id")));
+
 app.post("/:id/send-now", async (c) => {
   const { scheduled, job } = await loadScheduledWithJob(c, c.req.param("id"));
   const db = c.var.db;

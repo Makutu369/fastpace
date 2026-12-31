@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ScheduledActions } from "~/components/scheduled-actions";
 import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   AlertTriangle,
@@ -1324,7 +1325,8 @@ export default function StatusPage() {
         )}
       </section>
 
-      <StatusDetailModal item={detail} tz={tz} onClose={() => setDetail(null)} />
+      <StatusDetailModal item={detail} tz={tz} onClose={() => setDetail(null)}
+        onChanged={() => { setDetail(null); void loadHistory("manual"); }} />
     </div>
   );
 }
@@ -1428,10 +1430,12 @@ function StatusDetailModal({
   item,
   tz,
   onClose,
+  onChanged,
 }: {
   item: StatusItem | null;
   tz: string;
   onClose: () => void;
+  onChanged: () => void;
 }) {
   if (!item) return null;
   const media = isMediaStatus(item);
@@ -1462,6 +1466,7 @@ function StatusDetailModal({
       }
     >
       <div className="space-y-5">
+        <ScheduledActions key={item.id} item={item} timezone={itemTz} kind="Status" allowRetry onChanged={onChanged} />
         <div className="mx-auto w-full max-w-[230px] overflow-hidden rounded-[2rem] border-4 border-white/10 bg-black shadow-pop">
           <div className="relative aspect-[9/16] w-full" style={!media ? { backgroundColor: bg } : undefined}>
             {media ? (

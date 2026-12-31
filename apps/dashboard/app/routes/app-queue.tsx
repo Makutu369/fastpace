@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ScheduledActions } from "~/components/scheduled-actions";
 import { Link, useLoaderData, useSearchParams, type LoaderFunctionArgs } from "react-router";
 import {
   AlertTriangle,
@@ -483,6 +484,7 @@ export default function QueuePage() {
         onSend={() => detail && void runAction(detail, "send")}
         onRetry={() => detail && void runAction(detail, "retry")}
         onCancel={() => detail && setConfirmCancel(detail)}
+        onChanged={() => { setDetail(null); void load("manual"); }}
       />
     </div>
   );
@@ -604,6 +606,7 @@ function MessageDetailModal({
   onSend,
   onRetry,
   onCancel,
+  onChanged,
 }: {
   item: ScheduledItem | null;
   tz: string;
@@ -612,6 +615,7 @@ function MessageDetailModal({
   onSend: () => void;
   onRetry: () => void;
   onCancel: () => void;
+  onChanged: () => void;
 }) {
   if (!item) return null;
   const recipient = item.contactName || displayPhone(item.toPhone);
@@ -646,6 +650,7 @@ function MessageDetailModal({
       }
     >
       <div className="space-y-5">
+        {!busy && <ScheduledActions key={item.id} item={item} timezone={item.timezone || tz} kind="message" onChanged={onChanged} />}
         <div className="rounded-xl border border-white/[0.05] bg-paper/60 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[14px] font-medium text-ink-mute">Message</span>
