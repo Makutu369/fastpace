@@ -129,10 +129,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 function parseCustomNumbers(raw: string): string[] {
-  return raw
+  const numbers = raw
     .split(/[\n,;]+/)
     .map((value) => value.trim())
     .filter(Boolean);
+  const invalid = numbers.filter((n) => {
+    const digits = n.replace(/\D/g, "");
+    return digits.length < 6 || digits.length > 15 || /[a-zA-Z]/.test(n);
+  });
+  if (invalid.length > 0) {
+    throw new Error(
+      `Invalid phone number${invalid.length > 1 ? "s" : ""}: ${invalid.join(", ")}. Use digits only, e.g. +233 20 123 4567.`,
+    );
+  }
+  return numbers;
 }
 
 function toLocalDateTimeInput(date: Date | null): string {
@@ -453,7 +463,12 @@ export default function StatusPage() {
       }
       return { recipients: selectedContacts };
     }
-    const custom = parseCustomNumbers(customNumbers);
+    let custom: string[];
+    try {
+      custom = parseCustomNumbers(customNumbers);
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Invalid phone number." };
+    }
     if (custom.length === 0) {
       return { error: "Add at least one phone number, or switch the audience back to all contacts." };
     }
