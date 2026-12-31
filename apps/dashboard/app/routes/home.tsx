@@ -24,6 +24,7 @@ import {
   StepComposeVisual,
   StepLinkVisual,
   StepTrackVisual,
+  StatusGroupsFeatureCard,
   TeamFeatureCard,
 } from "~/components/feature-showcase";
 import { buttonClasses } from "~/components/ui";
@@ -49,7 +50,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export function meta() {
   return [
-    { title: "Fastpace — Schedule WhatsApp messages on autopilot" },
+    { title: "PaceSend — Schedule WhatsApp messages on autopilot" },
     {
       name: "description",
       content:
@@ -104,9 +105,9 @@ export default function HomePage() {
           />
         </svg>
 
-        <div className="relative mx-auto w-full max-w-[1320px] px-5 pt-16 text-center sm:px-8 sm:pt-24">
+        <div className="relative mx-auto w-full max-w-[1320px] px-4 pt-10 text-center sm:px-8 sm:pt-24">
           {/* Massive Postiz-style Display H1 with hot-pink hand-drawn underline */}
-          <h1 className="mx-auto max-w-[1060px] animate-fade-up text-balance font-display text-[52px] font-extrabold leading-[1.03] tracking-[-0.04em] text-white sm:text-[70px] lg:text-[82px]">
+          <h1 className="mx-auto max-w-[1060px] animate-fade-up text-balance font-display text-[38px] font-extrabold leading-[1.05] tracking-[-0.04em] text-white sm:text-[58px] md:text-[70px] lg:text-[82px]">
             Schedule WhatsApp messages on{" "}
             <span className="relative inline-block whitespace-nowrap">
               <span className="relative z-10">autopilot</span>
@@ -133,17 +134,17 @@ export default function HomePage() {
             </span>
           </h1>
 
-          <p className="mx-auto mt-8 max-w-[780px] animate-fade-up text-pretty text-[19px] leading-[1.55] text-ink-soft [animation-delay:110ms] sm:text-[24px]">
-            Fastpace holds your reminders, follow-ups and receipts and sends them right on time — paced like a human, paused when your phone is offline, respectful of every opt-out.
+          <p className="mx-auto mx-auto mt-6 max-w-[620px] animate-fade-up text-pretty text-[17.5px] leading-[1.55] text-ink-soft [animation-delay:110ms] sm:mt-8 sm:max-w-[780px] sm:text-[24px]">
+            PaceSend holds your reminders, follow-ups and receipts and sends them right on time — paced like a human, paused when your phone is offline, respectful of every opt-out.
           </p>
 
           {/* Postiz signature white pill button + outline pill */}
           <div className="mt-9 flex animate-fade-up flex-wrap items-center justify-center gap-3 [animation-delay:160ms]">
-            <Link to="/signup" className={buttonClasses({ variant: "primary", size: "lg", className: "group px-8 text-[18px]" })}>
+            <Link to="/signup" className={buttonClasses({ variant: "primary", size: "lg", className: "group px-7 text-[16.5px] sm:px-8 sm:text-[18px]" })}>
               Start for $0
               <ChevronsRight className="size-4.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
-            <a href="#how-it-works" className={buttonClasses({ variant: "secondary", size: "lg", className: "px-7 text-[17.5px]" })}>
+            <a href="#how-it-works" className={buttonClasses({ variant: "secondary", size: "lg", className: "px-6 text-[16px] sm:px-7 sm:text-[17.5px]" })}>
               See how it works
             </a>
           </div>
@@ -153,7 +154,7 @@ export default function HomePage() {
           </p>
 
           {/* Postiz signature dual-label pink/purple toggle */}
-          <div className="mt-12 flex animate-fade-up items-center justify-center gap-3.5 text-[16px] [animation-delay:260ms]">
+          <div className="mt-10 flex animate-fade-up items-center justify-center gap-2.5 text-[15px] sm:mt-12 sm:gap-3.5 sm:text-[16px] [animation-delay:260ms]">
             <button
               type="button"
               onClick={() => setShowcaseMode("queue")}
@@ -162,7 +163,7 @@ export default function HomePage() {
                 showcaseMode === "queue" ? "text-white" : "text-ink-mute hover:text-ink-soft",
               )}
             >
-              Visual queue
+              Live preview
             </button>
             <button
               type="button"
@@ -201,15 +202,15 @@ export default function HomePage() {
       </section>
 
       {/* -------------------------------------------------------- Trust strip */}
-      <section className="mt-20 border-y border-white/[0.08] bg-paper-deep/80">
-        <div className="mx-auto grid w-full max-w-[1320px] px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
+      <section className="mt-14 border-y border-white/[0.08] bg-paper-deep/80 sm:mt-20">
+        <div className="mx-auto grid w-full max-w-[1320px] divide-y divide-white/[0.08] px-4 sm:grid-cols-2 sm:divide-y-0 sm:px-8 lg:grid-cols-4">
           {[
             { title: "No API approval", body: "Link your number with a QR code, just like WhatsApp Web." },
             { title: "Paced like a person", body: "One message at a time, with a gap you control." },
             { title: "Respects opt-outs", body: "STOP replies cancel anything still queued." },
             { title: "Simple pricing", body: "Start free, upgrade through Paystack when ready." },
           ].map((item) => (
-            <div key={item.title} className="py-8 sm:px-6 sm:first:pl-0 lg:border-l lg:border-white/[0.08] lg:first:border-l-0">
+            <div key={item.title} className="py-6 sm:px-6 sm:py-8 sm:first:pl-0 lg:border-l lg:border-white/[0.08] lg:first:border-l-0">
               <div className="font-display text-[17px] font-bold tracking-[-0.015em] text-white">{item.title}</div>
               <p className="mt-1.5 text-[15.5px] leading-relaxed text-ink-mute">{item.body}</p>
             </div>
@@ -218,15 +219,15 @@ export default function HomePage() {
       </section>
 
       {/* ------------------------------------------------------ How it works */}
-      <section id="how-it-works" className="scroll-mt-20 py-24 sm:py-28">
-        <div className="mx-auto w-full max-w-[1320px] px-5 sm:px-8">
+      <section id="how-it-works" className="scroll-mt-20 py-16 sm:py-28">
+        <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-8">
           <div className="grid gap-12 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
             <div>
-              <h2 className="text-balance font-display text-[44px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[54px]">
+              <h2 className="text-balance font-display text-[34px] font-bold leading-[1.07] tracking-[-0.035em] text-white sm:text-[44px] lg:text-[54px]">
                 Three steps. Then it runs without you.
               </h2>
               <p className="mt-5 max-w-sm text-[18px] leading-relaxed text-ink-soft">
-                No developers, no templates to learn, no new number to buy. If you can send a WhatsApp message, you can run Fastpace.
+                No developers, no templates to learn, no new number to buy. If you can send a WhatsApp message, you can run PaceSend.
               </p>
               <Link to="/signup" className={buttonClasses({ variant: "primary", size: "md", className: "group mt-8" })}>
                 Create a workspace
@@ -238,7 +239,7 @@ export default function HomePage() {
               {STEPS.map((step) => (
                 <li
                   key={step.n}
-                  className="grid gap-5 rounded-[32px] bg-surface p-6 sm:grid-cols-[52px_1fr] sm:gap-6 sm:p-7"
+                  className="grid gap-4 rounded-3xl bg-surface p-5 sm:grid-cols-[52px_1fr] sm:gap-6 sm:rounded-[32px] sm:p-7"
                 >
                   <span className="flex size-11 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.06] font-mono text-[15px] font-bold text-white">
                     {step.n}
@@ -262,19 +263,20 @@ export default function HomePage() {
       </section>
 
       {/* ---------------------------------------------------------- Features */}
-      <section id="features" className="scroll-mt-20 border-t border-white/[0.07] py-24 sm:py-28">
-        <div className="mx-auto w-full max-w-[1320px] px-5 sm:px-8">
+      <section id="features" className="scroll-mt-20 border-t border-white/[0.07] py-16 sm:py-28">
+        <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-balance font-display text-[44px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[54px]">
+            <h2 className="text-balance font-display text-[34px] font-bold leading-[1.07] tracking-[-0.035em] text-white sm:text-[44px] lg:text-[54px]">
               All the tools to send on time. Nothing that risks your number.
             </h2>
           </div>
 
-          <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid gap-5 sm:mt-14 md:grid-cols-2 lg:grid-cols-3">
             <PacingFeatureCard />
             <AttachmentsFeatureCard />
             <ReceiptsFeatureCard />
             <OptOutFeatureCard />
+            <StatusGroupsFeatureCard />
             <TeamFeatureCard />
           </div>
         </div>
@@ -282,18 +284,18 @@ export default function HomePage() {
 
       {/* ------------------------------------------------------------ Safety */}
       <section className="relative overflow-hidden border-t border-white/[0.07] bg-paper-deep">
-        <div className="relative mx-auto grid w-full max-w-[1320px] gap-12 px-5 py-24 sm:px-8 sm:py-28 lg:grid-cols-[1fr_0.95fr] lg:items-center lg:gap-16">
+        <div className="relative mx-auto grid w-full max-w-[1320px] gap-10 px-4 py-16 sm:gap-12 sm:px-8 sm:py-28 lg:grid-cols-[1fr_0.95fr] lg:items-center lg:gap-16">
           <div>
-            <h2 className="text-balance font-display text-[44px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[52px]">
+            <h2 className="text-balance font-display text-[34px] font-bold leading-[1.07] tracking-[-0.035em] text-white sm:text-[44px] lg:text-[52px]">
               Built to keep your number in good standing.
             </h2>
             <p className="mt-5 max-w-lg text-[18px] leading-relaxed text-ink-soft">
-              WhatsApp watches for spammy behaviour. Everything in Fastpace is designed around sending the way a sensible business would — deliberately, with consent, and with brakes.
+              WhatsApp watches for spammy behaviour. Everything in PaceSend is designed around sending the way a sensible business would — deliberately, with consent, and with brakes.
             </p>
             <ul className="mt-8 grid gap-x-8 gap-y-3.5 text-[16px] text-ink-soft sm:grid-cols-2">
               {[
                 "Consent source saved for every contact",
-                "Queue pauses the moment your phone disconnects",
+                "Sending pauses the moment your phone disconnects",
                 "10-minute grace window after reconnecting",
                 "Uncertain sends are never retried blindly",
                 "STOP replies cancel pending messages",
@@ -315,28 +317,28 @@ export default function HomePage() {
       <FaqSection />
 
       {/* --------------------------------------------------------- Final CTA */}
-      <section className="border-t border-white/[0.07] py-20 sm:py-24">
-        <div className="mx-auto w-full max-w-[1320px] px-5 sm:px-8">
-          <div className="relative overflow-hidden rounded-[32px] bg-brand px-6 py-16 text-center sm:px-12 sm:py-20">
+      <section className="border-t border-white/[0.07] py-14 sm:py-24">
+        <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-8">
+          <div className="relative overflow-hidden rounded-3xl bg-brand px-5 py-12 text-center sm:rounded-[32px] sm:px-12 sm:py-20">
             <div className="bg-dots pointer-events-none absolute inset-0 opacity-20" />
             <div className="relative mx-auto max-w-xl">
               <div className="mx-auto inline-flex items-center gap-2 text-[15px] font-medium text-white/90">
                 <Check className="size-4" strokeWidth={2.4} /> First 50 messages free every month
               </div>
-              <h2 className="mt-5 text-balance font-display text-[44px] font-extrabold leading-[1.04] tracking-[-0.035em] text-white sm:text-[56px]">
+              <h2 className="mt-5 text-balance font-display text-[34px] font-extrabold leading-[1.05] tracking-[-0.035em] text-white sm:text-[44px] lg:text-[56px]">
                 Start with tonight&apos;s reminder.
               </h2>
               <p className="mx-auto mt-4 max-w-md text-[18px] leading-relaxed text-white/85">
                 Create a workspace, link your WhatsApp number and schedule your first message in the next five minutes.
               </p>
-              <div className="mt-9 flex flex-wrap justify-center gap-3">
-                <Link to="/signup" className={buttonClasses({ variant: "primary", size: "lg", className: "group px-8" })}>
+              <div className="mt-8 flex flex-col justify-center gap-3 min-[420px]:flex-row">
+                <Link to="/signup" className={buttonClasses({ variant: "primary", size: "lg", className: "group w-full px-8 min-[420px]:w-auto" })}>
                   Start for $0
                   <ChevronsRight className="size-4.5 transition-transform group-hover:translate-x-0.5" />
                 </Link>
                 <Link
                   to="/pricing"
-                  className="inline-flex h-12 items-center justify-center rounded-full border border-white/30 bg-white/10 px-7 text-[17px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+                  className="inline-flex h-12 w-full items-center justify-center rounded-full border border-white/30 bg-white/10 px-7 text-[16px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 min-[420px]:w-auto sm:text-[17px]"
                 >
                   Compare plans
                 </Link>
@@ -364,7 +366,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
           <span className="size-2.5 rounded-full bg-[#28c840]" />
         </div>
         <div className="mx-auto flex h-6.5 w-full max-w-[280px] items-center justify-center gap-1.5 rounded-full border border-white/10 bg-[#0e0e0e] text-[13px] text-ink-mute">
-          <Lock className="size-2.5 text-brand-bright" /> app.fastpace.app/{mode === "queue" ? "queue" : "pacing"}
+          <Lock className="size-2.5 text-brand-bright" /> app.pacesend.app/{mode === "queue" ? "messages" : "pacing"}
         </div>
         <div className="hidden items-center gap-1.5 text-[13.5px] font-medium text-ink-soft sm:flex">
           <CircleCheck className="size-4 text-lime" strokeWidth={2.2} /> Connected
@@ -378,7 +380,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
           <div className="space-y-1 text-[14px]">
             {[
               { label: "Overview", active: false },
-              { label: "Queue", active: mode === "queue", count: "3" },
+              { label: "Messages", active: mode === "queue", count: "3" },
               { label: "Pacing", active: mode === "timeline" },
               { label: "History", active: false },
               { label: "Contacts", active: false },
@@ -418,7 +420,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
               <div className="flex items-center gap-3">
-                <span className="font-display text-[16px] font-bold text-white">Queue</span>
+                <span className="font-display text-[16px] font-bold text-white">Messages</span>
                 <span className="flex items-center gap-2 text-[13.5px] text-ink-mute">
                   <span className="rounded-[5px] border border-white/10 px-1.5 py-[3px] text-[12.5px] font-medium leading-none text-brand-bright">
                     Upcoming 3
@@ -523,7 +525,7 @@ function AppPreview({ mode }: { mode: "queue" | "timeline" }) {
             </div>
             <div className="mt-6 grid gap-3 sm:grid-cols-3">
               {[
-                { label: "Queue rate", value: "20 / min", note: "Safe spacing enabled" },
+                { label: "Send rate", value: "20 / min", note: "Safe spacing enabled" },
                 { label: "Offline grace", value: "10 min", note: "Auto-pause & resume" },
                 { label: "Duplicate guard", value: "On", note: "Never retries blindly" },
               ].map((stat) => (
@@ -587,7 +589,7 @@ const STEPS = [
   },
   {
     n: "03",
-    title: "Fastpace handles the rest",
+    title: "PaceSend handles the rest",
     meta: "Receipts included",
     icon: CheckCheck,
     body: "We send on time, pace messages like a person would, track delivery and read receipts, and pause the queue if your phone goes offline.",

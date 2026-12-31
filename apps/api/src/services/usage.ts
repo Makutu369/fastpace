@@ -6,12 +6,15 @@ import {
 } from "@fastpace/shared";
 import * as schema from "@fastpace/db/schema";
 import type { Database } from "@fastpace/db";
+import { expireDueSubscriptions } from "./billing";
 
 export const DEFAULT_PLAN_LIMITS: PlanLimits = {
   maxAccounts: 1,
   maxMessagesPerMonth: 50,
   maxContacts: 100,
   maxPendingScheduled: 25,
+  maxStatusPostsPerMonth: 0,
+  maxGroupPostsPerMonth: 0,
 };
 
 export interface EffectivePlan {
@@ -41,12 +44,19 @@ export async function getPlan(db: Database, code: string): Promise<EffectivePlan
   };
 }
 
-export async function getWorkspacePlan(db: Database, workspace: { planCode: string }): Promise<EffectivePlan> {
-  const plan = await getPlan(db, workspace.planCode);
+export async function getWorkspacePlan(db: Database, workspace: { id?: string; planCode: string }): Promise<EffectivePlan> {
+  let planCode = workspace.planCode || "free";
+  // Paid periods must end even if the maintenance cron hasn't run yet (or is
+  // unavailable in local dev). Only paid workspaces pay for this extra check.
+  if (planCode !== "free" && workspace.id) {
+    const expired = await expireDueSubscriptions(db, new Date(), workspace.id);
+    if (expired > 0) planCode = "free";
+  }
+  const plan = await getPlan(db, planCode);
   if (plan) return plan;
   return {
-    code: workspace.planCode || "free",
-    name: workspace.planCode || "free",
+    code: planCode,
+    name: planCode,
     priceMinor: 0,
     currency: "USD",
     interval: "monthly",
@@ -61,6 +71,8 @@ export interface WorkspaceUsage {
   periodEnd: string;
   messagesSent: number;
   pendingScheduled: number;
+  statusPostsThisMonth: number;
+  groupPostsThisMonth: number;
   accounts: number;
   contacts: number;
 }
@@ -86,7 +98,27 @@ export async function getWorkspaceUsage(
         select count(*)
         from ${schema.scheduledMessages}
         where ${schema.scheduledMessages.workspaceId} = ${workspace.id}
+          and ${schema.scheduledMessages.toPhone} is not null
+          and ${schema.scheduledMessages.toPhone} not like '%@g.us'
           and ${schema.scheduledMessages.status} in ('scheduled', 'processing', 'paused')
+      )`,
+      statusPostsThisMonth: sql<number>`(
+        select count(*)
+        from ${schema.scheduledMessages}
+        where ${schema.scheduledMessages.workspaceId} = ${workspace.id}
+          and ${schema.scheduledMessages.toPhone} is null
+          and ${schema.scheduledMessages.createdAt} >= ${start.toISOString()}::timestamptz
+          and ${schema.scheduledMessages.createdAt} < ${end.toISOString()}::timestamptz
+          and ${schema.scheduledMessages.status} not in ('failed', 'canceled')
+      )`,
+      groupPostsThisMonth: sql<number>`(
+        select count(*)
+        from ${schema.scheduledMessages}
+        where ${schema.scheduledMessages.workspaceId} = ${workspace.id}
+          and ${schema.scheduledMessages.toPhone} like '%@g.us'
+          and ${schema.scheduledMessages.createdAt} >= ${start.toISOString()}::timestamptz
+          and ${schema.scheduledMessages.createdAt} < ${end.toISOString()}::timestamptz
+          and ${schema.scheduledMessages.status} not in ('failed', 'canceled')
       )`,
       accounts: sql<number>`(
         select count(*)
@@ -108,6 +140,8 @@ export async function getWorkspaceUsage(
     periodEnd: end.toISOString(),
     messagesSent: Number(row?.messagesSent ?? 0),
     pendingScheduled: Number(row?.pendingScheduled ?? 0),
+    statusPostsThisMonth: Number(row?.statusPostsThisMonth ?? 0),
+    groupPostsThisMonth: Number(row?.groupPostsThisMonth ?? 0),
     accounts: Number(row?.accounts ?? 0),
     contacts: Number(row?.contacts ?? 0),
   };

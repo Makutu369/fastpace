@@ -72,10 +72,18 @@ export function UsageMeter({
   showLabel = true,
 }: {
   used: number;
-  limit: number;
+  limit: number | null;
   className?: string;
   showLabel?: boolean;
 }) {
+  if (limit == null) {
+    return showLabel ? (
+      <div className={cn("flex items-center justify-between font-mono text-[12.5px] tabular text-ink-mute", className)}>
+        <span>Unlimited</span>
+        <span>{used.toLocaleString()} used</span>
+      </div>
+    ) : null;
+  }
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const bar =
     pct >= 90

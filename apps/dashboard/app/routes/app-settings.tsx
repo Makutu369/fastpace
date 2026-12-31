@@ -79,7 +79,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export function meta() {
-  return [{ title: "Settings — Fastpace" }];
+  return [{ title: "Settings — PaceSend" }];
 }
 
 function roleTone(role: string): "brand" | "slate" {
@@ -323,7 +323,7 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
           <div>
             <h2 className="font-display text-[17px] font-semibold tracking-[-0.015em] text-white">Appearance</h2>
-            <p className="mt-0.5 text-[14px] text-ink-mute">Choose how Fastpace looks on this device.</p>
+            <p className="mt-0.5 text-[14px] text-ink-mute">Choose how PaceSend looks on this device.</p>
           </div>
           <div className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] p-1" role="group" aria-label="Theme">
             <button
@@ -411,7 +411,7 @@ export default function SettingsPage() {
               </div>
             ) : null}
             {canManage ? (
-              <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <span className="inline-flex items-center gap-1.5 text-[14px] text-ink-mute">
                   <Globe2 className="size-3.5" /> Current: {timezoneLabel(me.workspace.timezone)}
                 </span>
@@ -719,7 +719,7 @@ export default function SettingsPage() {
           ) : (
             <>
               <span className="font-semibold text-ink">{removeTarget?.name || removeTarget?.email}</span> will lose access to{" "}
-              <span className="font-semibold text-ink">{me.workspace.name}</span> right away. Messages they scheduled stay in the queue.
+              <span className="font-semibold text-ink">{me.workspace.name}</span> right away. Messages they scheduled stay in your messages.
             </>
           )
         }

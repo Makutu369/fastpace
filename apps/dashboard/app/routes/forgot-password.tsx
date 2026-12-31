@@ -6,7 +6,7 @@ import { Button, Field, Input } from "~/components/ui";
 import { authClient } from "~/lib/auth";
 
 export function meta() {
-  return [{ title: "Forgot password — Fastpace" }];
+  return [{ title: "Forgot password — PaceSend" }];
 }
 
 export default function ForgotPasswordPage() {

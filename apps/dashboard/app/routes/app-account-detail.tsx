@@ -70,7 +70,7 @@ export function shouldRevalidate({
 }
 
 export function meta() {
-  return [{ title: "WhatsApp number — Fastpace" }];
+  return [{ title: "WhatsApp number — PaceSend" }];
 }
 
 type PairPhase = "idle" | "loading" | "waiting" | "success" | "expired" | "error";
@@ -526,7 +526,7 @@ export default function AccountDetailPage() {
             ) : null
           }
         >
-          Your WhatsApp link is still active, but Fastpace isn&apos;t sending anything from this number. Pending messages wait safely until you resume.
+          Your WhatsApp link is still active, but PaceSend isn&apos;t sending anything from this number. Pending messages wait safely until you resume.
         </Alert>
       ) : null}
 
@@ -671,7 +671,7 @@ export default function AccountDetailPage() {
             <div className="flex items-start gap-3">
               <ShieldCheck className="mt-0.5 size-5 shrink-0 text-ink-mute" />
               <div>
-                <h2 className="text-[16px] font-semibold text-ink">How Fastpace protects this number</h2>
+                <h2 className="text-[16px] font-semibold text-ink">How PaceSend protects this number</h2>
                 <ul className="mt-2 space-y-1.5 text-[15px] leading-relaxed text-ink-soft">
                   <li>• Messages send one at a time with a {account.pacingSeconds}-second gap between them.</li>
                   <li>• If your phone goes offline, the queue pauses immediately. Reconnect within 10 minutes and it resumes; after that, messages are marked not sent rather than sent late.</li>
@@ -721,7 +721,7 @@ export default function AccountDetailPage() {
                 </div>
               ) : null}
               {canManage ? (
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[14px] text-ink-mute">{hasUnsavedSettings ? "You have unsaved changes." : "All changes saved."}</span>
                   <Button type="submit" size="sm" loading={savingSettings} disabled={!hasUnsavedSettings || savingSettings}>
                     {!savingSettings ? <Save className="size-3.5" /> : null}
@@ -868,7 +868,7 @@ function PairingModal({
         role="dialog"
         aria-modal="true"
         aria-label="Link WhatsApp with QR code"
-        className="relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-pop animate-pop-in sm:max-w-lg sm:rounded-2xl"
+        className="relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-pop animate-pop-in sm:max-w-lg sm:rounded-2xl"
       >
         <div className="flex items-start justify-between gap-4 border-b border-line-soft px-5 py-4 sm:px-6 sm:py-5">
           <div className="min-w-0">

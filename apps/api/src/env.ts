@@ -29,6 +29,8 @@ export interface Env extends MediaEnv {
 
   PAYSTACK_SECRET_KEY?: string;
   PAYSTACK_API_URL?: string;
+  /** Set to "true" once the Paystack account has the Card channel enabled; Paystack subscriptions require it. */
+  PAYSTACK_SUBSCRIPTIONS?: string;
 
   JOBS_QUEUE?: QueueLike;
 }

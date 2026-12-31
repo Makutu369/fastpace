@@ -52,7 +52,7 @@ import { DEFAULT_REPEAT, RepeatPicker, computeRepeatDates, type RepeatSettings }
 import { useToast } from "~/components/Toast";
 
 export function meta() {
-  return [{ title: "Schedule a message — Fastpace" }];
+  return [{ title: "Schedule a message — PaceSend" }];
 }
 
 interface AttachmentState {
@@ -325,11 +325,16 @@ export default function SchedulePage() {
   }
 
   const messagesLimit = me.plan.limits.maxMessagesPerMonth;
-  const pendingLimit = me.plan.limits.maxPendingScheduled ?? 25;
-  const remainingMessages = Math.max(0, messagesLimit - me.usage.messagesSent - me.usage.pendingScheduled);
-  const queueFull = me.usage.pendingScheduled >= pendingLimit;
-  const outOfQuota = remainingMessages <= 0;
-  const quotaBlocked = queueFull || outOfQuota;
+  const pendingLimit = me.plan.limits.maxPendingScheduled === undefined ? 25 : me.plan.limits.maxPendingScheduled;
+  const remainingMessages =
+    messagesLimit == null ? null : Math.max(0, messagesLimit - me.usage.messagesSent - me.usage.pendingScheduled);
+  const queueFull = pendingLimit != null && me.usage.pendingScheduled >= pendingLimit;
+  const outOfQuota = remainingMessages != null && remainingMessages <= 0;
+  const groupLimit = me.plan.limits.maxGroupPostsPerMonth ?? null;
+  const groupPostsUsed = me.usage.groupPostsThisMonth;
+  const groupBlocked = groupLimit != null && groupPostsUsed >= groupLimit;
+  const isGroupRecipient = recipientMode === "group";
+  const quotaBlocked = isGroupRecipient ? groupBlocked : queueFull || outOfQuota;
 
   async function handleFile(file: File | null | undefined) {
     setUploadError(null);
@@ -478,7 +483,7 @@ export default function SchedulePage() {
       if (immediateNote) {
         toast.info(`Message queued. ${immediateNote}`);
       } else if (mode === "now") {
-        toast.success("Sending now — watch the queue for delivery.");
+        toast.success("Sending now — watch your messages for delivery.");
       } else if (targetDates.length > 1) {
         toast.success(`Scheduled ${targetDates.length} repeating messages starting ${formatScheduleTime(scheduled.scheduledFor, tz)}.`);
       } else {
@@ -530,10 +535,10 @@ export default function SchedulePage() {
     <div>
       <PageHeader
         title="Schedule a message"
-        description="Write it now. Fastpace sends it at the right moment, with human pacing and opt-out protection built in."
+        description="Write it now. PaceSend sends it at the right moment, with human pacing and opt-out protection built in."
         actions={
           <Link to="/app/queue" className={buttonClasses({ variant: "secondary", size: "md" })}>
-            <Clock3 className="size-4" /> View queue
+            <Clock3 className="size-4" /> View messages
           </Link>
         }
       />
@@ -542,16 +547,28 @@ export default function SchedulePage() {
         <Alert
           tone="warn"
           className="mt-6"
-          title={outOfQuota ? "You've reached this month's message limit" : "Your queue is full"}
+          title={
+            isGroupRecipient
+              ? groupLimit === 0
+                ? "Group posts aren't included in your plan"
+                : "You've reached this month's group post limit"
+              : outOfQuota
+                ? "You've reached this month's message limit"
+                : "You've scheduled the maximum messages"
+          }
           action={
             <Link to="/app/billing" className={buttonClasses({ variant: "secondary", size: "sm" })}>
               View plans
             </Link>
           }
         >
-          {outOfQuota
-            ? `Your ${me.plan.name} plan includes ${formatNumber(messagesLimit)} messages a month, and ${formatNumber(me.usage.pendingScheduled)} are already queued. Upgrade or wait for messages to send.`
-            : `Your ${me.plan.name} plan allows ${formatNumber(pendingLimit)} queued messages at a time. Wait for a few to send, or upgrade for a bigger queue.`}
+          {isGroupRecipient
+            ? groupLimit === 0
+              ? `Your ${me.plan.name} plan doesn't include group posts. Upgrade to post in groups.`
+              : `Your ${me.plan.name} plan includes ${formatNumber(groupLimit ?? 0)} group posts a month, and you've used ${formatNumber(groupPostsUsed)}. Upgrade or wait until next month.`
+            : outOfQuota
+              ? `Your ${me.plan.name} plan includes ${formatNumber(messagesLimit ?? 0)} messages a month, and ${formatNumber(me.usage.pendingScheduled)} are already queued. Upgrade or wait for messages to send.`
+              : `Your ${me.plan.name} plan allows ${formatNumber(pendingLimit ?? 0)} queued messages at a time. Wait for a few to send, or upgrade to schedule more at once.`}
         </Alert>
       ) : null}
 
@@ -954,6 +971,18 @@ export default function SchedulePage() {
             </div>
           </Card>
 
+          {/* Live preview — mobile keeps the bubble close to the composer */}
+          <div className="lg:hidden">
+            <MessagePreview
+              account={selectedAccount}
+              text={text}
+              attachment={attachment}
+              recipient={recipientLabel}
+              timeLabel={previewTime}
+              compact
+            />
+          </div>
+
           {/* Timing */}
           <Card>
             <CardHeader
@@ -1209,7 +1238,7 @@ export default function SchedulePage() {
             </div>
           ) : null}
 
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="hidden flex-col-reverse gap-2 sm:flex sm:flex-row sm:items-center sm:justify-between">
             <Link to="/app/queue" className={buttonClasses({ variant: "ghost", size: "md" })}>
               Cancel
             </Link>
@@ -1218,7 +1247,7 @@ export default function SchedulePage() {
                 type="submit"
                 size="lg"
                 loading={submitting}
-                disabled={uploading || quotaBlocked || !whenInFuture && mode === "later"}
+                disabled={uploading || quotaBlocked || (!whenInFuture && mode === "later")}
                 className="min-w-[200px]"
               >
                 {!submitting ? mode === "now" ? <Send className="size-4" /> : <CalendarClock className="size-4" /> : null}
@@ -1230,62 +1259,41 @@ export default function SchedulePage() {
               </span>
             </div>
           </div>
+
+          {/* Sticky mobile action bar */}
+          <div className="sticky bottom-0 z-20 -mx-4 border-t border-line-soft bg-paper-deep/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden">
+            <div className="mb-2 flex items-center justify-between gap-2 text-[13px] text-ink-mute">
+              <span className="truncate">
+                {selectedAccount?.label ?? "Your number"} ·{" "}
+                {mode === "now" ? "Send now" : whenUtc && whenInFuture ? formatScheduleTime(whenUtc.toISOString(), tz) : "Pick a time"}
+              </span>
+              <Link to="/app/queue" className="shrink-0 font-medium text-ink-soft transition hover:text-white">
+                Cancel
+              </Link>
+            </div>
+            <Button
+              type="submit"
+              size="lg"
+              loading={submitting}
+              disabled={uploading || quotaBlocked || (!whenInFuture && mode === "later")}
+              className="w-full"
+            >
+              {!submitting ? mode === "now" ? <Send className="size-4" /> : <CalendarClock className="size-4" /> : null}
+              {submitting ? (mode === "now" ? "Starting…" : "Scheduling…") : mode === "now" ? "Send now" : "Schedule message"}
+            </Button>
+          </div>
         </div>
 
         {/* Live preview */}
         <div className="min-w-0 space-y-4 lg:sticky lg:top-6 lg:self-start">
-          <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414] shadow-card">
-            <div className="flex items-center gap-2.5 bg-[#1e1e1e] px-4 py-3.5 text-white">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10">
-                <Smartphone className="size-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[15.5px] font-semibold">{selectedAccount?.label || "Your business"}</div>
-                <div className="truncate text-[13px] text-ink-mute">
-                  {selectedAccount?.phone ? displayPhone(selectedAccount.phone) : "WhatsApp number"}
-                </div>
-              </div>
-            </div>
-            <div className="relative min-h-[340px] bg-[#171717] p-4">
-              <div className="relative">
-                <div className="mb-3 flex justify-center">
-                  <span className="max-w-full truncate rounded-md bg-white/[0.06] px-2.5 py-1 text-[12.5px] font-medium text-ink-mute">
-                    {recipientLabel ? `To ${recipientLabel}` : "Choose a recipient"}
-                  </span>
-                </div>
-                {text.trim() || attachment ? (
-                  <div className="ml-auto w-fit max-w-[88%] rounded-lg rounded-tr-sm bg-[#2a2a2a] px-3 py-2 shadow-[0_1px_1px_rgba(0,0,0,0.3)]">
-                    {attachment?.previewUrl ? (
-                      <img
-                        src={attachment.previewUrl}
-                        alt={attachment.asset.filename}
-                        className="mb-1.5 max-h-52 w-full rounded-lg object-cover"
-                      />
-                    ) : attachment ? (
-                      <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-black/20 px-2.5 py-2">
-                        <MediaKindIcon kind={attachment.asset.kind} className="size-5 shrink-0 text-white" />
-                        <div className="min-w-0">
-                          <div className="truncate text-[14px] font-semibold text-white">{attachment.asset.filename}</div>
-                          <div className="text-[12.5px] text-ink-mute">{formatBytes(attachment.asset.size)}</div>
-                        </div>
-                      </div>
-                    ) : null}
-                    {text.trim() ? (
-                      <p className="whitespace-pre-wrap break-words text-[15px] leading-snug text-white">{text}</p>
-                    ) : null}
-                    <div className="mt-1 flex items-center justify-end gap-1 text-[12px] text-ink-mute">
-                      <span>{previewTime}</span>
-                      <Check className="size-3" />
-                      <Check className="-ml-2 size-3" />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mx-auto mt-12 max-w-[220px] rounded-lg border border-white/[0.07] bg-white/[0.03] px-4 py-6 text-center text-[14px] leading-relaxed text-ink-mute">
-                    Your message preview will appear here as you type or attach a file.
-                  </div>
-                )}
-              </div>
-            </div>
+          <div className="hidden lg:block">
+            <MessagePreview
+              account={selectedAccount}
+              text={text}
+              attachment={attachment}
+              recipient={recipientLabel}
+              timeLabel={previewTime}
+            />
           </div>
 
           <Card className="p-4 sm:p-5">
@@ -1295,11 +1303,30 @@ export default function SchedulePage() {
                 {me.plan.name} plan
               </Link>
             </div>
-            <UsageMeter used={me.usage.messagesSent + me.usage.pendingScheduled} limit={messagesLimit} className="mt-3" />
-            <p className="mt-2 text-[14px] leading-relaxed text-ink-mute">
-              {formatNumber(remainingMessages)} message{remainingMessages === 1 ? "" : "s"} left this month, including queued ones.{" "}
-              {queueFull ? `${formatNumber(pendingLimit)} queued now.` : `${formatNumber(me.usage.pendingScheduled)} of ${formatNumber(pendingLimit)} queue slots used.`}
-            </p>
+            {isGroupRecipient ? (
+              <>
+                <UsageMeter used={groupPostsUsed} limit={groupLimit} className="mt-3" />
+                <p className="mt-2 text-[14px] leading-relaxed text-ink-mute">
+                  {groupLimit == null
+                    ? `Unlimited group posts on your ${me.plan.name} plan.`
+                    : `${formatNumber(groupLimit)} group post${groupLimit === 1 ? "" : "s"} included this month; ${formatNumber(Math.max(0, groupLimit - groupPostsUsed))} left.`}
+                </p>
+              </>
+            ) : (
+              <>
+                <UsageMeter used={me.usage.messagesSent + me.usage.pendingScheduled} limit={messagesLimit} className="mt-3" />
+                <p className="mt-2 text-[14px] leading-relaxed text-ink-mute">
+                  {remainingMessages == null
+                    ? `Unlimited scheduled messages on your ${me.plan.name} plan.`
+                    : `${formatNumber(remainingMessages)} message${remainingMessages === 1 ? "" : "s"} left this month, including queued ones.`}{" "}
+                  {pendingLimit == null
+                    ? "No queue limit."
+                    : queueFull
+                      ? `${formatNumber(pendingLimit)} queued now.`
+                      : `${formatNumber(me.usage.pendingScheduled)} of ${formatNumber(pendingLimit)} scheduled slots used.`}
+                </p>
+              </>
+            )}
           </Card>
 
           <div className="flex items-start gap-2.5 rounded-lg border border-white/[0.05] bg-surface px-3.5 py-3 text-[14px] leading-relaxed text-ink-soft">
@@ -1311,6 +1338,83 @@ export default function SchedulePage() {
           </div>
         </div>
       </form>
+    </div>
+  );
+}
+
+function MessagePreview({
+  account,
+  text,
+  attachment,
+  recipient,
+  timeLabel,
+  compact = false,
+}: {
+  account: Account | null | undefined;
+  text: string;
+  attachment: AttachmentState | null;
+  recipient: string;
+  timeLabel: string;
+  compact?: boolean;
+}) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414] shadow-card">
+      <div className="flex items-center gap-2.5 bg-[#1e1e1e] px-4 py-3 text-white">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10">
+          <Smartphone className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[15.5px] font-semibold">{account?.label || "Your business"}</div>
+          <div className="truncate text-[13px] text-ink-mute">
+            {account?.phone ? displayPhone(account.phone) : "WhatsApp number"}
+          </div>
+        </div>
+        {compact ? (
+          <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.06em] text-ink-mute">
+            Preview
+          </span>
+        ) : null}
+      </div>
+      <div className={cn("relative bg-[#171717] p-4", compact ? "min-h-[190px]" : "min-h-[340px]")}>
+        <div className="relative">
+          <div className="mb-3 flex justify-center">
+            <span className="max-w-full truncate rounded-md bg-white/[0.06] px-2.5 py-1 text-[12.5px] font-medium text-ink-mute">
+              {recipient ? `To ${recipient}` : "Choose a recipient"}
+            </span>
+          </div>
+          {text.trim() || attachment ? (
+            <div className="ml-auto w-fit max-w-[88%] rounded-lg rounded-tr-sm bg-[#2a2a2a] px-3 py-2 shadow-[0_1px_1px_rgba(0,0,0,0.3)]">
+              {attachment?.previewUrl ? (
+                <img
+                  src={attachment.previewUrl}
+                  alt={attachment.asset.filename}
+                  className="mb-1.5 max-h-52 w-full rounded-lg object-cover"
+                />
+              ) : attachment ? (
+                <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-black/20 px-2.5 py-2">
+                  <MediaKindIcon kind={attachment.asset.kind} className="size-5 shrink-0 text-white" />
+                  <div className="min-w-0">
+                    <div className="truncate text-[14px] font-semibold text-white">{attachment.asset.filename}</div>
+                    <div className="text-[12.5px] text-ink-mute">{formatBytes(attachment.asset.size)}</div>
+                  </div>
+                </div>
+              ) : null}
+              {text.trim() ? (
+                <p className="whitespace-pre-wrap break-words text-[15px] leading-snug text-white">{text}</p>
+              ) : null}
+              <div className="mt-1 flex items-center justify-end gap-1 text-[12px] text-ink-mute">
+                <span>{timeLabel}</span>
+                <Check className="size-3" />
+                <Check className="-ml-2 size-3" />
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto mt-8 max-w-[220px] rounded-lg border border-white/[0.07] bg-white/[0.03] px-4 py-6 text-center text-[14px] leading-relaxed text-ink-mute sm:mt-12">
+              Your message preview will appear here as you type or attach a file.
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

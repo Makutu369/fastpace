@@ -6,7 +6,7 @@ import { Button, Field } from "~/components/ui";
 import { authClient, authErrorMessage } from "~/lib/auth";
 
 export function meta() {
-  return [{ title: "Choose a new password — Fastpace" }];
+  return [{ title: "Choose a new password — PaceSend" }];
 }
 
 export default function ResetPasswordPage() {

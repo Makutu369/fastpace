@@ -13,7 +13,7 @@ const authCache = new WeakMap<object, ReturnType<typeof createAuthInstance>>();
 function createAuthInstance(env: Env, db: Database) {
   const appUrl = (env.BETTER_AUTH_URL || env.APP_URL || "http://localhost:5173").replace(/\/$/, "");
   return betterAuth({
-    appName: "Fastpace",
+    appName: "PaceSend",
     baseURL: appUrl,
     basePath: "/api/auth",
     secret: env.BETTER_AUTH_SECRET,

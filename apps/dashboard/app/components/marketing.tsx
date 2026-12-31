@@ -1,6 +1,6 @@
 import * as React from "react";
-import { Link } from "react-router";
-import { ArrowUpRight, Check, ChevronDown, ChevronsRight, ShieldCheck } from "lucide-react";
+import { Link, useLocation } from "react-router";
+import { ArrowUpRight, Check, ChevronDown, ChevronsRight, Menu, ShieldCheck, X } from "lucide-react";
 import { api, errorMessage } from "~/lib/api";
 import { money, planIntervalLabel } from "~/lib/format";
 import type { Plan } from "~/lib/types";
@@ -12,62 +12,161 @@ import { buttonClasses, Spinner } from "./ui";
 
 export function MarketingNav({ variant = "home" }: { variant?: "home" | "pricing" }) {
   const prefix = variant === "home" ? "" : "/";
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname, location.hash]);
+
+  React.useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  const links = [
+    { href: `${prefix}#how-it-works`, label: "How it works" },
+    { href: `${prefix}#features`, label: "Features" },
+    { href: "/pricing", label: "Pricing", internal: true },
+    { href: `${prefix}#faq`, label: "FAQ" },
+  ] as const;
+
+  const close = () => setMenuOpen(false);
+
   return (
-    <header className="sticky top-0 z-40 bg-paper/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-[84px] w-full max-w-[1320px] items-center justify-between gap-4 px-5 sm:px-8">
+    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-paper/85 backdrop-blur-xl sm:border-transparent">
+      <div className="mx-auto flex h-16 w-full max-w-[1320px] items-center justify-between gap-3 px-4 sm:h-[84px] sm:gap-4 sm:px-8">
         <Link
           to="/"
-          aria-label="Fastpace home"
+          aria-label="PaceSend home"
           className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70"
         >
           <Logo />
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-          <a
-            href={`${prefix}#how-it-works`}
-            className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
-          >
-            How it works
-          </a>
-          <a
-            href={`${prefix}#features`}
-            className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
-          >
-            Features
-          </a>
-          <Link
-            to="/pricing"
-            className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
-          >
-            Pricing
-          </Link>
-          <a
-            href={`${prefix}#faq`}
-            className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
-          >
-            FAQ
-          </a>
+          {links.map((link) =>
+            "internal" in link ? (
+              <Link
+                key={link.label}
+                to={link.href}
+                className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
+              >
+                {link.label}
+              </Link>
+            ) : (
+              <a
+                key={link.label}
+                href={link.href}
+                className="rounded-full px-4 py-2 text-[16px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-white"
+              >
+                {link.label}
+              </a>
+            ),
+          )}
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5">
           <Link
             to="/login"
             prefetch="intent"
-            className={buttonClasses({ variant: "secondary", size: "sm", className: "h-11 px-5 text-[15.5px]" })}
+            className={buttonClasses({
+              variant: "secondary",
+              size: "sm",
+              className: "hidden h-11 px-5 text-[15.5px] sm:inline-flex",
+            })}
           >
             Log In
           </Link>
           <Link
             to="/signup"
             prefetch="intent"
-            className={buttonClasses({ variant: "primary", size: "sm", className: "group h-11 px-5.5 text-[15.5px]" })}
+            aria-label="Start for $0"
+            className={buttonClasses({
+              variant: "primary",
+              size: "sm",
+              className: "group h-10 px-4 text-[15px] sm:h-11 sm:px-5.5 sm:text-[15.5px]",
+            })}
           >
-            Start for $0
+            <span className="sm:hidden">Start free</span>
+            <span className="hidden sm:inline">Start for $0</span>
             <ChevronsRight className="size-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            aria-controls="marketing-mobile-nav"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-ink-soft transition hover:bg-white/[0.08] hover:text-white md:hidden"
+          >
+            {menuOpen ? <X className="size-4.5" /> : <Menu className="size-4.5" />}
+          </button>
         </div>
       </div>
+
+      {menuOpen ? (
+        <div
+          id="marketing-mobile-nav"
+          className="animate-fade-in border-t border-white/[0.07] bg-paper/95 backdrop-blur-xl md:hidden"
+        >
+          <nav className="mx-auto w-full max-w-[1320px] px-4 py-3" aria-label="Mobile">
+            <ul className="divide-y divide-white/[0.06]">
+              {links.map((link) => (
+                <li key={link.label}>
+                  {"internal" in link ? (
+                    <Link
+                      to={link.href}
+                      onClick={close}
+                      className="flex items-center justify-between py-3.5 text-[17px] font-medium text-ink-soft transition hover:text-white"
+                    >
+                      {link.label}
+                      <ChevronsRight className="size-4 text-ink-mute" aria-hidden />
+                    </Link>
+                  ) : (
+                    <a
+                      href={link.href}
+                      onClick={close}
+                      className="flex items-center justify-between py-3.5 text-[17px] font-medium text-ink-soft transition hover:text-white"
+                    >
+                      {link.label}
+                      <ChevronsRight className="size-4 text-ink-mute" aria-hidden />
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex flex-col gap-2 pb-3">
+              <Link
+                to="/login"
+                prefetch="intent"
+                onClick={close}
+                className={buttonClasses({ variant: "secondary", size: "lg", className: "w-full" })}
+              >
+                Log in
+              </Link>
+              <Link
+                to="/signup"
+                prefetch="intent"
+                onClick={close}
+                className={buttonClasses({ variant: "primary", size: "lg", className: "w-full" })}
+              >
+                Start for $0
+                <ChevronsRight className="size-4" />
+              </Link>
+            </div>
+          </nav>
+        </div>
+      ) : null}
     </header>
   );
 }
@@ -90,7 +189,9 @@ export function PlanCard({
     ? plan.features
     : [
         `${plan.limits.maxAccounts} WhatsApp number${plan.limits.maxAccounts === 1 ? "" : "s"}`,
-        `${plan.limits.maxMessagesPerMonth.toLocaleString()} messages / month`,
+        plan.limits.maxMessagesPerMonth == null
+          ? "Unlimited scheduled messages"
+          : `${plan.limits.maxMessagesPerMonth.toLocaleString()} scheduled messages / month`,
         `${plan.limits.maxContacts.toLocaleString()} contacts`,
       ];
   return (
@@ -186,11 +287,11 @@ export function PricingSection({
       <div className="mx-auto w-full max-w-[1320px] px-5 sm:px-8">
         {!compact ? (
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-balance font-display text-[44px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[54px]">
-              Start free. Scale when it pays for itself.
+            <h2 className="text-balance font-display text-[34px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[44px] lg:text-[54px]">
+              Start free. Upgrade when it pays for itself.
             </h2>
             <p className="mx-auto mt-4 max-w-lg text-[18px] leading-relaxed text-ink-soft">
-              Simple pricing. No setup fees, no contracts, no WhatsApp API paperwork. Cancel renewal whenever you like.
+              Simple pricing. No setup fees, no contracts, no WhatsApp API paperwork. Start free and upgrade when it pays for itself.
             </p>
           </div>
         ) : null}
@@ -236,7 +337,7 @@ export function PricingSection({
           </div>
         )}
         <p className="mt-8 text-center text-[15px] text-ink-mute">
-          Prices exclude applicable taxes. Payments are processed securely by Paystack — cards, bank transfer and USSD.
+          Prices in Ghanaian cedis (GHS), excluding applicable taxes. Payments are processed securely by Paystack — mobile money, card and bank transfer.
         </p>
       </div>
     </section>
@@ -248,23 +349,23 @@ export function PricingSection({
 const FAQS = [
   {
     q: "Do I need WhatsApp Business API approval?",
-    a: "No. Fastpace links your existing WhatsApp number the same way WhatsApp Web does — you scan a QR code from your phone. Your chats, contacts and number stay yours, and you can unlink at any time from WhatsApp or from Fastpace.",
+    a: "No. PaceSend links your existing WhatsApp number the same way WhatsApp Web does — you scan a QR code from your phone. Your chats, contacts and number stay yours, and you can unlink at any time from WhatsApp or from PaceSend.",
   },
   {
-    q: "Will using Fastpace get my number banned?",
-    a: "We can't promise what WhatsApp will do, so we built Fastpace to stay on the safe side: you set a minimum gap between messages (pacing), we pause your queue automatically if your phone disconnects, opt-out replies like STOP cancel queued messages instantly, and we never blindly retry a send that might have already gone through.",
+    q: "Will using PaceSend get my number banned?",
+    a: "We can't promise what WhatsApp will do, so we built PaceSend to stay on the safe side: you set a minimum gap between messages (pacing), we pause your queue automatically if your phone disconnects, opt-out replies like STOP cancel queued messages instantly, and we never blindly retry a send that might have already gone through.",
   },
   {
     q: "What can I schedule?",
-    a: "Text messages and one attachment per message — an image, video, audio clip or document like a PDF receipt. Pick the exact date and time in your timezone, or send immediately.",
+    a: "Text messages, one attachment per message — an image, video, audio clip or document like a PDF receipt — in individual chats on any plan. Paid plans add WhatsApp group chats and Status posts. Pick the exact date and time in your timezone, or send immediately.",
   },
   {
     q: "What happens if my phone is offline at send time?",
-    a: "Your WhatsApp number is linked to your phone, so sending needs it online. If it's disconnected, Fastpace pauses that message and the rest of the queue with it. When you reconnect within 10 minutes of the scheduled time, we send it; after that we mark it as not sent so you can decide what to do.",
+    a: "Your WhatsApp number is linked to your phone, so sending needs it online. If it's disconnected, PaceSend pauses that message and the rest of the queue with it. When you reconnect within 10 minutes of the scheduled time, we send it; after that we mark it as not sent so you can decide what to do.",
   },
   {
     q: "How does billing work?",
-    a: "Every workspace starts on the free plan. Paid plans are billed monthly in USD (or Ghanaian cedis for workspaces in Ghana) through Paystack. You can cancel renewal at any time and keep your plan until the end of the period you paid for — after that your workspace drops back to the free plan and your data stays intact.",
+    a: "Every workspace starts on the free plan. Paid plans are billed monthly in Ghanaian cedis (GHS) through Paystack. You can switch plans anytime and keep your plan until the end of the period you paid for — after that your workspace drops back to the free plan and your data stays intact.",
   },
   {
     q: "Can my team use it too?",
@@ -277,16 +378,16 @@ export function FaqSection() {
     <section id="faq" className="scroll-mt-20 border-t border-white/[0.07] py-24 sm:py-28">
       <div className="mx-auto grid w-full max-w-[1320px] gap-12 px-5 sm:px-8 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
         <div>
-          <h2 className="text-balance font-display text-[36px] font-bold leading-[1.08] tracking-[-0.035em] text-white sm:text-[48px]">
+          <h2 className="text-balance font-display text-[30px] font-bold leading-[1.08] tracking-[-0.035em] text-white sm:text-[38px] lg:text-[48px]">
             Questions, answered plainly.
           </h2>
           <p className="mt-4 max-w-xs text-[17px] leading-relaxed text-ink-soft">
             Still unsure? Write to{" "}
             <a
-              href="mailto:hello@fastpace.app"
+              href="mailto:hello@pacesend.app"
               className="font-medium text-brand-bright underline decoration-brand-bright/40 underline-offset-4 transition hover:text-pink hover:decoration-pink"
             >
-              hello@fastpace.app
+              hello@pacesend.app
             </a>{" "}
             and a real person will reply.
           </p>
@@ -368,8 +469,8 @@ export function MarketingFooter() {
           <div className="text-[14px] font-semibold text-white">Contact</div>
           <ul className="mt-4 space-y-2.5 text-[16px] text-ink-soft">
             <li>
-              <a href="mailto:hello@fastpace.app" className="transition hover:text-brand-bright">
-                hello@fastpace.app
+              <a href="mailto:hello@pacesend.app" className="transition hover:text-brand-bright">
+                hello@pacesend.app
               </a>
             </li>
             <li className="text-ink-mute">Built for WhatsApp-first businesses</li>
@@ -378,7 +479,7 @@ export function MarketingFooter() {
       </div>
       <div className="border-t border-white/[0.07]">
         <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-2 px-5 py-6 text-[15px] text-ink-mute sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <span>© {new Date().getFullYear()} Fastpace. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} PaceSend. All rights reserved.</span>
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="size-3.5 text-brand-bright" /> Payments secured by Paystack
           </span>

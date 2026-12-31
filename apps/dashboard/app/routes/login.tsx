@@ -15,7 +15,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export function meta() {
-  return [{ title: "Log in — Fastpace" }];
+  return [{ title: "Log in — PaceSend" }];
 }
 
 export default function LoginPage() {
@@ -88,10 +88,10 @@ export default function LoginPage() {
   return (
     <AuthLayout
       title="Welcome back."
-      subtitle="Log in to see your queue, schedule messages and check what’s been delivered."
+      subtitle="Log in to see your messages, schedule new ones and check what’s been delivered."
       footer={
         <>
-          New to Fastpace?{" "}
+          New to PaceSend?{" "}
           <Link to={signupHref} className="font-semibold text-brand-bright underline-offset-4 hover:underline">
             Create an account
           </Link>

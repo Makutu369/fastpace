@@ -42,7 +42,7 @@ import { useToast } from "~/components/Toast";
 import { cn } from "~/lib/utils";
 
 export function meta() {
-  return [{ title: "Queue — Fastpace" }];
+  return [{ title: "Messages — PaceSend" }];
 }
 
 const TABS = [
@@ -103,7 +103,7 @@ function emptyCopy(tab: TabKey): { title: string; description: string } {
   switch (tab) {
     case "upcoming":
       return {
-        title: "Your queue is clear",
+        title: "No messages scheduled",
         description: "Schedule a reminder, receipt or follow-up and it will wait here until the right moment.",
       };
     case "attention":
@@ -188,6 +188,39 @@ export default function QueuePage() {
   const missingChecked = React.useRef<string | null>(null);
   const tabRef = React.useRef(tab);
   tabRef.current = tab;
+  const tabStripRef = React.useRef<HTMLDivElement | null>(null);
+  const activeTabRef = React.useRef<HTMLButtonElement | null>(null);
+  const [tabFade, setTabFade] = React.useState({ left: false, right: false });
+
+  const syncTabFade = React.useCallback(() => {
+    const el = tabStripRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    setTabFade({
+      left: max > 1 && el.scrollLeft > 2,
+      right: max > 1 && el.scrollLeft < max - 2,
+    });
+  }, []);
+
+  // Keep the selected tab visible when it changes or the viewport resizes.
+  React.useEffect(() => {
+    const strip = tabStripRef.current;
+    const active = activeTabRef.current;
+    if (!strip || !active) return;
+    const stripRect = strip.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    if (activeRect.left < stripRect.left || activeRect.right > stripRect.right) {
+      const target = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
+      strip.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
+    }
+    syncTabFade();
+  }, [tab, syncTabFade]);
+
+  React.useEffect(() => {
+    window.addEventListener("resize", syncTabFade);
+    syncTabFade();
+    return () => window.removeEventListener("resize", syncTabFade);
+  }, [syncTabFade]);
 
   const load = React.useCallback(async (mode: "retry" | "silent" | "manual", signal?: AbortSignal) => {
     const activeTab = tabRef.current;
@@ -201,7 +234,7 @@ export default function QueuePage() {
       setError(null);
     } catch (err) {
       if (isAbort(err)) return;
-      if (mode !== "silent") setError(errorMessage(err, "Couldn't load your queue."));
+      if (mode !== "silent") setError(errorMessage(err, "Couldn't load your messages."));
     } finally {
       if (mode === "manual") setRefreshing(false);
     }
@@ -299,7 +332,7 @@ export default function QueuePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Scheduled messages"
+        title="Messages"
         description="Everything waiting to send, plus anything that needs your decision. Upcoming messages are sent one at a time, in order, with a safe gap between them."
         actions={
           <>
@@ -315,28 +348,51 @@ export default function QueuePage() {
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1">
-          {TABS.map((t) => {
-            const active = t.key === tab;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => selectTab(t.key)}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[15px] font-semibold transition",
-                  active ? "bg-white text-[#0e0e0e] shadow-sm" : "text-ink-soft hover:bg-white/[0.06] hover:text-ink",
-                )}
-              >
+        <div className="relative min-w-0 sm:flex-1">
+          <div
+            ref={tabStripRef}
+            onScroll={syncTabFade}
+            role="tablist"
+            aria-label="Message filters"
+            className="no-scrollbar -mx-1 flex snap-x gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 sm:mx-0"
+          >
+            {TABS.map((t) => {
+              const active = t.key === tab;
+              return (
+                <button
+                  key={t.key}
+                  ref={active ? activeTabRef : undefined}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => selectTab(t.key)}
+                  className={cn(
+                    "inline-flex min-h-9 shrink-0 snap-start items-center gap-1.5 rounded-full px-3 py-1.5 text-[14.5px] font-semibold transition sm:text-[15px]",
+                    active ? "bg-white text-[#0e0e0e] shadow-sm" : "text-ink-soft hover:bg-white/[0.06] hover:text-ink",
+                  )}
+                >
                 {t.label}
                 {t.key === "upcoming" && me.usage.pendingScheduled > 0 ? (
                   <span className={cn("rounded-[5px] px-1.5 py-0.5 font-mono text-[11.5px] tabular", active ? "bg-black/10 text-[#0e0e0e]" : "bg-paper-deep text-ink-soft")}>
                     {me.usage.pendingScheduled}
                   </span>
                 ) : null}
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
+          {tabFade.left ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-1 left-0 w-8 rounded-l-full bg-gradient-to-r from-paper-deep to-transparent sm:hidden"
+            />
+          ) : null}
+          {tabFade.right ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-1 right-0 w-10 rounded-r-full bg-gradient-to-l from-surface via-surface/85 to-transparent sm:hidden"
+            />
+          ) : null}
         </div>
         {!error ? (
           <span className="text-[14.5px] text-ink-mute">

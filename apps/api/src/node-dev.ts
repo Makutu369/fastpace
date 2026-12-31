@@ -1,5 +1,5 @@
 /**
- * Local development server for the Fastpace API (plain Node + Hono, no
+ * Local development server for the PaceSend API (plain Node + Hono, no
  * workerd required). Loads configuration from process.env / .env files.
  *
  *   pnpm dev:api
@@ -64,7 +64,7 @@ const server = serve(
       } as ExecutionContext),
   },
   (info) => {
-    console.log(`[api] Fastpace API listening on http://127.0.0.1:${info.port}`);
+    console.log(`[api] PaceSend API listening on http://127.0.0.1:${info.port}`);
     console.log(`[api] gateway: ${env.GATEWAY_URL} | db: ${env.DATABASE_URL?.replace(/:[^:@/]+@/, ":***@")}`);
   },
 );

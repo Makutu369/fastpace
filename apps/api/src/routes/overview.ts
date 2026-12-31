@@ -57,7 +57,7 @@ app.get("/me", async (c) => {
       name: m.workspace.name,
       timezone: m.workspace.timezone,
       role: m.role,
-      planCode: m.workspace.planCode,
+      planCode: m.workspace.id === active.workspace.id ? plan.code : m.workspace.planCode,
     })),
     activeWorkspaceId: active.workspace.id,
     role: active.role,
@@ -66,7 +66,7 @@ app.get("/me", async (c) => {
       name: active.workspace.name,
       timezone: active.workspace.timezone,
       country: active.workspace.country,
-      planCode: active.workspace.planCode,
+      planCode: plan.code,
     },
     plan: { code: plan.code, name: plan.name, limits: plan.limits, features: plan.features },
     usage,
@@ -173,7 +173,7 @@ async function overviewPayload(c: AppContext) {
       name: workspace.name,
       timezone: workspace.timezone,
       country: workspace.country,
-      planCode: workspace.planCode,
+      planCode: plan.code,
     },
     plan: { code: plan.code, name: plan.name, limits: plan.limits },
     usage,
@@ -181,9 +181,22 @@ async function overviewPayload(c: AppContext) {
       monthly: {
         used: usage.messagesSent,
         limit: plan.limits.maxMessagesPerMonth,
-        remaining: Math.max(0, plan.limits.maxMessagesPerMonth - usage.messagesSent),
+        remaining: plan.limits.maxMessagesPerMonth == null
+          ? null
+          : Math.max(0, plan.limits.maxMessagesPerMonth - usage.messagesSent),
       },
-      queued: { used: usage.pendingScheduled, limit: plan.limits.maxPendingScheduled ?? 25 },
+      statusPosts: {
+        used: usage.statusPostsThisMonth,
+        limit: plan.limits.maxStatusPostsPerMonth ?? null,
+      },
+      groupPosts: {
+        used: usage.groupPostsThisMonth,
+        limit: plan.limits.maxGroupPostsPerMonth ?? null,
+      },
+      queued: {
+        used: usage.pendingScheduled,
+        limit: plan.limits.maxPendingScheduled === undefined ? 25 : plan.limits.maxPendingScheduled,
+      },
       accounts: { used: usage.accounts, limit: plan.limits.maxAccounts },
       contacts: { used: usage.contacts, limit: plan.limits.maxContacts },
     },

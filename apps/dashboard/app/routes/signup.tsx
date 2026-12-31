@@ -15,7 +15,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export function meta() {
-  return [{ title: "Create your account — Fastpace" }];
+  return [{ title: "Create your account — PaceSend" }];
 }
 
 export default function SignupPage() {

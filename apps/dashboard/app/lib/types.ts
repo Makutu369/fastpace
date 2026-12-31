@@ -1,8 +1,10 @@
 export interface PlanLimits {
   maxAccounts: number;
-  maxMessagesPerMonth: number;
+  maxMessagesPerMonth: number | null;
   maxContacts: number;
-  maxPendingScheduled?: number;
+  maxPendingScheduled?: number | null;
+  maxStatusPostsPerMonth?: number | null;
+  maxGroupPostsPerMonth?: number | null;
 }
 
 export interface Plan {
@@ -29,6 +31,8 @@ export interface Usage {
   periodEnd: string;
   messagesSent: number;
   pendingScheduled: number;
+  statusPostsThisMonth: number;
+  groupPostsThisMonth: number;
   accounts: number;
   contacts: number;
 }
@@ -179,8 +183,10 @@ export interface OverviewResponse {
   plan: { code: string; name: string; limits: PlanLimits };
   usage: Usage;
   quota: {
-    monthly: { used: number; limit: number; remaining: number };
-    queued: { used: number; limit: number };
+    monthly: { used: number; limit: number | null; remaining: number | null };
+    statusPosts: { used: number; limit: number | null };
+    groupPosts: { used: number; limit: number | null };
+    queued: { used: number; limit: number | null };
     accounts: { used: number; limit: number };
     contacts: { used: number; limit: number };
   };
@@ -262,10 +268,12 @@ export interface BillingResponse {
   } | null;
   usage: Usage;
   quota: {
-    messages: { used: number; limit: number };
+    messages: { used: number; limit: number | null };
+    statusPosts: { used: number; limit: number | null };
+    groupPosts: { used: number; limit: number | null };
     accounts: { used: number; limit: number };
     contacts: { used: number; limit: number };
-    queued: { used: number; limit: number };
+    queued: { used: number; limit: number | null };
   };
   payments: PaymentRow[];
   plans: Plan[];

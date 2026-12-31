@@ -465,7 +465,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-pop animate-pop-in sm:rounded-2xl",
+          "relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-pop animate-pop-in sm:rounded-2xl",
           widths[size],
         )}
       >
@@ -485,7 +485,7 @@ export function Modal({
         </div>
         {children ? <div className="overflow-y-auto px-5 py-5 sm:px-6">{children}</div> : null}
         {footer ? (
-          <div className="flex flex-col-reverse gap-2 border-t border-line-soft bg-paper-deep px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+          <div className="flex flex-col-reverse gap-2 border-t border-line-soft bg-paper-deep px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-6 sm:pb-3.5 [&>*]:w-full sm:[&>*]:w-auto">
             {footer}
           </div>
         ) : null}
@@ -607,7 +607,7 @@ export function PageHeader({
         </h1>
         {description ? <p className="mt-1.5 max-w-2xl text-[16px] leading-relaxed text-ink-soft">{description}</p> : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex w-full shrink-0 flex-wrap items-center gap-2 max-sm:[&>*]:flex-1 sm:w-auto">{actions}</div> : null}
     </div>
   );
 }

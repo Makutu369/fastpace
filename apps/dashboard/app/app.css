@@ -283,11 +283,31 @@
   }
 
   body {
+    min-height: 100dvh;
     background-color: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Anchor links land below the sticky marketing header. */
+  html {
+    scroll-padding-top: 5.5rem;
+  }
+
+  /*
+   * iOS Safari zooms the whole page when a focused form control renders below
+   * 16px. Keep controls at 16px on phones and restore the denser type scale
+   * from tablets up.
+   */
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   h1,
@@ -383,6 +403,22 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Safe-area helpers for notched phones (standalone PWA / full-bleed bars). */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .px-safe {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* Horizontal scrollers read as scrollable, not as cut-off content. */
+  .scroll-fade-r {
+    mask-image: linear-gradient(to right, black calc(100% - 28px), transparent 100%);
+  }
 }
 
 /* ----------------------------------------------------------- Light Mode */

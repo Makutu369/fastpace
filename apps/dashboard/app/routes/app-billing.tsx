@@ -41,7 +41,7 @@ import { useToast } from "~/components/Toast";
 import { cn } from "~/lib/utils";
 
 export function meta() {
-  return [{ title: "Billing & plan — Fastpace" }];
+  return [{ title: "Billing & plan — PaceSend" }];
 }
 
 interface VerifyBanner {
@@ -178,7 +178,7 @@ export default function BillingPage() {
         body: { planCode: plan.code },
       });
       if (res.free) {
-        toast.success("You're on the Starter plan now.");
+        toast.success("You're on the Free plan now.");
         await load("silent");
         void refresh();
         return;
@@ -203,12 +203,12 @@ export default function BillingPage() {
         method: "POST",
         body: { planCode: downgradeTarget.code },
       });
-      toast.success("You're on the Starter plan now.");
+      toast.success("You're on the Free plan now.");
       setDowngradeTarget(null);
       await load("silent");
       void refresh();
     } catch (err) {
-      toast.error(errorMessage(err, "Couldn't switch to the Starter plan."));
+      toast.error(errorMessage(err, "Couldn't switch to the Free plan."));
     } finally {
       setCheckingOut(null);
     }
@@ -282,8 +282,8 @@ export default function BillingPage() {
 
       {!billing.paystackConfigured && hasPaidPlans ? (
         <Alert tone="warn" title="Payments aren't switched on for this deployment yet" action={null}>
-          Card and bank transfer checkout needs <span className="font-mono text-[14px]">PAYSTACK_SECRET_KEY</span> on the API worker. You can still use the
-          free Starter plan and upgrade as soon as payments are enabled.
+          Card, mobile money and bank transfer checkout needs <span className="font-mono text-[14px]">PAYSTACK_SECRET_KEY</span> on the API worker. You can still use the
+          Free plan and upgrade as soon as payments are enabled.
         </Alert>
       ) : null}
 
@@ -308,7 +308,7 @@ export default function BillingPage() {
                 ) : null}
               </div>
               <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
-                {currentPlanRow?.description || "Your current Fastpace plan."}
+                {currentPlanRow?.description || "Your current PaceSend plan."}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14.5px] text-ink-mute">
                 <span className="font-semibold text-ink">
@@ -352,7 +352,7 @@ export default function BillingPage() {
             <Info className="mt-0.5 size-4 shrink-0" />
             <span>
               Renewal is canceled. You keep {plan.name} features until <span className="font-semibold">{formatDateShort(periodEnd)}</span>, then the workspace
-              moves to the free Starter plan. Your scheduled messages and history are kept.
+              moves to the Free plan. Your scheduled messages and history are kept.
             </span>
           </div>
         ) : null}
@@ -361,7 +361,7 @@ export default function BillingPage() {
             <Info className="mt-0.5 size-4 shrink-0 text-ink-mute" />
             <span>
               This plan was paid as a one-time period and doesn&apos;t renew automatically. It stays active until{" "}
-              <span className="font-semibold text-ink">{formatDateShort(periodEnd)}</span>; after that the workspace moves to the free Starter plan unless you
+              <span className="font-semibold text-ink">{formatDateShort(periodEnd)}</span>; after that the workspace moves to the Free plan unless you
               upgrade again.
             </span>
           </div>
@@ -369,18 +369,30 @@ export default function BillingPage() {
       </Card>
 
       {/* Usage */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <UsageCard
           title="Messages this month"
           used={billing.quota.messages.used}
           limit={billing.quota.messages.limit}
+          note={`Direct messages · resets ${formatDateShort(me.usage.periodEnd)}`}
+        />
+        <UsageCard
+          title="Status posts this month"
+          used={billing.quota.statusPosts.used}
+          limit={billing.quota.statusPosts.limit}
           note={`Resets ${formatDateShort(me.usage.periodEnd)}`}
         />
         <UsageCard
-          title="Queued right now"
+          title="Group posts this month"
+          used={billing.quota.groupPosts.used}
+          limit={billing.quota.groupPosts.limit}
+          note={`Resets ${formatDateShort(me.usage.periodEnd)}`}
+        />
+        <UsageCard
+          title="Scheduled right now"
           used={billing.quota.queued.used}
           limit={billing.quota.queued.limit}
-          note="Scheduled or waiting to send"
+          note="Direct messages waiting to send"
         />
         <UsageCard
           title="WhatsApp numbers"
@@ -474,7 +486,7 @@ export default function BillingPage() {
               <ShieldCheck className="size-3.5 text-brand-bright" /> Payments handled securely by Paystack
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <CreditCard className="size-3.5" /> Cards, bank transfer and USSD
+              <CreditCard className="size-3.5" /> Mobile money, card and bank transfer
             </span>
             <span className="inline-flex items-center gap-1.5">
               <RefreshCw className="size-3.5" /> Switch or cancel anytime
@@ -499,24 +511,31 @@ export default function BillingPage() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto border-t border-line-soft">
-            <table className="w-full min-w-[620px] text-left text-[15px]">
-              <thead>
-                <tr className="border-b border-line-soft bg-paper/60 text-[14px] font-medium text-ink-mute">
-                  <th className="px-5 py-2.5 font-semibold">Date</th>
-                  <th className="px-5 py-2.5 font-semibold">Plan</th>
-                  <th className="px-5 py-2.5 font-semibold">Reference</th>
-                  <th className="px-5 py-2.5 font-semibold">Status</th>
-                  <th className="px-5 py-2.5 text-right font-semibold">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line-soft">
-                {billing.payments.map((p) => (
-                  <PaymentTableRow key={p.id} payment={p} planName={planNames.get(p.planCode) || p.planCode} tz={tz} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <ul className="divide-y divide-line-soft border-t border-line-soft md:hidden">
+              {billing.payments.map((p) => (
+                <PaymentCard key={p.id} payment={p} planName={planNames.get(p.planCode) || p.planCode} tz={tz} />
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto border-t border-line-soft md:block">
+              <table className="w-full min-w-[620px] text-left text-[15px]">
+                <thead>
+                  <tr className="border-b border-line-soft bg-paper/60 text-[14px] font-medium text-ink-mute">
+                    <th className="px-5 py-2.5 font-semibold">Date</th>
+                    <th className="px-5 py-2.5 font-semibold">Plan</th>
+                    <th className="px-5 py-2.5 font-semibold">Reference</th>
+                    <th className="px-5 py-2.5 font-semibold">Status</th>
+                    <th className="px-5 py-2.5 text-right font-semibold">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line-soft">
+                  {billing.payments.map((p) => (
+                    <PaymentTableRow key={p.id} payment={p} planName={planNames.get(p.planCode) || p.planCode} tz={tz} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
 
@@ -527,7 +546,7 @@ export default function BillingPage() {
         title={`Switch to ${downgradeTarget?.name ?? "Starter"}?`}
         description={
           <>
-            You&apos;ll move to the free plan right away. Your limits drop to 1 WhatsApp number, 50 messages a month, 100 contacts and 25 queued messages, and any
+            You&apos;ll move to the free plan right away. Your limits drop to 1 WhatsApp number, 10 scheduled messages a month, 100 contacts and 10 scheduled messages, and any
             automatic renewal is canceled. Extra numbers or contacts aren&apos;t deleted — they&apos;re just over the limit until you upgrade again.
           </>
         }
@@ -545,7 +564,7 @@ export default function BillingPage() {
           <>
             Your {plan.name} plan stays active until{" "}
             <span className="font-semibold text-ink">{periodEnd ? formatDateShort(periodEnd) : "the end of the current period"}</span>. After that the workspace
-            moves to the free Starter plan. You can upgrade again anytime.
+            moves to the Free plan. You can upgrade again anytime.
           </>
         }
         confirmLabel="Cancel renewal"
@@ -565,7 +584,7 @@ function UsageCard({
 }: {
   title: string;
   used: number;
-  limit: number;
+  limit: number | null;
   note: string;
 }) {
   return (
@@ -573,7 +592,9 @@ function UsageCard({
       <div className="text-[14.5px] font-medium text-ink-soft">{title}</div>
       <div className="mt-3 flex items-baseline gap-1.5">
         <span className="font-display text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink tabular">{used.toLocaleString()}</span>
-        <span className="text-[15px] font-medium text-ink-mute tabular">/ {limit.toLocaleString()}</span>
+        <span className="text-[15px] font-medium text-ink-mute tabular">
+          {limit == null ? "Unlimited" : `/ ${limit.toLocaleString()}`}
+        </span>
       </div>
       <UsageMeter used={used} limit={limit} className="mt-3" showLabel={false} />
       <div className="mt-2 text-[13.5px] text-ink-mute">{note}</div>
@@ -607,5 +628,32 @@ function PaymentTableRow({ payment, planName, tz }: { payment: PaymentRow; planN
         {money(payment.amountMinor, payment.currency)}
       </td>
     </tr>
+  );
+}
+
+
+function PaymentCard({ payment, planName, tz }: { payment: PaymentRow; planName: string; tz: string }) {
+  const status = paymentStatus[payment.status] ?? { tone: "slate" as const, icon: CircleDashed, label: payment.status };
+  return (
+    <li className="px-4 py-4 sm:px-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[16px] font-semibold text-ink">{planName}</div>
+          <div className="mt-0.5 text-[14px] text-ink-mute tabular">{formatFullDateTime(payment.paidAt || payment.createdAt, tz)}</div>
+        </div>
+        <div className="shrink-0 text-right">
+          <div className="text-[16px] font-semibold text-ink tabular">{money(payment.amountMinor, payment.currency)}</div>
+          <div className="mt-1 flex justify-end">
+            <Status tone={status.tone} icon={status.icon}>
+              {status.label}
+            </Status>
+          </div>
+        </div>
+      </div>
+      <div className="mt-2 flex min-w-0 items-center gap-1.5 text-[13px] text-ink-mute">
+        <span className="shrink-0">Ref</span>
+        <span className="min-w-0 break-all font-mono text-[12.5px]">{payment.reference}</span>
+      </div>
+    </li>
   );
 }

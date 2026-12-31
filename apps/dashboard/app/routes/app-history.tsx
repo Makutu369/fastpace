@@ -37,7 +37,7 @@ import { DetailRow, LoadError, MediaKindIcon } from "~/components/app-bits";
 import { cn } from "~/lib/utils";
 
 export function meta() {
-  return [{ title: "History — Fastpace" }];
+  return [{ title: "History — PaceSend" }];
 }
 
 const STATUS_OPTIONS = [
@@ -370,7 +370,7 @@ export default function HistoryPage() {
                     <button
                       type="button"
                       onClick={() => setDetail(m)}
-                      className="flex w-full items-start gap-4 px-5 py-3.5 text-left transition hover:bg-paper/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/70"
+                      className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-paper/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/70 sm:gap-4 sm:px-5"
                     >
                       <span className="mt-1 shrink-0 text-ink-mute">
                         {inbound ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}
@@ -403,6 +403,18 @@ export default function HistoryPage() {
                         {m.error ? (
                           <p className="mt-1 text-[14px] font-medium text-danger">{m.error}</p>
                         ) : null}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 lg:hidden">
+                          <RowStatus m={m} />
+                          <span className="text-[13px] text-ink-mute tabular">·</span>
+                          <span className="text-[13.5px] font-medium text-ink-soft tabular">{formatTimeAgo(m.createdAt)}</span>
+                          <span className="text-[13px] text-ink-mute tabular">{formatTimeOnly(m.createdAt, tz)}</span>
+                          {!inbound ? (
+                            <>
+                              <span className="text-[13px] text-ink-mute tabular">·</span>
+                              <span className="truncate text-[13px] text-ink-mute">{m.accountLabel || "WhatsApp"}</span>
+                            </>
+                          ) : null}
+                        </div>
                       </div>
                       <div className="hidden w-[110px] shrink-0 lg:block">
                         <RowStatus m={m} />
@@ -530,7 +542,7 @@ function MessageDetailModal({
               onClick={onClose}
               className="font-semibold text-brand-bright hover:underline"
             >
-              View in queue
+              View message
             </Link>
           </div>
         ) : null}

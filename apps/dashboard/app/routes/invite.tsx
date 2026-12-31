@@ -30,7 +30,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export function meta() {
-  return [{ title: "Workspace invitation — Fastpace" }];
+  return [{ title: "Workspace invitation — PaceSend" }];
 }
 
 export default function InvitePage() {
@@ -75,7 +75,7 @@ export default function InvitePage() {
   return (
     <div className="flex min-h-screen flex-col bg-paper">
       <header className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-5 sm:px-8">
-        <Link to="/" aria-label="Fastpace home">
+        <Link to="/" aria-label="PaceSend home">
           <Logo />
         </Link>
         {signedIn ? (
@@ -93,14 +93,14 @@ export default function InvitePage() {
         )}
       </header>
 
-      <main className="flex flex-1 items-start justify-center px-5 pb-20 pt-8 sm:items-center sm:pt-0">
+      <main className="flex flex-1 items-start justify-center px-4 pb-16 pt-6 sm:items-center sm:px-5 sm:pb-20 sm:pt-0">
         <div className="w-full max-w-[480px]">
           {!signedIn ? (
-            <Card className="p-7 text-center sm:p-8">
+            <Card className="p-5 text-center sm:p-8">
               <Mail className="mx-auto size-7 text-ink-mute" />
               <p className="mt-4 text-[14.5px] font-medium text-ink-mute">Workspace invitation</p>
-              <h1 className="mt-2 font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.025em] text-ink">
-                You’ve been invited to a team on Fastpace.
+              <h1 className="mt-2 font-display text-[27px] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[34px]">
+                You’ve been invited to a team on PaceSend.
               </h1>
               <p className="mt-3 text-[16.5px] leading-relaxed text-ink-soft">
                 Log in or create an account with the email address the invitation was sent to, and you’ll be able to join the workspace
@@ -125,7 +125,7 @@ export default function InvitePage() {
               </Link>
             </Card>
           ) : (
-            <Card className="p-7 sm:p-8">
+            <Card className="p-5 sm:p-8">
               <div className="flex items-center gap-3">
                 <Mail className="size-6 shrink-0 text-ink-mute" />
                 <div>
@@ -142,7 +142,7 @@ export default function InvitePage() {
                 <Badge tone="brand" className="align-middle">
                   {details.invite.role}
                 </Badge>
-                . You’ll be able to see the queue, schedule messages and work with the team.
+                . You’ll be able to see your messages, schedule new ones and work with the team.
               </p>
 
               <div className="mt-5 rounded-xl border border-white/[0.05] bg-paper/60 px-4 py-3 text-[15px] text-ink-soft">
@@ -189,7 +189,7 @@ export default function InvitePage() {
                         </Button>
                       ) : (
                         <Link to="/app" className={buttonClasses({ variant: "primary", size: "lg", className: "w-full" })}>
-                          <CheckCircle2 className="size-4" /> Open Fastpace
+                          <CheckCircle2 className="size-4" /> Open PaceSend
                         </Link>
                       )}
                     </>

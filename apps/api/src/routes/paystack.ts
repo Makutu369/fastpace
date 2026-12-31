@@ -1,10 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import * as schema from "@fastpace/db/schema";
 import { createApp, type AppContext } from "../context";
 import { verifyPaystackSignature } from "../crypto";
 import { withDb } from "../context";
-import { activatePlan, findPaymentByReference, markPaymentFailed, paystackRequest } from "../services/billing";
+import { activatePlan, cancelPaystackSubscription, findPaymentByReference, markPaymentFailed, paystackRequest } from "../services/billing";
 import { getPlan } from "../services/usage";
+import { localizePlanForCountry } from "../services/pricing";
 import { renderPaymentReceiptEmail, sendEmail } from "../email";
 
 const app = createApp();
@@ -84,26 +85,60 @@ app.post("/webhook", async (c) => {
       let renew = false;
 
       if (!existing) {
-        const metaWorkspace = typeof metadata.workspaceId === "string" ? metadata.workspaceId : null;
-        const metaPlan = typeof metadata.planCode === "string" ? metadata.planCode : null;
-        if (!metaWorkspace || !metaPlan) {
-          console.warn("Paystack charge.success without matching payment or metadata", reference);
+        // Recurring subscription charges arrive with a fresh reference. Prefer
+        // the saved subscription (current plan), then fall back to metadata.
+        const subCode = String(data.subscription_code || data.subscription?.subscription_code || "");
+        const customerCode = String(data.customer?.customer_code || data.customer?.customerCode || "");
+        let subs: Array<typeof schema.subscriptions.$inferSelect> = [];
+        if (subCode) {
+          subs = await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.paystackSubscriptionCode, subCode)).limit(1);
+        }
+        if (!subs[0] && customerCode) {
+          subs = await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.paystackCustomerCode, customerCode)).limit(1);
+        }
+        if (subs[0] && subs[0].planCode !== "free") {
+          workspaceId = subs[0].workspaceId;
+          planCode = subs[0].planCode;
+        }
+        if (!workspaceId || !planCode) {
+          const metaWorkspace = typeof metadata.workspaceId === "string" ? metadata.workspaceId : null;
+          const metaPlan = typeof metadata.planCode === "string" ? metadata.planCode : null;
+          if (metaWorkspace && metaPlan) {
+            const ws = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, metaWorkspace)).limit(1);
+            const plan = await getPlan(db, metaPlan);
+            if (ws[0] && plan) {
+              workspaceId = metaWorkspace;
+              planCode = metaPlan;
+            }
+          }
+        }
+        if (!workspaceId || !planCode) {
+          console.warn("Paystack charge.success without matching payment, metadata or subscription", reference);
           return c.json({ ok: true, ignored: "unmatched_payment" });
         }
-        const ws = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, metaWorkspace)).limit(1);
-        const plan = await getPlan(db, metaPlan);
-        if (!ws[0] || !plan) return c.json({ ok: true, ignored: "unknown_workspace_or_plan" });
         renew = true;
-        workspaceId = metaWorkspace;
-        planCode = metaPlan;
+        const ws = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, workspaceId)).limit(1);
+        const basePlan = await getPlan(db, planCode);
+        if (!ws[0] || !basePlan) return c.json({ ok: true, ignored: "unknown_workspace_or_plan" });
+        const priced = await localizePlanForCountry(basePlan, ws[0].country);
+        const paidAmount = Number(data.amount ?? NaN);
+        const paidCurrency = String(data.currency || priced.currency).toUpperCase();
+        if (!Number.isFinite(paidAmount) || paidAmount !== priced.priceMinor || paidCurrency !== priced.currency.toUpperCase()) {
+          console.error("Paystack renewal amount mismatch", {
+            reference,
+            expected: { amount: priced.priceMinor, currency: priced.currency },
+            got: { amount: data.amount, currency: data.currency },
+          });
+          return c.json({ ok: true, ignored: "amount_mismatch" });
+        }
         await db
           .insert(schema.payments)
           .values({
-            workspaceId: metaWorkspace,
+            workspaceId,
             reference,
-            planCode: metaPlan,
-            amountMinor: Number(data.amount ?? plan.priceMinor),
-            currency: String(data.currency || plan.currency).toUpperCase(),
+            planCode,
+            amountMinor: paidAmount,
+            currency: paidCurrency,
             status: "pending",
             channel: data.channel ?? null,
           })
@@ -120,6 +155,24 @@ app.post("/webhook", async (c) => {
       if (Number(data.amount) !== payment.amountMinor) {
         console.error("Paystack webhook amount mismatch", { reference, expected: payment.amountMinor, got: data.amount });
         return c.json({ ok: true, ignored: "amount_mismatch" });
+      }
+
+      // A fresh checkout on a different paid plan replaces the previous
+      // subscription; cancel it so the customer isn't billed twice. Throwing
+      // here leaves the payment pending so Paystack retries the webhook.
+      if (!renew) {
+        const priorSubs = await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.workspaceId, workspaceId)).limit(1);
+        const prior = priorSubs[0];
+        if (
+          prior &&
+          prior.planCode !== "free" &&
+          prior.planCode !== planCode &&
+          !prior.cancelAtPeriodEnd &&
+          prior.paystackSubscriptionCode &&
+          prior.paystackEmailToken
+        ) {
+          await cancelPaystackSubscription(c.env, prior);
+        }
       }
 
       const activation = await activatePlan(db, {
@@ -139,6 +192,7 @@ app.post("/webhook", async (c) => {
           fees: data.fees,
         },
         paystackCustomerCode: data.customer?.customer_code ?? null,
+        paystackSubscriptionCode: data.subscription_code ?? data.subscription?.subscription_code ?? null,
         renew,
       });
       if (!activation.alreadyProcessed) {
@@ -185,20 +239,34 @@ app.post("/webhook", async (c) => {
     if (type === "subscription.create") {
       const code = String(data.subscription_code || "");
       const customerCode = String(data.customer?.customer_code || "");
-      if (code || customerCode) {
-        const rows = customerCode
-          ? await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.paystackCustomerCode, customerCode)).limit(1)
-          : [];
-        if (rows[0]) {
-          await db
-            .update(schema.subscriptions)
-            .set({
-              paystackSubscriptionCode: code || rows[0].paystackSubscriptionCode,
-              paystackEmailToken: data.email_token ?? rows[0].paystackEmailToken,
-              updatedAt: new Date(),
-            })
-            .where(eq(schema.subscriptions.id, rows[0].id));
+      const email = String(data.customer?.email || data.email || "").toLowerCase();
+      let rows: Array<typeof schema.subscriptions.$inferSelect> = [];
+      if (customerCode) {
+        rows = await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.paystackCustomerCode, customerCode)).limit(1);
+      }
+      if (!rows[0] && email) {
+        // The subscription webhook can arrive before we saved the customer
+        // code; fall back to the workspace owner's email.
+        const owners = await db
+          .select({ workspaceId: schema.workspaces.id })
+          .from(schema.user)
+          .innerJoin(schema.workspaces, eq(schema.workspaces.ownerId, schema.user.id))
+          .where(sql`lower(${schema.user.email}) = ${email}`)
+          .limit(1);
+        if (owners[0]) {
+          rows = await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.workspaceId, owners[0].workspaceId)).limit(1);
         }
+      }
+      if (rows[0] && rows[0].planCode !== "free") {
+        await db
+          .update(schema.subscriptions)
+          .set({
+            paystackSubscriptionCode: code || rows[0].paystackSubscriptionCode,
+            paystackEmailToken: data.email_token ?? rows[0].paystackEmailToken,
+            paystackCustomerCode: customerCode || rows[0].paystackCustomerCode,
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.subscriptions.id, rows[0].id));
       }
       return c.json({ ok: true });
     }

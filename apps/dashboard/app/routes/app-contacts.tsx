@@ -39,7 +39,7 @@ import { useToast } from "~/components/Toast";
 import { cn, formatNumber, initials } from "~/lib/utils";
 
 export function meta() {
-  return [{ title: "Contacts — Fastpace" }];
+  return [{ title: "Contacts — PaceSend" }];
 }
 
 type FilterKey = "all" | "subscribed" | "opted_out";
@@ -278,7 +278,7 @@ export default function ContactsPage() {
 
       {/* Directory switcher: Saved / WhatsApp contacts / Groups */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-0.5 rounded-full bg-white/[0.06] p-1" role="tablist" aria-label="Directory">
+        <div className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-white/[0.06] p-1" role="tablist" aria-label="Directory">
           {(
             [
               { id: "saved", label: "Saved contacts" },
@@ -293,7 +293,7 @@ export default function ContactsPage() {
               aria-selected={directoryTab === t.id}
               onClick={() => { setDirectorySearch(""); setDirectoryTab(t.id); }}
               className={cn(
-                "rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition",
+                "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition sm:px-3.5 sm:text-[13.5px]",
                 directoryTab === t.id
                   ? "bg-surface-raised text-white shadow-xs ring-1 ring-white/[0.08]"
                   : "text-ink-mute hover:text-ink-soft",
@@ -367,7 +367,7 @@ export default function ContactsPage() {
                   const subtitle = isLid ? "Private WhatsApp ID" : displayPhone(`+${rawPhone}`);
                   const sendTo = isLid ? wc.id : `+${rawPhone}`;
                   return (
-                    <div key={wc.id} className="flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-white/[0.02]">
+                    <div key={wc.id} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.02] sm:gap-3.5 sm:px-5">
                       <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-white">
                         {initials(label)}
                       </div>
@@ -400,7 +400,7 @@ export default function ContactsPage() {
           ) : (
             <div className="divide-y divide-line-soft">
               {waGroups.map((g) => (
-                <div key={g.id} className="flex items-center gap-3.5 px-5 py-3.5 transition hover:bg-white/[0.02]">
+                <div key={g.id} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.02] sm:gap-3.5 sm:px-5">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-white">
                     {initials(g.subject || "G")}
                   </div>
@@ -575,7 +575,7 @@ export default function ContactsPage() {
                     ) : null}
                   </div>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-[54px] sm:justify-end sm:pl-0">
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-0 min-[420px]:pl-[54px] sm:justify-end sm:pl-0">
                   <Link
                     to={`/app/schedule?contactId=${c.id}`}
                     aria-disabled={c.optedOut}

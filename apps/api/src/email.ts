@@ -17,14 +17,14 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function layout(title: string, bodyHtml: string, footer = "You received this email because you have a Fastpace account."): string {
+function layout(title: string, bodyHtml: string, footer = "You received this email because you have a PaceSend account."): string {
   return `<!doctype html>
 <html>
   <body style="margin:0;padding:0;background:#f6f5f1;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#16211c;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4e1d8;border-radius:16px;padding:32px;">
-          <tr><td style="font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#1f6f4f;padding-bottom:20px;">Fastpace</td></tr>
+          <tr><td style="font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#1f6f4f;padding-bottom:20px;">PaceSend</td></tr>
           <tr><td style="font-size:22px;font-weight:700;line-height:1.3;padding-bottom:12px;">${title}</td></tr>
           <tr><td style="font-size:15px;line-height:1.6;color:#39463f;">${bodyHtml}</td></tr>
           <tr><td style="padding-top:28px;font-size:12px;line-height:1.5;color:#7b857f;border-top:1px solid #eeebe3;margin-top:24px;">${footer}</td></tr>
@@ -40,19 +40,19 @@ function button(label: string, href: string): string {
 }
 
 export function renderVerificationEmail(url: string): { subject: string; html: string; text: string } {
-  const subject = "Confirm your email for Fastpace";
+  const subject = "Confirm your email for PaceSend";
   const html = layout(
     "Confirm your email",
-    `<p>Welcome to Fastpace. Tap the button below to confirm your email address and secure your account.</p>${button("Confirm email", url)}<p style="font-size:13px;color:#6b7670;">Or paste this link into your browser:<br /><span style="word-break:break-all;">${escapeHtml(url)}</span></p><p style="font-size:13px;color:#6b7670;">This link expires in 24 hours.</p>`,
+    `<p>Welcome to PaceSend. Tap the button below to confirm your email address and secure your account.</p>${button("Confirm email", url)}<p style="font-size:13px;color:#6b7670;">Or paste this link into your browser:<br /><span style="word-break:break-all;">${escapeHtml(url)}</span></p><p style="font-size:13px;color:#6b7670;">This link expires in 24 hours.</p>`,
   );
   return { subject, html, text: `Confirm your email: ${url}` };
 }
 
 export function renderResetPasswordEmail(url: string): { subject: string; html: string; text: string } {
-  const subject = "Reset your Fastpace password";
+  const subject = "Reset your PaceSend password";
   const html = layout(
     "Reset your password",
-    `<p>We received a request to reset the password for your Fastpace account. If this was you, choose a new password below.</p>${button("Choose a new password", url)}<p style="font-size:13px;color:#6b7670;">Or paste this link into your browser:<br /><span style="word-break:break-all;">${escapeHtml(url)}</span></p><p style="font-size:13px;color:#6b7670;">If you did not request this, you can safely ignore this email. Your password will not change.</p>`,
+    `<p>We received a request to reset the password for your PaceSend account. If this was you, choose a new password below.</p>${button("Choose a new password", url)}<p style="font-size:13px;color:#6b7670;">Or paste this link into your browser:<br /><span style="word-break:break-all;">${escapeHtml(url)}</span></p><p style="font-size:13px;color:#6b7670;">If you did not request this, you can safely ignore this email. Your password will not change.</p>`,
   );
   return { subject, html, text: `Reset your password: ${url}` };
 }
@@ -63,13 +63,13 @@ export function renderInviteEmail(input: {
   role: string;
   url: string;
 }): { subject: string; html: string; text: string } {
-  const subject = `${input.inviterName} invited you to ${input.workspaceName} on Fastpace`;
+  const subject = `${input.inviterName} invited you to ${input.workspaceName} on PaceSend`;
   const html = layout(
     "You have been invited",
-    `<p><strong>${escapeHtml(input.inviterName)}</strong> invited you to join <strong>${escapeHtml(input.workspaceName)}</strong> on Fastpace as ${escapeHtml(input.role)}.</p><p>Fastpace helps teams schedule WhatsApp messages from their own linked numbers.</p>${button("Accept invitation", input.url)}<p style="font-size:13px;color:#6b7670;">Or paste this link into your browser:<br /><span style="word-break:break-all;">${escapeHtml(input.url)}</span></p><p style="font-size:13px;color:#6b7670;">This invitation expires in 7 days.</p>`,
-    "You received this invitation because someone added this email address to a Fastpace workspace.",
+    `<p><strong>${escapeHtml(input.inviterName)}</strong> invited you to join <strong>${escapeHtml(input.workspaceName)}</strong> on PaceSend as ${escapeHtml(input.role)}.</p><p>PaceSend helps teams schedule WhatsApp messages from their own linked numbers.</p>${button("Accept invitation", input.url)}<p style="font-size:13px;color:#6b7670;">Or paste this link into your browser:<br /><span style="word-break:break-all;">${escapeHtml(input.url)}</span></p><p style="font-size:13px;color:#6b7670;">This invitation expires in 7 days.</p>`,
+    "You received this invitation because someone added this email address to a PaceSend workspace.",
   );
-  return { subject, html, text: `${input.inviterName} invited you to ${input.workspaceName} on Fastpace: ${input.url}` };
+  return { subject, html, text: `${input.inviterName} invited you to ${input.workspaceName} on PaceSend: ${input.url}` };
 }
 
 export function renderPaymentReceiptEmail(input: {
@@ -105,7 +105,7 @@ export async function sendEmail(env: Env, message: EmailMessage): Promise<{ sent
     );
     return { sent: false };
   }
-  const from = env.EMAIL_FROM || "Fastpace <notifications@fastpace.app>";
+  const from = env.EMAIL_FROM || "PaceSend <notifications@pacesend.app>";
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",

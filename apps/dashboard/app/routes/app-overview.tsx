@@ -51,7 +51,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export function meta() {
-  return [{ title: "Overview — Fastpace" }];
+  return [{ title: "Overview — PaceSend" }];
 }
 
 export default function OverviewPage() {
@@ -105,7 +105,7 @@ export default function OverviewPage() {
         title={`${greeting}, ${firstName}.`}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span>Here&apos;s what&apos;s happening with your WhatsApp queue today.</span>
+            <span>Here&apos;s what&apos;s happening with your WhatsApp messages today.</span>
             <Link
               to="/app/accounts"
               className="inline-flex items-center gap-1.5 rounded-full border border-line-soft bg-surface px-2.5 py-0.5 text-[12.5px] font-medium text-ink-soft transition hover:border-line hover:text-ink"
@@ -174,7 +174,7 @@ export default function OverviewPage() {
             </Link>
           }
         >
-          Scheduled messages wait safely in the queue and pause until you reconnect your phone.
+          Scheduled messages wait safely and pause until you reconnect your phone.
         </Alert>
       ) : null}
 
@@ -218,7 +218,7 @@ export default function OverviewPage() {
                   to="/app/queue"
                   className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-ink"
                 >
-                  View queue <ArrowRight className="size-3.5" />
+                  View messages <ArrowRight className="size-3.5" />
                 </Link>
               }
             />
@@ -227,7 +227,7 @@ export default function OverviewPage() {
                 className="border-t border-line-soft py-10"
                 icon={<CalendarClock className="size-5" />}
                 title="Nothing scheduled yet"
-                description="Write a reminder, receipt or follow-up now and Fastpace will send it at the right moment."
+                description="Write a reminder, receipt or follow-up now and PaceSend will send it at the right moment."
                 action={
                   <Link to="/app/schedule" className={buttonClasses({ variant: "primary", size: "sm" })}>
                     <Plus className="size-3.5" /> New message
@@ -769,7 +769,7 @@ const ONBOARDING_STEPS = [
   {
     n: "03",
     title: "Choose when it sends",
-    body: "Send right away or schedule it for later. Fastpace paces the queue and tracks delivery for you.",
+    body: "Send right away or schedule it for later. PaceSend paces the queue and tracks delivery for you.",
   },
 ];
 
@@ -785,7 +785,7 @@ function OnboardingCard() {
             Get your first message scheduled in about five minutes.
           </h2>
           <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-ink-soft">
-            Three quick steps and you&apos;re set. The Starter plan is free and includes 50 messages every month.
+            Three quick steps and you&apos;re set. The Free plan is free and includes 50 messages every month.
           </p>
         </div>
         <Link to="/app/accounts" className={buttonClasses({ variant: "primary", className: "shrink-0" })}>

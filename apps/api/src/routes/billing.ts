@@ -7,7 +7,7 @@ import { randomToken } from "../crypto";
 import { logAudit } from "../services/audit";
 import { getPlan, getWorkspacePlan, getWorkspaceUsage } from "../services/usage";
 import { localizePlanForCountry, localizePlansForCountry } from "../services/pricing";
-import { activatePlan, findPaymentByReference, markPaymentFailed, paystackRequest, setFreePlan } from "../services/billing";
+import { activatePlan, cancelPaystackSubscription, findPaymentByReference, markPaymentFailed, paystackRequest, setFreePlan } from "../services/billing";
 
 const app = createApp();
 app.use("*", requireAuth, requireWorkspace);
@@ -43,10 +43,8 @@ export async function billingSummary(c: AppContext) {
     .from(schema.plans)
     .where(and(eq(schema.plans.isActive, true), eq(schema.plans.isPublic, true)))
     .orderBy(schema.plans.sortOrder);
-  const [pricedPlan, pricedPlans] = await Promise.all([
-    localizePlanForCountry(plan, workspace.country),
-    localizePlansForCountry(allPlans, workspace.country),
-  ]);
+  const pricedPlans = await localizePlansForCountry(allPlans, workspace.country);
+  const pricedPlan = pricedPlans.find((p) => p.code === plan.code) ?? plan;
   const limits: PlanLimits = plan.limits;
   return c.json({
     plan: {
@@ -71,9 +69,20 @@ export async function billingSummary(c: AppContext) {
     usage,
     quota: {
       messages: { used: usage.messagesSent, limit: limits.maxMessagesPerMonth },
+      statusPosts: {
+        used: usage.statusPostsThisMonth,
+        limit: limits.maxStatusPostsPerMonth ?? null,
+      },
+      groupPosts: {
+        used: usage.groupPostsThisMonth,
+        limit: limits.maxGroupPostsPerMonth ?? null,
+      },
       accounts: { used: usage.accounts, limit: limits.maxAccounts },
       contacts: { used: usage.contacts, limit: limits.maxContacts },
-      queued: { used: usage.pendingScheduled, limit: limits.maxPendingScheduled ?? 25 },
+      queued: {
+        used: usage.pendingScheduled,
+        limit: limits.maxPendingScheduled === undefined ? 25 : limits.maxPendingScheduled,
+      },
     },
     payments,
     plans: pricedPlans.map((p) => ({
@@ -105,14 +114,12 @@ app.post("/billing/checkout", async (c) => {
   if (plan.priceMinor === 0) {
     const subs = await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.workspaceId, workspace.id)).limit(1);
     const sub = subs[0];
-    if (sub?.paystackSubscriptionCode && sub.paystackEmailToken) {
+    if (sub?.paystackSubscriptionCode && sub.paystackEmailToken && !sub.cancelAtPeriodEnd) {
       try {
-        await paystackRequest(c.env, "/subscription/disable", {
-          method: "POST",
-          body: { code: sub.paystackSubscriptionCode, token: sub.paystackEmailToken },
-        });
+        await cancelPaystackSubscription(c.env, sub);
       } catch (err) {
         console.warn("Could not disable Paystack subscription while downgrading", err);
+        throw new ApiError(502, "paystack_error", "Could not cancel your Paystack renewal right now. Please try again.");
       }
     }
     await setFreePlan(db, workspace.id);
@@ -141,6 +148,12 @@ app.post("/billing/checkout", async (c) => {
   });
 
   try {
+    // Paystack subscription checkout requires the Card channel, which many
+    // Ghanaian accounts don't have enabled yet. Use one-time checkout by
+    // default so mobile money / bank transfer work; set PAYSTACK_SUBSCRIPTIONS
+    // to "true" after enabling Card to turn on auto-renewing subscriptions.
+    const subscriptionsEnabled = (c.env.PAYSTACK_SUBSCRIPTIONS || "").toLowerCase() === "true";
+    const planParam = subscriptionsEnabled ? await ensurePaystackPlanCode(c, basePlan, plan) : {};
     const init = await paystackRequest(c.env, "/transaction/initialize", {
       method: "POST",
       body: {
@@ -150,7 +163,7 @@ app.post("/billing/checkout", async (c) => {
         reference,
         callback_url: callbackUrl,
         metadata: { workspaceId: workspace.id, planCode: plan.code, workspaceName: workspace.name },
-        ...(plan.currency === basePlan.currency ? await paystackPlanCodeFor(db, plan.code) : {}),
+        ...planParam,
       },
     });
     await db.update(schema.payments).set({ raw: { init: init.data } }).where(eq(schema.payments.reference, reference));
@@ -174,10 +187,70 @@ app.post("/billing/checkout", async (c) => {
   }
 });
 
-async function paystackPlanCodeFor(db: AppContext["var"]["db"], planCode: string): Promise<{ plan?: string }> {
-  const rows = await db.select({ code: schema.plans.paystackPlanCode }).from(schema.plans).where(eq(schema.plans.code, planCode)).limit(1);
-  const code = rows[0]?.code;
-  return code ? { plan: code } : {};
+interface CheckoutPlan {
+  code: string;
+  name: string;
+  priceMinor: number;
+  currency: string;
+  interval: string;
+}
+
+interface PaystackPlan {
+  plan_code: string;
+  name: string;
+  amount: number;
+  interval: string;
+  currency: string;
+}
+
+/**
+ * Finds (or creates) the matching Paystack plan so checkout turns into an
+ * auto-renewing subscription. Falls back to a one-time payment if Paystack
+ * rejects plan provisioning (e.g. currency not enabled on the account).
+ */
+async function ensurePaystackPlanCode(
+  c: AppContext,
+  basePlan: CheckoutPlan,
+  plan: CheckoutPlan,
+): Promise<{ plan?: string }> {
+  const db = c.var.db;
+  const sameCurrency = plan.currency.toUpperCase() === basePlan.currency.toUpperCase();
+  if (sameCurrency) {
+    const rows = await db.select({ code: schema.plans.paystackPlanCode }).from(schema.plans).where(eq(schema.plans.code, basePlan.code)).limit(1);
+    if (rows[0]?.code) return { plan: rows[0].code };
+  }
+  const planName = `PaceSend ${basePlan.name} (${plan.currency.toUpperCase()})`;
+  try {
+    const list = await paystackRequest<PaystackPlan[]>(c.env, "/plan");
+    const matching = (list.data ?? []).find(
+      (p) =>
+        p.name === planName &&
+        Number(p.amount) === plan.priceMinor &&
+        String(p.currency ?? "").toUpperCase() === plan.currency.toUpperCase() &&
+        p.interval === plan.interval,
+    );
+    let code = matching?.plan_code;
+    if (!code) {
+      const created = await paystackRequest<{ plan_code?: string }>(c.env, "/plan", {
+        method: "POST",
+        body: {
+          name: planName,
+          amount: plan.priceMinor,
+          interval: plan.interval,
+          currency: plan.currency.toUpperCase(),
+        },
+      });
+      code = created.data?.plan_code;
+    }
+    if (!code) return {};
+    if (sameCurrency) {
+      await db.update(schema.plans).set({ paystackPlanCode: code }).where(eq(schema.plans.code, basePlan.code));
+    }
+    return { plan: code };
+  } catch (err) {
+    console.warn("Could not set up recurring Paystack plan; using one-time checkout", err);
+    return {};
+  }
 }
 
 /** Server-side verification of a Paystack transaction after redirect. */
@@ -196,6 +269,23 @@ export async function verifyPaystackReference(c: AppContext, reference: string) 
     if (Number(d.amount) !== payment.amountMinor) {
       console.error("Paystack amount mismatch", { reference, expected: payment.amountMinor, got: d.amount });
       throw badRequest("The payment amount did not match the plan price. Contact support with your reference.", "amount_mismatch");
+    }
+    const priorSubs = await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.workspaceId, workspace.id)).limit(1);
+    const prior = priorSubs[0];
+    if (
+      prior &&
+      prior.planCode !== "free" &&
+      prior.planCode !== payment.planCode &&
+      !prior.cancelAtPeriodEnd &&
+      prior.paystackSubscriptionCode &&
+      prior.paystackEmailToken
+    ) {
+      try {
+        await cancelPaystackSubscription(c.env, prior);
+      } catch (err) {
+        console.warn("Could not stop previous Paystack subscription during plan change", err);
+        throw new ApiError(502, "paystack_error", "Your payment succeeded, but we couldn't stop your previous plan's renewal. Please try again in a moment.");
+      }
     }
     const activation = await activatePlan(db, {
       workspaceId: workspace.id,

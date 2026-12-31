@@ -46,7 +46,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export function meta() {
-  return [{ title: "WhatsApp numbers — Fastpace" }];
+  return [{ title: "WhatsApp numbers — PaceSend" }];
 }
 
 export default function AccountsPage() {
@@ -349,7 +349,7 @@ function AddAccountModal({
       }
     >
       <form id="add-account-form" onSubmit={onSubmit} className="space-y-4" noValidate>
-        <Field label="Number name" htmlFor="account-label" required hint="Only you see this name. It appears on your queue and receipts.">
+        <Field label="Number name" htmlFor="account-label" required hint="Only you see this name. It appears on your messages and receipts.">
           <Input
             id="account-label"
             placeholder="e.g. Sales line, Shop WhatsApp, Bookings"

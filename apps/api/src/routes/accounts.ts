@@ -46,6 +46,24 @@ async function loadAccount(c: AppContext, id: string) {
   return rows[0];
 }
 
+async function assertStatusQuota(c: AppContext) {
+  const db = c.var.db;
+  const plan = await getWorkspacePlan(db, c.var.workspace);
+  const usage = await getWorkspaceUsage(db, c.var.workspace);
+  const limit = plan.limits.maxStatusPostsPerMonth;
+  if (limit == null) return;
+  if (limit === 0) {
+    throw new ApiError(403, "plan_limit_status", `Your ${plan.name} plan doesn't include Status posts. Upgrade to post Status updates.`);
+  }
+  if (usage.statusPostsThisMonth >= limit) {
+    throw new ApiError(
+      403,
+      "plan_limit_status",
+      `You've reached the ${limit} Status posts included in your ${plan.name} plan this month. Upgrade to post more.`,
+    );
+  }
+}
+
 function webhookUrl(c: AppContext): string | undefined {
   const base = c.env.API_PUBLIC_URL?.replace(/\/$/, "");
   return base ? `${base}/internal/gateway/events` : undefined;
@@ -652,6 +670,7 @@ app.post("/:id/status", async (c) => {
   if (account.archivedAt) throw badRequest("This number has been archived", "account_archived");
   if (account.status === "paused") throw conflict("Resume sending before posting a Status.", "account_paused");
   const input = await parseStatusInput(c);
+  await assertStatusQuota(c);
   const now = new Date();
   const mediaKey = await uploadStatusMedia(c, input);
 
@@ -738,6 +757,7 @@ app.post("/:id/status/schedule", async (c) => {
   const account = await loadAccount(c, c.req.param("id"));
   if (account.archivedAt) throw badRequest("This number has been archived", "account_archived");
   const input = await parseStatusInput(c);
+  await assertStatusQuota(c);
   const now = new Date();
   const scheduledAt = parseStatusScheduledFor(input.scheduledFor, now);
 

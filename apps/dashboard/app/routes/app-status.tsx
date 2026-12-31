@@ -34,6 +34,7 @@ import {
 import { cn, formatBytes } from "~/lib/utils";
 import type { Account, StatusesResponse, StatusItem, StatusMeta } from "~/lib/types";
 import {
+  Alert,
   Button,
   Card,
   EmptyState,
@@ -51,7 +52,7 @@ import { DEFAULT_REPEAT, RepeatPicker, computeRepeatDates, type RepeatSettings }
 import { useToast } from "~/components/Toast";
 
 export function meta() {
-  return [{ title: "WhatsApp Status — Fastpace" }];
+  return [{ title: "WhatsApp Status — PaceSend" }];
 }
 
 const BG_COLORS = [
@@ -603,7 +604,7 @@ export default function StatusPage() {
           <EmptyState
             icon={<Smartphone className="size-5" />}
             title="Connect a WhatsApp number first"
-            description="Link your WhatsApp number to post status updates directly from Fastpace."
+            description="Link your WhatsApp number to post status updates directly from PaceSend."
             action={
               <Link to="/app/accounts" className={buttonClasses({ variant: "primary" })}>
                 Connect number
@@ -619,6 +620,9 @@ export default function StatusPage() {
   const selectedAccountName = selectedAccount?.label || "My Status";
   const audienceCount = parseCustomNumbers(customNumbers).length;
   const previewWhen = scheduled && scheduledFor ? formatScheduleTime(scheduledFor, tz) : "Just now";
+  const statusLimit = me.plan.limits.maxStatusPostsPerMonth;
+  const statusUsed = me.usage.statusPostsThisMonth;
+  const statusAtLimit = statusLimit != null && statusUsed >= statusLimit;
 
   return (
     <div className="space-y-10">
@@ -626,6 +630,22 @@ export default function StatusPage() {
         title="WhatsApp Status"
         description="Share a text, photo, or video update to your WhatsApp Status. Statuses disappear after 24 hours."
       />
+
+      {statusAtLimit ? (
+        <Alert
+          tone="warn"
+          title={statusLimit === 0 ? "Status posts aren't included in your plan" : "You've reached this month's Status post limit"}
+          action={
+            <Link to="/app/billing" className={buttonClasses({ variant: "secondary", size: "sm" })}>
+              View plans
+            </Link>
+          }
+        >
+          {statusLimit === 0
+            ? `Your ${me.plan.name} plan doesn't include Status posts. Upgrade to post Status updates.`
+            : `Your ${me.plan.name} plan includes ${statusLimit?.toLocaleString()} Status posts a month, and you've used ${statusUsed.toLocaleString()}. Upgrade or wait until next month.`}
+        </Alert>
+      ) : null}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_336px]">
         <div ref={composerRef}>
@@ -1192,8 +1212,8 @@ export default function StatusPage() {
           </div>
         </div>
 
-        <div className="no-scrollbar max-w-full overflow-x-auto pb-1">
-          <div className="inline-flex min-w-max items-center gap-1 rounded-full border border-line-soft bg-white/[0.04] p-1" role="tablist" aria-label="Status history filter">
+        <div className="max-w-full">
+          <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-2xl border border-line-soft bg-white/[0.04] p-1 sm:rounded-full" role="tablist" aria-label="Status history filter">
             {HISTORY_TABS.map((tab) => {
               const active = historyFilter === tab.id;
               const count = historyCounts?.[tab.countKey];

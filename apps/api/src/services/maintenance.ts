@@ -3,6 +3,7 @@ import type { Database } from "@fastpace/db";
 import { createGatewayClient, neonMedia } from "@fastpace/shared";
 import type { Env } from "../env";
 import { openDb } from "../db";
+import { expireDueSubscriptions } from "./billing";
 
 async function rows<T>(db: Pick<Database, "execute">, query: SQL): Promise<T[]> {
   const result = await db.execute(query) as { rows?: T[] } | T[];
@@ -126,6 +127,7 @@ export async function maintenance(env: Env, time: number) {
   const { db, close } = openDb(env);
   try {
     const tasks: Array<[string, () => Promise<unknown>]> = [
+      ["billing", () => expireDueSubscriptions(db, new Date(time))],
       ["deliveries", () => monitorDeliveries(db)],
       ["webhooks", async () => {
         let stalled;

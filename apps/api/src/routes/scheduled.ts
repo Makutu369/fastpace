@@ -22,7 +22,7 @@ import {
 } from "../context";
 import { ApiError, badRequest, conflict, notFound } from "../errors";
 import { logAudit } from "../services/audit";
-import { getMonthlySentCount, getWorkspacePlan, getWorkspaceUsage } from "../services/usage";
+import { getWorkspacePlan, getWorkspaceUsage } from "../services/usage";
 
 const app = createApp();
 app.use("*", requireAuth, requireWorkspace);
@@ -195,8 +195,9 @@ app.post("/", async (c) => {
   }
 
   const rawTo = parsed.to.trim();
+  const isGroup = rawTo.endsWith("@g.us");
   let phone: string;
-  if (rawTo.endsWith("@g.us")) {
+  if (isGroup) {
     phone = rawTo;
   } else {
     try {
@@ -230,58 +231,77 @@ app.post("/", async (c) => {
   if (!account) throw notFound("WhatsApp number not found", "account_not_found");
   if (account.archivedAt) throw conflict("That WhatsApp number has been removed. Choose another.", "account_archived");
 
-  // Contact lookup / auto-add.
-  const contactRows = await db
-    .select()
-    .from(schema.contacts)
-    .where(and(eq(schema.contacts.workspaceId, workspace.id), eq(schema.contacts.phone, phone)))
-    .limit(1);
-  let contact = contactRows[0] ?? null;
-  if (contact?.optedOut) {
-    throw conflict(
-      "This contact has opted out of WhatsApp messages. Remove the opt-out first if they asked to receive messages again.",
-      "recipient_opted_out",
-    );
-  }
-
   const plan = await getWorkspacePlan(db, workspace);
   const usage = await getWorkspaceUsage(db, workspace, now);
-  if (usage.pendingScheduled >= (plan.limits.maxPendingScheduled ?? 25)) {
-    throw new ApiError(
-      403,
-      "plan_limit_queue",
-      `Your ${plan.name} plan allows up to ${plan.limits.maxPendingScheduled ?? 25} queued messages. Wait for some to send or upgrade your plan.`,
-    );
-  }
-  if (usage.messagesSent + usage.pendingScheduled >= plan.limits.maxMessagesPerMonth) {
-    throw new ApiError(
-      403,
-      "plan_limit_messages",
-      `You've reached the ${plan.limits.maxMessagesPerMonth} messages included in your ${plan.name} plan this month. Upgrade to send more.`,
-    );
+
+  if (isGroup) {
+    const groupLimit = plan.limits.maxGroupPostsPerMonth;
+    if (groupLimit === 0) {
+      throw new ApiError(403, "plan_limit_groups", `Your ${plan.name} plan doesn't include group posts. Upgrade to post in groups.`);
+    }
+    if (groupLimit != null && usage.groupPostsThisMonth >= groupLimit) {
+      throw new ApiError(
+        403,
+        "plan_limit_groups",
+        `You've reached the ${groupLimit} group posts included in your ${plan.name} plan this month. Upgrade to post more.`,
+      );
+    }
+  } else {
+    const pendingLimit = plan.limits.maxPendingScheduled;
+    if (pendingLimit != null && usage.pendingScheduled >= pendingLimit) {
+      throw new ApiError(
+        403,
+        "plan_limit_queue",
+        `Your ${plan.name} plan allows up to ${pendingLimit} queued messages. Wait for some to send or upgrade your plan.`,
+      );
+    }
+    const messageLimit = plan.limits.maxMessagesPerMonth;
+    if (messageLimit != null && usage.messagesSent + usage.pendingScheduled >= messageLimit) {
+      throw new ApiError(
+        403,
+        "plan_limit_messages",
+        `You've reached the ${messageLimit} messages included in your ${plan.name} plan this month. Upgrade to send more.`,
+      );
+    }
   }
 
-  if (!contact && usage.contacts < plan.limits.maxContacts) {
-    const [created] = await db
-      .insert(schema.contacts)
-      .values({
-        workspaceId: workspace.id,
-        phone,
-        consentSource: "Added automatically when scheduling a message",
-      })
-      .onConflictDoNothing()
-      .returning();
-    if (created) {
-      contact = created;
-    } else {
-      const again = await db
-        .select()
-        .from(schema.contacts)
-        .where(and(eq(schema.contacts.workspaceId, workspace.id), eq(schema.contacts.phone, phone)))
-        .limit(1);
-      contact = again[0] ?? null;
-      if (contact?.optedOut) {
-        throw conflict("This contact has opted out of WhatsApp messages.", "recipient_opted_out");
+  // Contact lookup / auto-add (group chats don't create contacts).
+  let contact: typeof schema.contacts.$inferSelect | null = null;
+  if (!isGroup) {
+    const contactRows = await db
+      .select()
+      .from(schema.contacts)
+      .where(and(eq(schema.contacts.workspaceId, workspace.id), eq(schema.contacts.phone, phone)))
+      .limit(1);
+    contact = contactRows[0] ?? null;
+    if (contact?.optedOut) {
+      throw conflict(
+        "This contact has opted out of WhatsApp messages. Remove the opt-out first if they asked to receive messages again.",
+        "recipient_opted_out",
+      );
+    }
+    if (!contact && usage.contacts < plan.limits.maxContacts) {
+      const [created] = await db
+        .insert(schema.contacts)
+        .values({
+          workspaceId: workspace.id,
+          phone,
+          consentSource: "Added automatically when scheduling a message",
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (created) {
+        contact = created;
+      } else {
+        const again = await db
+          .select()
+          .from(schema.contacts)
+          .where(and(eq(schema.contacts.workspaceId, workspace.id), eq(schema.contacts.phone, phone)))
+          .limit(1);
+        contact = again[0] ?? null;
+        if (contact?.optedOut) {
+          throw conflict("This contact has opted out of WhatsApp messages.", "recipient_opted_out");
+        }
       }
     }
   }
@@ -454,7 +474,9 @@ app.post("/:id/retry", async (c) => {
   if (!account || account.status !== "connected" || account.archivedAt) {
     throw conflict("Reconnect your WhatsApp number before retrying.", "account_not_connected");
   }
-  if (scheduled.toPhone) {
+  const isStatus = !scheduled.toPhone;
+  const isGroup = !!scheduled.toPhone && scheduled.toPhone.endsWith("@g.us");
+  if (scheduled.toPhone && !isGroup) {
     const contactRows = await db
       .select({ optedOut: schema.contacts.optedOut })
       .from(schema.contacts)
@@ -465,9 +487,26 @@ app.post("/:id/retry", async (c) => {
     }
   }
   const plan = await getWorkspacePlan(db, c.var.workspace);
-  const sent = await getMonthlySentCount(db, c.var.workspace, now);
-  if (sent >= plan.limits.maxMessagesPerMonth) {
-    throw new ApiError(403, "plan_limit_messages", `You've reached the ${plan.limits.maxMessagesPerMonth} messages included in your ${plan.name} plan this month. Upgrade to send more.`);
+  const usage = await getWorkspaceUsage(db, c.var.workspace, now);
+  if (isStatus) {
+    const limit = plan.limits.maxStatusPostsPerMonth;
+    if (limit != null && usage.statusPostsThisMonth >= limit) {
+      throw new ApiError(403, "plan_limit_status", limit === 0
+        ? `Your ${plan.name} plan doesn't include Status posts. Upgrade to post Status updates.`
+        : `You've reached the ${limit} Status posts included in your ${plan.name} plan this month. Upgrade to post more.`);
+    }
+  } else if (isGroup) {
+    const limit = plan.limits.maxGroupPostsPerMonth;
+    if (limit != null && usage.groupPostsThisMonth >= limit) {
+      throw new ApiError(403, "plan_limit_groups", limit === 0
+        ? `Your ${plan.name} plan doesn't include group posts. Upgrade to post in groups.`
+        : `You've reached the ${limit} group posts included in your ${plan.name} plan this month. Upgrade to post more.`);
+    }
+  } else {
+    const limit = plan.limits.maxMessagesPerMonth;
+    if (limit != null && usage.messagesSent >= limit) {
+      throw new ApiError(403, "plan_limit_messages", `You've reached the ${limit} messages included in your ${plan.name} plan this month. Upgrade to send more.`);
+    }
   }
 
   await db.transaction(async (tx) => {

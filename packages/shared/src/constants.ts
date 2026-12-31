@@ -1,4 +1,4 @@
-export const APP_NAME = "Fastpace";
+export const APP_NAME = "PaceSend";
 
 export const MEDIA_LIMITS: Record<string, number> = {
   image: 5 * 1024 * 1024,
@@ -107,9 +107,15 @@ export type WorkspaceRole = "owner" | "admin" | "member";
 
 export interface PlanLimits {
   maxAccounts: number;
-  maxMessagesPerMonth: number;
+  /** null means unlimited. */
+  maxMessagesPerMonth: number | null;
   maxContacts: number;
-  maxPendingScheduled?: number;
+  /** null means unlimited. */
+  maxPendingScheduled?: number | null;
+  /** Monthly Status posts. 0 means not included, null means unlimited. */
+  maxStatusPostsPerMonth?: number | null;
+  /** Monthly group posts. 0 means not included, null means unlimited. */
+  maxGroupPostsPerMonth?: number | null;
 }
 
 export const PERMANENT_SEND_ERROR_CODES = new Set([

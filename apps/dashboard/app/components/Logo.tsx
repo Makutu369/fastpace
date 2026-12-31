@@ -40,7 +40,7 @@ export function Logo({
       <LogoMark tone={tone} />
       {showWord ? (
         <span className="font-display text-[22px] font-extrabold leading-none tracking-[-0.04em] text-white">
-          fastpace
+          pacesend
         </span>
       ) : null}
     </span>

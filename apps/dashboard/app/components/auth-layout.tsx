@@ -19,31 +19,32 @@ export function AuthLayout({
   side?: "default" | "plain";
 }) {
   return (
-    <div className="flex min-h-screen bg-paper text-white">
+    <div className="flex min-h-dvh bg-paper text-white">
       {/* Form side */}
-      <div className="flex w-full flex-col px-5 py-6 sm:px-10 lg:w-[54%] lg:px-16">
-        <div className="flex items-center justify-between">
+      <div className="flex w-full flex-col px-4 py-5 sm:px-10 sm:py-6 lg:w-[54%] lg:px-16">
+        <div className="flex items-center justify-between gap-2">
           <Link
             to="/"
-            aria-label="Fastpace home"
+            aria-label="PaceSend home"
             className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70"
           >
             <Logo />
           </Link>
-          <Link to="/" className="rounded-full px-3.5 py-1.5 text-[15px] font-medium text-ink-mute transition hover:bg-white/[0.06] hover:text-white">
-            ← Back to website
+          <Link to="/" className="rounded-full px-2.5 py-1.5 text-[14px] font-medium text-ink-mute transition hover:bg-white/[0.06] hover:text-white sm:px-3.5 sm:text-[15px]">
+            ← <span className="sm:hidden">Back</span>
+            <span className="hidden sm:inline">Back to website</span>
           </Link>
         </div>
-        <div className="flex flex-1 items-center justify-center py-10">
+        <div className="flex flex-1 items-center justify-center py-8 sm:py-10">
           <div className="w-full max-w-[440px]">
-            <h1 className="font-display text-[38px] font-extrabold leading-[1.06] tracking-[-0.035em] text-white">{title}</h1>
+            <h1 className="font-display text-[31px] font-extrabold leading-[1.08] tracking-[-0.035em] text-white sm:text-[38px]">{title}</h1>
             {subtitle ? <p className="mt-2.5 text-[16.5px] leading-relaxed text-ink-soft">{subtitle}</p> : null}
             <div className="mt-8">{children}</div>
             {footer ? <div className="mt-7 text-center text-[15.5px] text-ink-soft">{footer}</div> : null}
           </div>
         </div>
         <p className="text-center text-[14px] text-ink-mute lg:text-left">
-          © {new Date().getFullYear()} Fastpace · Made for WhatsApp-first businesses
+          © {new Date().getFullYear()} PaceSend · Made for WhatsApp-first businesses
         </p>
       </div>
 
@@ -61,7 +62,7 @@ export function AuthLayout({
               Write it now. Send it when the time is right.
             </h2>
             <p className="mt-4 max-w-sm text-[17.5px] leading-relaxed text-white/80">
-              Fastpace keeps your WhatsApp messages, reminders and receipts moving on time — without you pinned to your phone.
+              PaceSend keeps your WhatsApp messages, reminders and receipts moving on time — without you pinned to your phone.
             </p>
             <ul className="mt-8 space-y-3 text-[16.5px] text-white/90">
               {[
@@ -82,7 +83,7 @@ export function AuthLayout({
 
         <div className="relative rounded-2xl border border-white/[0.06] bg-[#120d21]/75 p-4.5 backdrop-blur-md shadow-[0_20px_50px_rgba(10,0,40,0.45)]">
           <div className="flex items-center justify-between text-[13px] text-white/65">
-            <span className="font-medium">Queue · Today</span>
+            <span className="font-medium">Messages · Today</span>
             <span className="inline-flex items-center gap-1.5 font-medium text-white/85">
               <CircleCheck className="size-3.5 text-lime" strokeWidth={2.2} /> Number connected
             </span>

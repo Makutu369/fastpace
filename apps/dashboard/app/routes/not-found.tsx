@@ -3,20 +3,20 @@ import { Logo } from "~/components/Logo";
 import { buttonClasses } from "~/components/ui";
 
 export function meta() {
-  return [{ title: "Page not found — Fastpace" }];
+  return [{ title: "Page not found — PaceSend" }];
 }
 
 export default function NotFoundPage() {
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-paper px-6 py-16">
+    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-paper px-5 py-12 sm:px-6 sm:py-16">
       <div className="relative w-full max-w-md text-center">
-        <Link to="/" className="inline-flex justify-center" aria-label="Fastpace home">
+        <Link to="/" className="inline-flex justify-center" aria-label="PaceSend home">
           <Logo />
         </Link>
-        <p className="mt-10 font-display text-[108px] font-extrabold leading-none tracking-[-0.05em] text-brand-bright">
+        <p className="mt-8 font-display text-[84px] font-extrabold leading-none tracking-[-0.05em] text-brand-bright sm:mt-10 sm:text-[108px]">
           404
         </p>
-        <h1 className="-mt-2 font-display text-[36px] font-bold tracking-[-0.03em] text-white">
+        <h1 className="-mt-2 font-display text-[29px] font-bold tracking-[-0.03em] text-white sm:text-[36px]">
           This page took the day off.
         </h1>
         <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">

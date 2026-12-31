@@ -134,7 +134,7 @@ async function fetchApi(request: Request, rel: string, init: RequestInit): Promi
     throw new ServerApiError(
       0,
       "network_error",
-      "Can't reach Fastpace right now.",
+      "Can't reach PaceSend right now.",
       err instanceof Error ? err.message : String(err),
     );
   }
@@ -152,7 +152,7 @@ async function fetchApi(request: Request, rel: string, init: RequestInit): Promi
 }
 
 /**
- * Calls the Fastpace API from a server loader/action.
+ * Calls the PaceSend API from a server loader/action.
  *
  * - In development this goes over HTTP to API_ORIGIN (default :8787).
  * - In Cloudflare Workers it uses the `API` service binding supplied by the

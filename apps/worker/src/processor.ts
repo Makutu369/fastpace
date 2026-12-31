@@ -573,6 +573,7 @@ async function processJob(
   };
 
   const isStatus = !ctx.to_phone;
+  const isGroup = !!ctx.to_phone && ctx.to_phone.endsWith("@g.us");
   const idempotencyKey = job.id;
 
   // Respect opt-outs at send time as well (the contact may have opted out after scheduling).
@@ -661,7 +662,11 @@ async function processJob(
           now,
         });
       }
-      await incrementUsage(tx, ctx.workspace_id, ctx.workspace_timezone, now);
+      // Status and group posts have their own monthly limits; only direct
+      // messages consume the regular message allowance.
+      if (!isStatus && !isGroup) {
+        await incrementUsage(tx, ctx.workspace_id, ctx.workspace_timezone, now);
+      }
       await tx.insert(schema.auditLog).values({
         workspaceId: ctx.workspace_id,
         actorUserId: null,

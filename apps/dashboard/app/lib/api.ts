@@ -50,7 +50,7 @@ function requestHeaders(url: string, options: ApiOptions = {}): Record<string, s
 }
 
 /**
- * Calls the Fastpace API. Paths starting with "/api/" are used as-is (auth
+ * Calls the PaceSend API. Paths starting with "/api/" are used as-is (auth
  * routes); anything else is treated as a relative /api/v1 resource path.
  */
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
@@ -75,7 +75,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     });
   } catch (err) {
     if ((err as Error)?.name === "AbortError") throw err;
-    throw new ApiError(0, "network_error", "Can't reach Fastpace right now. Check your connection and try again.");
+    throw new ApiError(0, "network_error", "Can't reach PaceSend right now. Check your connection and try again.");
   }
 
   const text = await res.text();
@@ -110,7 +110,7 @@ export async function apiBlob(path: string, options: { signal?: AbortSignal } = 
     res = await fetch(url, { headers, credentials: "include", signal: options.signal });
   } catch (err) {
     if ((err as Error)?.name === "AbortError") throw err;
-    throw new ApiError(0, "network_error", "Can't reach Fastpace right now. Check your connection and try again.");
+    throw new ApiError(0, "network_error", "Can't reach PaceSend right now. Check your connection and try again.");
   }
   if (!res.ok) {
     throw new ApiError(res.status, `http_${res.status}`, `Couldn't load this file (${res.status}).`);

@@ -15,6 +15,7 @@ import {
   PauseCircle,
   Play,
   RotateCcw,
+  Radio,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -180,7 +181,7 @@ function FeatureCardShell({
         </p>
       </div>
 
-      {/* Flat monochrome stage holding the rounded Fastpace product UI */}
+      {/* Flat monochrome stage holding the rounded PaceSend product UI */}
       <div className="mt-6 flex flex-1 px-3 pb-3 sm:px-4 sm:pb-4">
         <div className="flex flex-1 flex-col overflow-hidden rounded-[24px] bg-[#0e0e10] p-3 sm:p-3.5">
           {children}
@@ -248,12 +249,12 @@ export function PacingFeatureCard() {
       ref={cardRef}
       wide
       icon={<Clock3 />}
-      title="A queue that behaves like a careful human"
-      body="Fastpace dispatches one message at a time from each linked phone, spacing every send by the gap you set so your number stays healthy."
+      title="Sending that behaves like a careful human"
+      body="PaceSend dispatches one message at a time from each linked phone, spacing every send by the gap you set so your number stays healthy."
       paused={userPaused}
       onTogglePause={togglePaused}
       hidePause={reduced}
-      pauseLabel="pacing queue"
+      pauseLabel="sending"
       statusPill={
         <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] font-medium text-ink-soft">
           <span className="relative flex size-1.5">
@@ -268,7 +269,7 @@ export function PacingFeatureCard() {
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.07] bg-[#1a1a1d] px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="text-[13px] font-semibold text-white">Dispatch Queue</span>
+            <span className="text-[13px] font-semibold text-white">Messages</span>
             <span className="hidden h-3.5 w-px bg-white/12 sm:block" aria-hidden />
             <span className="inline-flex items-center gap-1.5 truncate text-[11.5px] text-ink-soft">
               <Smartphone className="size-3 shrink-0 text-ink-mute" />
@@ -418,7 +419,7 @@ export function PacingFeatureCard() {
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-mute">
                         <Clock3 className="size-3" strokeWidth={2.2} />
-                        Queued
+                        Scheduled
                       </span>
                     )}
                   </div>
@@ -1110,7 +1111,7 @@ export function OptOutFeatureCard() {
           <div className="space-y-1.5 rounded-2xl border border-white/[0.07] bg-[#18181c] p-2.5">
             <div className="flex items-center justify-between gap-2 px-1 text-[11px]">
               <span className="font-medium text-ink-mute">
-                Queue <span className="font-mono text-white tabular">({canceled ? 0 : 2})</span>
+                Messages <span className="font-mono text-white tabular">({canceled ? 0 : 2})</span>
               </span>
               <span
                 key={canceled ? "optout" : "sub"}
@@ -1207,7 +1208,7 @@ const TEAM_MEMBERS: Array<{
 ];
 
 const PERMISSION_LABELS = [
-  "Schedule & queue",
+  "Schedule & messages",
   "Contacts & opt-outs",
   "Link WhatsApp numbers",
   "Billing & settings",
@@ -1321,6 +1322,65 @@ export function TeamFeatureCard() {
               <strong className="font-semibold text-white">{active.name.split(" ")[0]}</strong> {active.audit.toLowerCase()}
             </span>
             <span className="ml-auto shrink-0 font-mono text-[10px] text-ink-mute">{active.when}</span>
+          </div>
+        </div>
+      </div>
+    </FeatureCardShell>
+  );
+}
+
+/* ============================================================================
+ * Status & Groups
+ * ============================================================================ */
+
+export function StatusGroupsFeatureCard() {
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  const { reduced, userPaused, togglePaused } = useCardPlayback(cardRef);
+
+  return (
+    <FeatureCardShell
+      ref={cardRef}
+      icon={<Radio />}
+      title="Status and group posting"
+      body="Post to WhatsApp Status or send into group chats on a schedule — along with contacts, opt-outs and team workflows."
+      paused={userPaused}
+      onTogglePause={togglePaused}
+      hidePause={reduced}
+      pauseLabel="status and groups"
+      statusPill={<span className="font-mono text-[11px] text-ink-mute">Status + Groups</span>}
+    >
+      <div className="flex flex-1 flex-col gap-2.5 rounded-[20px] border border-white/[0.08] bg-[#141416] p-3">
+        <div className="rounded-2xl border border-white/[0.07] bg-[#1a1a1d] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-white">
+              <span className="flex size-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.06]">
+                <Radio className="size-3.5" />
+              </span>
+              WhatsApp Status
+            </span>
+            <span className="font-mono text-[11px] text-lime">Posted · 24h</span>
+          </div>
+          <div className="mt-3 rounded-xl border border-dashed border-white/15 bg-[#0e0e10] px-3 py-2.5 text-[12.5px] text-ink-soft">
+            Weekend offer — 20% off until Sunday. Tap to order.
+          </div>
+        </div>
+        <div className="rounded-2xl border border-white/[0.07] bg-[#1a1a1d] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-white">
+              <span className="flex size-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.06]">
+                <Users className="size-3.5" />
+              </span>
+              Groups
+            </span>
+            <span className="font-mono text-[11px] text-ink-mute">3 scheduled</span>
+          </div>
+          <div className="mt-3 space-y-1.5">
+            {["Customers · 128 members", "Delivery updates · 64 members"].map((g) => (
+              <div key={g} className="flex items-center gap-2 rounded-lg bg-[#0e0e10] px-2.5 py-1.5 text-[12px] text-ink-soft">
+                <CheckCheck className="size-3.5 shrink-0 text-ink-mute" />
+                <span className="truncate">{g}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -1454,7 +1514,7 @@ export function StepComposeVisual() {
 }
 
 const PIPELINE_STEPS = [
-  { label: "Queued", time: "08:59" },
+  { label: "Scheduled", time: "08:59" },
   { label: "Paced", time: "+3s" },
   { label: "Sent", time: "09:00" },
   { label: "Read", time: "09:04" },
@@ -1524,7 +1584,7 @@ export function StepTrackVisual() {
 
 const SAFETY_STEPS = [
   { time: "10:00", title: "Message is due", body: "“Your order is ready.”", tone: "neutral" as const },
-  { time: "10:00", title: "Phone is offline", body: "Queue pauses. Nothing is lost or counted as sent.", tone: "warn" as const },
+  { time: "10:00", title: "Phone is offline", body: "Sending pauses. Nothing is lost or counted as sent.", tone: "warn" as const },
   { time: "10:06", title: "You reconnect", body: "Within the 10-minute window, so it resumes right away.", tone: "ok" as const },
   { time: "10:06", title: "Sent and tracked", body: "Delivery and read receipts flow back to history.", tone: "read" as const },
 ];
