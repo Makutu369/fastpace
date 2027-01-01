@@ -1,3 +1,5 @@
+import { isDbQueryError, isTransientDbError } from "@fastpace/db";
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -34,7 +36,21 @@ export function errorResponse(err: unknown): Response {
       { status: err.status },
     );
   }
+  // Database hiccups are reported as retryable, and the SQL/params stay in the logs
+  // instead of being rendered in the dashboard.
+  if (isDbQueryError(err) || isTransientDbError(err)) {
+    console.error("Database error", err);
+    return Response.json(
+      {
+        error: "We couldn't reach the database. Nothing is lost — please try again in a moment.",
+        code: "db_unavailable",
+      },
+      { status: 503 },
+    );
+  }
   console.error("Unhandled API error", err);
-  const message = err instanceof Error ? err.message : "Something went wrong";
-  return Response.json({ error: message, code: "internal_error" }, { status: 500 });
+  return Response.json(
+    { error: "Something went wrong on our side. Please try again.", code: "internal_error" },
+    { status: 500 },
+  );
 }
