@@ -9,7 +9,10 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
-import { Input, inputClasses } from "~/components/ui";
+import { Button } from "~/components/shadcn/button";
+import { Input } from "~/components/shadcn/input";
+import { Tabs, TabsList, TabsTrigger } from "~/components/shadcn/tabs";
+import { Textarea } from "~/components/shadcn/textarea";
 import type { Contact, WaContact, WaGroup } from "~/lib/types";
 import { displayPhone, previewPhone } from "~/lib/format";
 import { cn, initials } from "~/lib/utils";
@@ -161,7 +164,11 @@ export function RecipientPanel({
             : "Custom numbers";
 
   return (
-    <div className="flex min-h-0 flex-col lg:h-full">
+    <Tabs
+      value={activeTab}
+      onValueChange={(value) => onSelectTab(value as RecipientTab)}
+      className="flex min-h-0 flex-col gap-0 lg:h-full"
+    >
       {/* Header + rounded recipient selector */}
       <div className="shrink-0 space-y-3 px-5 pb-4 pt-5 sm:px-6">
         <div className="flex items-center justify-between gap-2">
@@ -171,42 +178,34 @@ export function RecipientPanel({
           <span className="text-[12px] text-ink-mute">{countLabel}</span>
         </div>
 
-        <div
-          className="flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.03] p-1"
-          role="tablist"
+        <TabsList
           aria-label="Recipient type"
+          className="grid h-11 w-full grid-cols-3 rounded-full border border-white/[0.07] bg-white/[0.03] p-1"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;
-            const active = activeTab === tab.id;
             return (
-              <button
+              <TabsTrigger
                 key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => onSelectTab(tab.id)}
-                className={cn(
-                  "inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-[12.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-white/70",
-                  active ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
-                )}
+                value={tab.id}
+                className="gap-1.5 rounded-full px-2 text-[12.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
               >
                 <Icon className="size-3.5 shrink-0" />
                 {tab.label}
-              </button>
+              </TabsTrigger>
             );
           })}
-        </div>
+        </TabsList>
 
         {activeTab !== "status" ? (
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-mute" />
-            <input
+            <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={activeTab === "groups" ? "Search groups" : "Search contacts"}
               aria-label={activeTab === "groups" ? "Search groups" : "Search contacts"}
-              className={cn(inputClasses, "h-10 pl-9 text-[13.5px]")}
+              className="h-10 pl-9 text-[13.5px]"
             />
           </div>
         ) : null}
@@ -226,31 +225,30 @@ export function RecipientPanel({
 
           <div className="space-y-2 border-t border-line-soft pt-4">
             <span className="block text-[12px] font-medium text-ink-mute">Who can see it?</span>
-            <div
-              className="grid grid-cols-3 gap-1 rounded-full border border-white/[0.07] bg-white/[0.03] p-1"
-              role="group"
-              aria-label="Status audience"
+            <Tabs
+              value={statusAudience}
+              onValueChange={(value) => onStatusAudienceChange(value as "all" | "selected" | "custom")}
+              className="gap-0"
             >
-              {STATUS_AUDIENCE_OPTIONS.map((option) => {
-                const Icon = option.icon;
-                const active = statusAudience === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => onStatusAudienceChange(option.id)}
-                    aria-pressed={active}
-                    className={cn(
-                      "inline-flex h-8 items-center justify-center gap-1 rounded-full px-1.5 text-[11.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-white/70",
-                      active ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
-                    )}
-                  >
-                    <Icon className="size-3 shrink-0" />
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
+              <TabsList
+                aria-label="Status audience"
+                className="grid h-10 w-full grid-cols-3 rounded-full border border-white/[0.07] bg-white/[0.03] p-1"
+              >
+                {STATUS_AUDIENCE_OPTIONS.map((option) => {
+                  const Icon = option.icon;
+                  return (
+                    <TabsTrigger
+                      key={option.id}
+                      value={option.id}
+                      className="gap-1 rounded-full px-1.5 text-[11.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
+                    >
+                      <Icon className="size-3 shrink-0" />
+                      {option.label}
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+            </Tabs>
 
             {statusAudience === "all" ? (
               <p className="pt-1 text-[12px] leading-relaxed text-ink-mute">
@@ -261,12 +259,12 @@ export function RecipientPanel({
               <div className="space-y-2 pt-1">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-mute" />
-                  <input
+                  <Input
                     value={statusQuery}
                     onChange={(e) => setStatusQuery(e.target.value)}
                     placeholder="Search WhatsApp contacts"
                     aria-label="Search WhatsApp contacts"
-                    className={cn(inputClasses, "h-9 pl-9 text-[13px]")}
+                    className="h-9 pl-9 text-[13px]"
                   />
                 </div>
                 {statusContactsLoading ? (
@@ -287,12 +285,13 @@ export function RecipientPanel({
                       const label = c.name || c.notify || c.verifiedName || c.id;
                       return (
                         <li key={c.id}>
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
                             onClick={() => onToggleStatusContact(c.id)}
                             aria-pressed={active}
                             className={cn(
-                              "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition",
+                              "h-auto w-full justify-start gap-2.5 rounded-xl px-2 py-1.5 text-left font-normal",
                               active ? "bg-white/[0.08]" : "hover:bg-white/[0.05]",
                             )}
                           >
@@ -312,7 +311,7 @@ export function RecipientPanel({
                                 </span>
                               ) : null}
                             </span>
-                          </button>
+                          </Button>
                         </li>
                       );
                     })}
@@ -326,30 +325,29 @@ export function RecipientPanel({
                 <div className="flex items-center justify-between gap-2 border-t border-line-soft px-1 pt-2 text-[11.5px] text-ink-mute">
                   <span>{statusSelectedContacts.length} selected</span>
                   {statusSelectedContacts.length > 0 ? (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => {
                         for (const id of [...statusSelectedContacts]) onToggleStatusContact(id);
                       }}
-                      className="rounded-full px-2 py-0.5 font-medium text-ink-soft transition hover:bg-white/[0.08] hover:text-white"
+                      className="h-6 rounded-full px-2 text-[11.5px] text-ink-soft"
                     >
                       Clear
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               </div>
             ) : (
               <div className="space-y-1.5 pt-1">
-                <textarea
+                <Textarea
                   value={statusCustomNumbers}
                   onChange={(e) => onStatusCustomNumbersChange(e.target.value)}
                   rows={3}
                   placeholder="+233 20 123 4567, +1 555 123 4567"
                   aria-label="Status recipients phone numbers"
-                  className={cn(
-                    inputClasses,
-                    "min-h-[84px] resize-y rounded-xl px-3 py-2.5 text-[13px] leading-relaxed",
-                  )}
+                  className="min-h-[84px] resize-y text-[13px] leading-relaxed"
                 />
                 <p className="text-[11.5px] leading-relaxed text-ink-mute">
                   One number or several, separated by commas or new lines. Include the country code.
@@ -365,10 +363,11 @@ export function RecipientPanel({
           <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-3 max-h-[46vh] lg:max-h-none">
             {showFallbackGroup ? (
               <li>
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => onSelectGroup({ id: selectedGroupJid, subject: selectedGroupLabel || selectedGroupJid })}
-                  className="flex w-full items-center gap-2.5 rounded-2xl bg-white/[0.08] px-2.5 py-2 text-left"
+                  className="h-auto w-full justify-start gap-2.5 rounded-2xl px-2.5 py-2 text-left font-normal"
                 >
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-ink-soft">
                     <UsersRound className="size-4" />
@@ -380,7 +379,7 @@ export function RecipientPanel({
                     <span className="block truncate text-[12px] text-ink-mute">WhatsApp group</span>
                   </span>
                   <Check className="size-4 shrink-0 text-white" />
-                </button>
+                </Button>
               </li>
             ) : null}
             {groupsLoading
@@ -394,12 +393,13 @@ export function RecipientPanel({
                   const active = g.id === selectedGroupJid;
                   return (
                     <li key={g.id}>
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         onClick={() => onSelectGroup(g)}
                         aria-pressed={active}
                         className={cn(
-                          "flex w-full items-center gap-2.5 rounded-2xl px-2.5 py-2 text-left transition",
+                          "h-auto w-full justify-start gap-2.5 rounded-2xl px-2.5 py-2 text-left font-normal",
                           active ? "bg-white/[0.08]" : "hover:bg-white/[0.06]",
                         )}
                       >
@@ -415,7 +415,7 @@ export function RecipientPanel({
                           </span>
                         </span>
                         {active ? <Check className="size-4 shrink-0 text-white" /> : null}
-                      </button>
+                      </Button>
                     </li>
                   );
                 })}
@@ -431,15 +431,17 @@ export function RecipientPanel({
             <span className="truncate">
               {accountLabel ? `From ${accountLabel}` : "Groups come from the selected number"}
             </span>
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onRefreshGroups}
               disabled={groupsLoading}
-              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 text-[12px] font-medium text-ink-soft transition hover:bg-white/[0.12] hover:text-white disabled:opacity-50"
+              className="h-7 shrink-0 rounded-full px-2.5 text-[12px]"
             >
               <RefreshCw className={cn("size-3", groupsLoading && "animate-spin")} />
               {groupsLoading ? "Syncing…" : "Sync"}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -462,13 +464,15 @@ export function RecipientPanel({
                         </span>
                       </span>
                     </span>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={onClearNamed}
-                      className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
+                      className="h-7 shrink-0 rounded-full px-2.5 text-[12px] text-ink-mute"
                     >
                       Change
-                    </button>
+                    </Button>
                   </div>
                 ) : (
                   <>
@@ -507,15 +511,16 @@ export function RecipientPanel({
                 const active = target === "contact" && c.id === selectedContactId;
                 return (
                   <li key={c.id}>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       onClick={() => {
                         if (!c.optedOut) onSelectContact(c);
                       }}
                       disabled={c.optedOut}
                       aria-pressed={active}
                       className={cn(
-                        "flex w-full items-center gap-2.5 rounded-2xl px-2.5 py-2 text-left transition",
+                        "h-auto w-full justify-start gap-2.5 rounded-2xl px-2.5 py-2 text-left font-normal",
                         c.optedOut
                           ? "cursor-not-allowed opacity-55"
                           : active
@@ -536,7 +541,7 @@ export function RecipientPanel({
                         </span>
                       </span>
                       {active ? <Check className="size-4 shrink-0 text-white" /> : null}
-                    </button>
+                    </Button>
                   </li>
                 );
               })}
@@ -551,22 +556,19 @@ export function RecipientPanel({
           </div>
 
           <div className="shrink-0 border-t border-line-soft px-5 py-3 sm:px-6">
-            <button
+            <Button
               type="button"
+              variant={target === "manual" ? "default" : "outline"}
+              size="sm"
               onClick={onUseManual}
-              className={cn(
-                "inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition",
-                target === "manual"
-                  ? "border-transparent bg-white text-[#0e0e0e]"
-                  : "border-white/[0.07] bg-white/[0.03] text-ink-soft hover:bg-white/[0.08] hover:text-white",
-              )}
+              className="h-8 w-full rounded-full text-[12px]"
             >
               <Phone className="size-3.5" />
               {target === "manual" ? "Sending to a number" : "Use a phone number instead"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
-    </div>
+    </Tabs>
   );
 }

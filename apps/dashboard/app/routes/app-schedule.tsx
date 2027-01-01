@@ -25,7 +25,18 @@ import type { Account, Contact, MediaAssetInfo, ScheduledItem, WaContact, WaGrou
 import { displayPhone, formatScheduleTime, previewPhone, scheduleClock } from "~/lib/format";
 import { defaultScheduleLocal, zonedTimeToUtc } from "~/lib/datetime";
 import { cn, formatBytes, formatNumber, initials, newIdempotencyKey } from "~/lib/utils";
-import { Button, Select, StatusBadge, buttonClasses } from "~/components/ui";
+import { Button, StatusBadge, buttonClasses } from "~/components/ui";
+import { Button as UiButton } from "~/components/shadcn/button";
+import { Popover, PopoverContent, PopoverTrigger } from "~/components/shadcn/popover";
+import {
+  Select as UiSelect,
+  SelectContent as UiSelectContent,
+  SelectItem as UiSelectItem,
+  SelectTrigger as UiSelectTrigger,
+  SelectValue as UiSelectValue,
+} from "~/components/shadcn/select";
+import { Textarea as UiTextarea } from "~/components/shadcn/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/shadcn/tooltip";
 import { LoadError, MediaKindIcon, UsageMeter } from "~/components/app-bits";
 import { DEFAULT_REPEAT, computeRepeatDates, type RepeatSettings } from "~/components/repeat-picker";
 import { RecipientPanel, type RecipientTab } from "~/components/recipient-panel";
@@ -191,7 +202,6 @@ export default function SchedulePage() {
   const [dragging, setDragging] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
-  const emojiRef = React.useRef<HTMLDivElement>(null);
   const [emojiOpen, setEmojiOpen] = React.useState(false);
 
   const [mode, setMode] = React.useState<"later" | "now">("later");
@@ -346,14 +356,7 @@ export default function SchedulePage() {
   }, [queryKey, queryAccountId, queryContactId, queryName, queryTo, accounts, contacts]);
 
   useEscape(() => setEmojiOpen(false), emojiOpen);
-  React.useEffect(() => {
-    if (!emojiOpen) return;
-    const onDoc = (e: MouseEvent) => {
-      if (emojiRef.current && !emojiRef.current.contains(e.target as Node)) setEmojiOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [emojiOpen]);
+
 
   // Revoke any local preview URL when leaving the page.
   const attachmentRef = React.useRef(attachment);
@@ -1007,21 +1010,20 @@ export default function SchedulePage() {
             <label htmlFor="account" className="whitespace-nowrap text-[12.5px] font-medium text-ink-mute">
               {isStatusTarget ? "Post from" : "Send from"}
             </label>
-            <Select
-              id="account"
-              value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
-              className="h-9 min-w-[190px] max-w-[280px] text-[13px]"
-              wrapperClassName="min-w-0"
-            >
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.label}
-                  {a.phone ? ` · ${displayPhone(a.phone)}` : ""} ·{" "}
-                  {a.status === "connected" ? "Connected" : a.status.replace(/_/g, " ")}
-                </option>
-              ))}
-            </Select>
+            <UiSelect value={accountId} onValueChange={setAccountId}>
+              <UiSelectTrigger id="account" className="h-9 min-w-[190px] max-w-[320px] text-[13px]">
+                <UiSelectValue placeholder="Choose a number" />
+              </UiSelectTrigger>
+              <UiSelectContent>
+                {accounts.map((a) => (
+                  <UiSelectItem key={a.id} value={a.id}>
+                    {a.label}
+                    {a.phone ? ` · ${displayPhone(a.phone)}` : ""} ·{" "}
+                    {a.status === "connected" ? "Connected" : a.status.replace(/_/g, " ")}
+                  </UiSelectItem>
+                ))}
+              </UiSelectContent>
+            </UiSelect>
             {selectedAccount ? <StatusBadge status={selectedAccount.status} kind="account" /> : null}
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 text-[12px] text-ink-mute">
@@ -1140,15 +1142,17 @@ export default function SchedulePage() {
                               {uploading ? " · Uploading…" : ""}
                             </div>
                           </div>
-                          <button
+                          <UiButton
                             type="button"
+                            variant="ghost"
+                            size="icon-sm"
                             onClick={removeAttachment}
                             disabled={uploading}
                             aria-label="Remove attachment"
-                            className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
+                            className="rounded-full text-ink-mute"
                           >
                             <X className="size-4" />
-                          </button>
+                          </UiButton>
                         </div>
                       ) : (
                         <div className="flex items-center gap-2.5 py-1 text-[13px] text-ink-mute">
@@ -1159,7 +1163,7 @@ export default function SchedulePage() {
                     </div>
                   ) : null}
 
-                  <textarea
+                  <UiTextarea
                     ref={textareaRef}
                     aria-label={isStatusTarget ? "Status text" : "Post text"}
                     placeholder={placeholder}
@@ -1174,99 +1178,127 @@ export default function SchedulePage() {
                     }}
                     maxLength={MAX_BODY}
                     rows={7}
-                    className="block min-h-[176px] w-full resize-none bg-transparent py-2 text-[15.5px] leading-relaxed text-ink placeholder:text-ink-mute/70 focus:outline-none"
+                    className="block min-h-[176px] w-full resize-none border-0 bg-transparent py-2 text-[15.5px] leading-relaxed text-ink shadow-none placeholder:text-ink-mute/70 focus-visible:ring-0"
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-2.5">
                     <div className="flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={uploading || !!attachment}
-                        aria-label="Attach a file"
-                        title={isStatusTarget ? "Attach an image or video" : "Attach a photo or file"}
-                        className="flex size-9 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        {uploading ? (
-                          <span className="size-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
-                        ) : (
-                          <Paperclip className="size-[18px]" />
-                        )}
-                      </button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <UiButton
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploading || !!attachment}
+                            aria-label="Attach a file"
+                            className="rounded-full text-ink-mute"
+                          >
+                            {uploading ? (
+                              <span className="size-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+                            ) : (
+                              <Paperclip className="size-[18px]" />
+                            )}
+                          </UiButton>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {isStatusTarget ? "Attach an image or video" : "Attach a photo or file"}
+                        </TooltipContent>
+                      </Tooltip>
 
-                      <div ref={emojiRef} className="relative">
-                        <button
-                          type="button"
-                          onClick={() => setEmojiOpen((open) => !open)}
-                          aria-label="Insert emoji"
-                          aria-expanded={emojiOpen}
-                          title="Emoji"
-                          className={cn(
-                            "flex size-9 items-center justify-center rounded-full transition",
-                            emojiOpen
-                              ? "bg-white/[0.12] text-white"
-                              : "text-ink-mute hover:bg-white/[0.08] hover:text-white",
-                          )}
-                        >
-                          <Smile className="size-[18px]" />
-                        </button>
-                        {emojiOpen ? (
-                          <div className="absolute bottom-11 left-0 z-40 w-[264px] rounded-2xl border border-line bg-surface p-2 shadow-pop">
-                            <div className="grid max-h-[200px] grid-cols-8 gap-0.5 overflow-y-auto">
-                              {EMOJIS.map((emoji) => (
-                                <button
-                                  key={emoji}
-                                  type="button"
-                                  onClick={() => insertAtCursor(emoji)}
-                                  aria-label={`Insert ${emoji}`}
-                                  className="flex size-8 items-center justify-center rounded-lg text-[18px] transition hover:bg-white/[0.1]"
-                                >
-                                  {emoji}
-                                </button>
-                              ))}
-                            </div>
+                      <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
+                        <PopoverTrigger asChild>
+                          <UiButton
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Insert emoji"
+                            className="rounded-full text-ink-mute data-[state=open]:bg-white/[0.12] data-[state=open]:text-white"
+                          >
+                            <Smile className="size-[18px]" />
+                          </UiButton>
+                        </PopoverTrigger>
+                        <PopoverContent align="start" side="top" className="w-[264px] p-2">
+                          <div className="grid max-h-[200px] grid-cols-8 gap-0.5 overflow-y-auto">
+                            {EMOJIS.map((emoji) => (
+                              <UiButton
+                                key={emoji}
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => insertAtCursor(emoji)}
+                                aria-label={`Insert ${emoji}`}
+                                className="size-8 rounded-lg p-0 text-[18px]"
+                              >
+                                {emoji}
+                              </UiButton>
+                            ))}
                           </div>
-                        ) : null}
-                      </div>
+                        </PopoverContent>
+                      </Popover>
 
                       <span className="mx-1 h-5 w-px bg-white/[0.08]" aria-hidden="true" />
 
-                      <button
-                        type="button"
-                        onClick={() => applyWrap("*", "*", "bold text")}
-                        aria-label="Bold (*text*)"
-                        title="Bold — *text*"
-                        className="flex size-9 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
-                      >
-                        <Bold className="size-[17px]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => applyWrap("_", "_", "italic text")}
-                        aria-label="Italic (_text_)"
-                        title="Italic — _text_"
-                        className="flex size-9 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
-                      >
-                        <Italic className="size-[17px]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => applyWrap("~", "~", "strikethrough")}
-                        aria-label="Strikethrough (~text~)"
-                        title="Strikethrough — ~text~"
-                        className="flex size-9 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
-                      >
-                        <Strikethrough className="size-[17px]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => applyWrap("```", "```", "monospace")}
-                        aria-label="Monospace (```text```)"
-                        title="Monospace — ```text```"
-                        className="flex size-9 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
-                      >
-                        <Code className="size-[17px]" />
-                      </button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <UiButton
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => applyWrap("*", "*", "bold text")}
+                            aria-label="Bold (*text*)"
+                            className="rounded-full text-ink-mute"
+                          >
+                            <Bold className="size-[17px]" />
+                          </UiButton>
+                        </TooltipTrigger>
+                        <TooltipContent>Bold — *text*</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <UiButton
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => applyWrap("_", "_", "italic text")}
+                            aria-label="Italic (_text_)"
+                            className="rounded-full text-ink-mute"
+                          >
+                            <Italic className="size-[17px]" />
+                          </UiButton>
+                        </TooltipTrigger>
+                        <TooltipContent>Italic — _text_</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <UiButton
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => applyWrap("~", "~", "strikethrough")}
+                            aria-label="Strikethrough (~text~)"
+                            className="rounded-full text-ink-mute"
+                          >
+                            <Strikethrough className="size-[17px]" />
+                          </UiButton>
+                        </TooltipTrigger>
+                        <TooltipContent>Strikethrough — ~text~</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <UiButton
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => applyWrap("```", "```", "monospace")}
+                            aria-label="Monospace (```text```)"
+                            className="rounded-full text-ink-mute"
+                          >
+                            <Code className="size-[17px]" />
+                          </UiButton>
+                        </TooltipTrigger>
+                        <TooltipContent>Monospace — ```text```</TooltipContent>
+                      </Tooltip>
                     </div>
 
                     <div className="flex items-center gap-2.5 pr-1">
@@ -1311,15 +1343,17 @@ export default function SchedulePage() {
                         {BG_COLORS.map((color) => {
                           const active = statusBgColor === color.hex;
                           return (
-                            <button
+                            <UiButton
                               key={color.hex}
                               type="button"
+                              variant="outline"
+                              size="icon-sm"
                               onClick={() => setStatusBgColor(color.hex)}
                               aria-label={`${color.label} background`}
                               aria-pressed={active}
                               title={color.label}
                               className={cn(
-                                "size-7 rounded-full border-2 transition",
+                                "size-7 rounded-full border-2 p-0",
                                 active ? "scale-110 border-white" : "border-white/10 hover:border-white/30",
                               )}
                               style={{ backgroundColor: color.hex }}
@@ -1334,21 +1368,17 @@ export default function SchedulePage() {
                         {FONTS.map((font) => {
                           const active = statusFont === font.id;
                           return (
-                            <button
+                            <UiButton
                               key={font.id}
                               type="button"
+                              variant={active ? "default" : "secondary"}
+                              size="sm"
                               onClick={() => setStatusFont(font.id)}
                               aria-pressed={active}
-                              className={cn(
-                                "h-7 rounded-full px-3 text-[12px] transition",
-                                active
-                                  ? "bg-white font-semibold text-[#0e0e0e]"
-                                  : "bg-white/[0.05] text-ink-soft hover:bg-white/[0.1] hover:text-white",
-                                font.className,
-                              )}
+                              className={cn("h-7 rounded-full px-3 text-[12px]", font.className)}
                             >
                               {font.label}
-                            </button>
+                            </UiButton>
                           );
                         })}
                       </div>

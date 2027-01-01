@@ -1,5 +1,8 @@
 import * as React from "react";
 import { Clock3, Plus, Repeat, X } from "lucide-react";
+import { Button } from "~/components/shadcn/button";
+import { Input } from "~/components/shadcn/input";
+import { Tabs, TabsList, TabsTrigger } from "~/components/shadcn/tabs";
 import { cn } from "~/lib/utils";
 import { formatScheduleTime } from "~/lib/format";
 import { localInputFromParts, zonedParts, zonedTimeToUtc } from "~/lib/datetime";
@@ -252,29 +255,29 @@ export function RepeatPicker({
           <Repeat className="size-3.5 text-ink-mute" aria-hidden="true" />
           <span>Repeat</span>
         </div>
-        <div
-          className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/[0.06] bg-white/[0.04] p-1"
-          role="group"
-          aria-label="Repeat frequency"
+        <Tabs
+          value={frequency}
+          onValueChange={(value) => {
+            const next = value as RepeatFrequency;
+            update({ frequency: next, count: next === "none" ? 1 : Math.max(2, count) });
+          }}
+          className="max-w-full gap-0"
         >
-          {FREQUENCIES.map((item) => {
-            const active = frequency === item.id;
-            return (
-              <button
+          <TabsList
+            aria-label="Repeat frequency"
+            className="no-scrollbar flex h-9 max-w-full items-center justify-start gap-1 overflow-x-auto rounded-full border border-white/[0.06] bg-white/[0.04] p-1"
+          >
+            {FREQUENCIES.map((item) => (
+              <TabsTrigger
                 key={item.id}
-                type="button"
-                onClick={() => update({ frequency: item.id, count: item.id === "none" ? 1 : Math.max(2, count) })}
-                aria-pressed={active}
-                className={cn(
-                  "shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-brand-bright",
-                  active ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink-soft",
-                )}
+                value={item.id}
+                className="shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
               >
                 {item.label}
-              </button>
-            );
-          })}
-        </div>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
       {frequency !== "none" ? (
@@ -285,13 +288,15 @@ export function RepeatPicker({
               <span className="text-[12.5px] text-ink-mute">
                 Times each day <span className="text-ink-mute/70">({sortedTimes.length}×)</span>
               </span>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={addTime}
-                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.06] px-2.5 text-[12px] font-semibold text-ink-soft transition hover:bg-white/[0.12] hover:text-white"
+                className="h-7 gap-1 rounded-full px-2.5 text-[12px]"
               >
                 <Plus className="size-3.5" aria-hidden="true" /> Add time
-              </button>
+              </Button>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -299,12 +304,12 @@ export function RepeatPicker({
                 <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-2.5 text-[#0e0e0e]">
                   <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
                   {onChangeStart ? (
-                    <input
+                    <Input
                       type="time"
                       aria-label="First send time"
                       value={minutesToTimeInput(startMinute)}
                       onChange={(e) => changeStartTime(e.target.value)}
-                      className="h-7 w-[82px] bg-transparent font-mono text-[12.5px] font-semibold tabular text-[#0e0e0e] outline-none [color-scheme:light]"
+                      className="h-7 w-[82px] border-0 bg-transparent p-0 font-mono text-[12.5px] font-semibold tabular text-[#0e0e0e] shadow-none focus-visible:ring-0 [color-scheme:light]"
                     />
                   ) : (
                     <span className="font-mono text-[12.5px] font-semibold tabular">{timeLabel(startMinute)}</span>
@@ -319,7 +324,7 @@ export function RepeatPicker({
                   className="inline-flex h-9 items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] pl-2.5 pr-1 text-ink-soft"
                 >
                   <Clock3 className="size-3.5 shrink-0 text-ink-mute" aria-hidden="true" />
-                  <input
+                  <Input
                     type="time"
                     aria-label={`Send time ${timeLabel(m)}`}
                     value={minutesToTimeInput(m)}
@@ -328,16 +333,18 @@ export function RepeatPicker({
                       if (next == null) return;
                       setExtraTimes(times.map((t) => (t === m ? next : t)));
                     }}
-                    className="h-7 w-[78px] bg-transparent font-mono text-[12.5px] font-medium tabular text-ink-soft outline-none [color-scheme:dark]"
+                    className="h-7 w-[78px] border-0 bg-transparent p-0 font-mono text-[12.5px] font-medium tabular text-ink-soft shadow-none focus-visible:ring-0 [color-scheme:dark]"
                   />
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     aria-label={`Remove ${timeLabel(m)}`}
                     onClick={() => setExtraTimes(times.filter((t) => t !== m))}
-                    className="flex size-6 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/10 hover:text-white"
+                    className="size-6 rounded-full text-ink-mute"
                   >
                     <X className="size-3" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </span>
               ))}
             </div>
@@ -356,9 +363,11 @@ export function RepeatPicker({
                 {WEEKDAY_SHORT.map((label, day) => {
                   const active = weekdays.length === 0 ? day === startDow : weekdays.includes(day);
                   return (
-                    <button
+                    <Button
                       key={day}
                       type="button"
+                      variant={active ? "default" : "secondary"}
+                      size="icon-sm"
                       aria-label={WEEKDAY_LONG[day]}
                       aria-pressed={active}
                       onClick={() => {
@@ -368,15 +377,10 @@ export function RepeatPicker({
                           : [...current, day];
                         update({ weekdays: next.sort((a, b) => a - b) });
                       }}
-                      className={cn(
-                        "flex size-8 items-center justify-center rounded-full text-[12px] font-semibold transition",
-                        active
-                          ? "bg-white text-[#0e0e0e]"
-                          : "bg-white/[0.05] text-ink-mute hover:bg-white/[0.1] hover:text-white",
-                      )}
+                      className="size-8 rounded-full p-0 text-[12px] font-semibold"
                     >
                       {label}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -388,24 +392,21 @@ export function RepeatPicker({
             <span className="text-[12.5px] text-ink-mute">Total sends</span>
             <div className="flex flex-wrap items-center gap-1">
               {COUNT_PRESETS.map((n) => (
-                <button
+                <Button
                   key={n}
                   type="button"
+                  variant={count === n ? "default" : "secondary"}
+                  size="sm"
                   onClick={() => update({ count: n })}
                   aria-pressed={count === n}
-                  className={cn(
-                    "inline-flex h-7 min-w-[36px] items-center justify-center rounded-full px-2.5 font-mono text-[12px] font-medium tabular transition",
-                    count === n
-                      ? "bg-white text-[#0e0e0e]"
-                      : "bg-white/[0.05] text-ink-soft hover:bg-white/[0.1] hover:text-white",
-                  )}
+                  className="h-7 min-w-[36px] rounded-full px-2.5 font-mono text-[12px] font-medium tabular"
                 >
                   {n}×
-                </button>
+                </Button>
               ))}
               <label className="inline-flex h-7 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] pl-2.5 pr-1 text-[12px] text-ink-mute">
                 <span className="sr-only">Custom number of sends</span>
-                <input
+                <Input
                   type="number"
                   min={1}
                   max={365}
@@ -415,7 +416,7 @@ export function RepeatPicker({
                     if (!Number.isFinite(next)) return;
                     update({ count: Math.min(365, Math.max(1, Math.round(next))) });
                   }}
-                  className="h-6 w-10 bg-transparent text-right font-mono text-[12px] tabular text-white outline-none"
+                  className="h-6 w-10 border-0 bg-transparent p-0 text-right font-mono text-[12px] tabular text-white shadow-none focus-visible:ring-0"
                   aria-label="Number of sends"
                 />
                 <span>×</span>

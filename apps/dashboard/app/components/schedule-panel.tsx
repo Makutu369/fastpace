@@ -11,6 +11,9 @@ import {
   zonedTimeToUtc,
   type QuickTime,
 } from "~/lib/datetime";
+import { Button } from "~/components/shadcn/button";
+import { Input } from "~/components/shadcn/input";
+import { Tabs, TabsList, TabsTrigger } from "~/components/shadcn/tabs";
 import { cn } from "~/lib/utils";
 
 const QUICK_TIMES: QuickTime[] = ["in1h", "tonight", "tomorrow9", "monday9"];
@@ -152,35 +155,30 @@ export function SchedulePanel({
             Times are in {timeZone.replace(/_/g, " ")} (now {currentLocalTime}).
           </p>
         </div>
-        <div
-          className="inline-flex w-full shrink-0 rounded-full border border-white/[0.07] bg-white/[0.03] p-1 sm:w-auto"
-          role="group"
-          aria-label="When to send"
+        <Tabs
+          value={mode}
+          onValueChange={(value) => onModeChange(value as "later" | "now")}
+          className="w-full shrink-0 gap-0 sm:w-auto"
         >
-          <button
-            type="button"
-            onClick={() => onModeChange("later")}
-            aria-pressed={mode === "later"}
-            className={cn(
-              "inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition sm:flex-none",
-              mode === "later" ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
-            )}
+          <TabsList
+            aria-label="When to send"
+            className="inline-flex h-11 w-full items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.03] p-1 sm:w-auto"
           >
-            <CalendarClock className="size-4" /> Schedule
-          </button>
-          <button
-            type="button"
-            disabled={!accountConnected}
-            onClick={() => onModeChange("now")}
-            aria-pressed={mode === "now"}
-            className={cn(
-              "inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[13.5px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none",
-              mode === "now" ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
-            )}
-          >
-            <Zap className="size-4" /> Send now
-          </button>
-        </div>
+            <TabsTrigger
+              value="later"
+              className="min-w-0 flex-1 gap-2 rounded-full px-4 text-[13.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none sm:flex-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
+            >
+              <CalendarClock className="size-4" /> Schedule
+            </TabsTrigger>
+            <TabsTrigger
+              value="now"
+              disabled={!accountConnected}
+              className="min-w-0 flex-1 gap-2 rounded-full px-4 text-[13.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none sm:flex-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
+            >
+              <Zap className="size-4" /> Send now
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {mode === "later" ? (
@@ -191,23 +189,27 @@ export function SchedulePanel({
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[14px] font-semibold text-ink">{monthLabel}</div>
                 <div className="flex items-center gap-1">
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => shiftMonth(-1)}
                     disabled={prevMonthDisabled}
                     aria-label="Previous month"
-                    className="flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                    className="rounded-full text-ink-mute"
                   >
                     <ChevronLeft className="size-4" />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => shiftMonth(1)}
                     aria-label="Next month"
-                    className="flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-ink"
+                    className="rounded-full text-ink-mute"
                   >
                     <ChevronRight className="size-4" />
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -230,23 +232,22 @@ export function SchedulePanel({
                     selectedDate?.day === day;
                   const isRepeatDay = markedDays.has(`${calMonth.year}-${calMonth.month}-${day}`);
                   return (
-                    <button
+                    <Button
                       key={`${calMonth.year}-${calMonth.month}-${day}`}
                       type="button"
+                      variant={isSelected ? "default" : "ghost"}
+                      size="icon-sm"
                       disabled={isPast}
                       onClick={() => setWhenDate(calMonth.year, calMonth.month, day)}
                       aria-label={`${monthLabel} ${day}`}
                       aria-pressed={isSelected}
                       className={cn(
-                        "relative flex h-9 flex-col items-center justify-center rounded-full text-[13.5px] transition",
+                        "relative size-9 flex-col gap-0 rounded-full text-[13.5px]",
                         isSelected
-                          ? "bg-white font-semibold text-[#0e0e0e]"
+                          ? "font-semibold"
                           : isPast
-                            ? "cursor-not-allowed text-ink-mute/30"
-                            : cn(
-                                "text-ink-soft hover:bg-white/[0.08] hover:text-white",
-                                isToday && "font-semibold text-white ring-1 ring-inset ring-white/25",
-                              ),
+                            ? "text-ink-mute/30"
+                            : cn("text-ink-soft", isToday && "font-semibold text-white ring-1 ring-white/25 ring-inset"),
                       )}
                     >
                       <span className="leading-none">{day}</span>
@@ -259,7 +260,7 @@ export function SchedulePanel({
                           )}
                         />
                       ) : null}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -271,28 +272,31 @@ export function SchedulePanel({
                 <label htmlFor="send-time" className="text-[12.5px] font-medium text-ink-mute">
                   First send time
                 </label>
-                <div className="mt-2 flex items-center gap-2">
-                  <span className="inline-flex h-10 flex-1 items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3.5">
-                    <Clock3 className="size-4 shrink-0 text-ink-mute" aria-hidden="true" />
-                    <input
-                      id="send-time"
-                      type="time"
-                      value={timeInputValue}
-                      onChange={(e) => setWhenTime(e.target.value)}
-                      className="h-8 w-full bg-transparent font-mono text-[14.5px] font-medium tabular text-white outline-none [color-scheme:dark]"
-                    />
-                  </span>
+                <div className="relative mt-2">
+                  <Clock3
+                    className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-mute"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="send-time"
+                    type="time"
+                    value={timeInputValue}
+                    onChange={(e) => setWhenTime(e.target.value)}
+                    className="h-10 pl-10 font-mono text-[14.5px] font-medium tabular [color-scheme:dark]"
+                  />
                 </div>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {QUICK_TIMES.map((q) => (
-                    <button
+                    <Button
                       key={q}
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => applyQuickTime(q)}
-                      className="h-8 rounded-full border border-white/[0.07] bg-white/[0.03] px-3 text-[12px] font-medium text-ink-soft transition hover:border-white/20 hover:bg-white/[0.07] hover:text-ink"
+                      className="h-8 rounded-full px-3 text-[12px] font-medium"
                     >
                       {quickTimeLabel(q)}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
