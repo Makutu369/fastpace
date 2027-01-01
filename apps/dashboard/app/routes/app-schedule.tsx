@@ -909,16 +909,6 @@ export default function SchedulePage() {
       : statusAudience === "selected"
         ? `${statusSelectedContacts.length} selected`
         : "Selected numbers";
-  const composerTitle = isStatusTarget
-    ? "Create a status update"
-    : isGroupRecipient
-      ? "Write a group post"
-      : "Write your post";
-  const composerDescription = isStatusTarget
-    ? "Share text, a photo, or a video to your Status. It disappears after 24 hours."
-    : isGroupRecipient
-      ? "Write your post and attach an optional photo or file."
-      : "Text plus an optional photo or file — like a receipt or menu.";
   const placeholder = isStatusTarget
     ? "Share an update — a new arrival, today's hours, or a quick thank you…"
     : isGroupRecipient
@@ -1074,18 +1064,6 @@ export default function SchedulePage() {
             {/* Editor column */}
             <div className="min-w-0">
               <div className="px-5 py-5 sm:px-6">
-                <div className="mb-3 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="font-display text-[18px] font-semibold tracking-[-0.02em] text-white">
-                      {composerTitle}
-                    </h2>
-                    <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-mute">{composerDescription}</p>
-                  </div>
-                  <span className="hidden shrink-0 rounded-full border border-white/[0.08] px-3 py-1 text-[11.5px] font-medium text-ink-mute sm:inline-flex">
-                    {isStatusTarget ? "Status · 24 hours" : isGroupRecipient ? "Group post" : "Direct message"}
-                  </span>
-                </div>
-
                 <input
                   ref={fileInputRef}
                   type="file"
