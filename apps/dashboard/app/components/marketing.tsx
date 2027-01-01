@@ -6,7 +6,7 @@ import { money, planIntervalLabel } from "~/lib/format";
 import type { Plan } from "~/lib/types";
 import { cn } from "~/lib/utils";
 import { Logo } from "./Logo";
-import { buttonClasses, Spinner } from "./ui";
+import { Button, buttonClasses, Spinner } from "./ui";
 
 /* ------------------------------------------------------------------- Nav */
 
@@ -101,16 +101,18 @@ export function MarketingNav({ variant = "home" }: { variant?: "home" | "pricing
             <span className="hidden sm:inline">Start for $0</span>
             <ChevronsRight className="size-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-controls="marketing-mobile-nav"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-ink-soft transition hover:bg-white/[0.08] hover:text-white md:hidden"
+            className="size-10 rounded-full border border-white/10 bg-white/[0.04] text-ink-soft hover:bg-white/[0.08] hover:text-white md:hidden"
           >
             {menuOpen ? <X className="size-4.5" /> : <Menu className="size-4.5" />}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -299,13 +301,9 @@ export function PricingSection({
         {error ? (
           <div className="mx-auto mt-10 max-w-md rounded-2xl border border-white/[0.05] bg-surface p-6 text-center">
             <p className="text-sm text-ink-soft">{error}</p>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className={buttonClasses({ variant: "secondary", size: "sm", className: "mt-4" })}
-            >
+            <Button variant="secondary" size="sm" className="mt-4" onClick={() => void load()}>
               Try again
-            </button>
+            </Button>
           </div>
         ) : !plans ? (
           <div className="flex justify-center py-20">

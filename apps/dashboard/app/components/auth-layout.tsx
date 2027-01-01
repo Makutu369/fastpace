@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Check, CheckCheck, CircleCheck, Clock3, Eye, EyeOff, Smartphone } from "lucide-react";
 import { Logo } from "./Logo";
 import { cn } from "~/lib/utils";
-import { inputClasses } from "./ui";
+import { Button, Input } from "./ui";
 
 export function AuthLayout({
   title,
@@ -125,20 +125,22 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, React.InputHTMLA
     const [visible, setVisible] = React.useState(false);
     return (
       <div className="relative">
-        <input
+        <Input
           ref={ref}
           type={visible ? "text" : "password"}
-          className={cn(inputClasses, "h-11 pr-11", className)}
+          className={cn("h-11 pr-11", className)}
           {...props}
         />
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
-          className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
+          className="absolute right-1.5 top-1/2 size-8 -translate-y-1/2 rounded-full p-0 text-ink-mute hover:bg-white/[0.08] hover:text-white"
         >
           {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-        </button>
+        </Button>
       </div>
     );
   },

@@ -13,16 +13,15 @@ import {
   Smartphone,
   Smile,
   Strikethrough,
-  Upload,
   X,
 } from "lucide-react";
 import { MEDIA_LIMITS, mediaKindFromMime } from "@fastpace/shared";
 import { api, errorMessage } from "~/lib/api";
 import { serverApi, ServerApiError } from "~/lib/server-api";
 import { useWorkspace } from "~/lib/workspace";
-import { useEscape, useInterval } from "~/lib/hooks";
+import { useEscape } from "~/lib/hooks";
 import type { Account, Contact, MediaAssetInfo, ScheduledItem, WaContact, WaGroup } from "~/lib/types";
-import { displayPhone, formatScheduleTime, previewPhone, scheduleClock } from "~/lib/format";
+import { displayPhone, formatScheduleTime, previewPhone } from "~/lib/format";
 import { defaultScheduleLocal, zonedTimeToUtc } from "~/lib/datetime";
 import { cn, formatBytes, formatNumber, initials, newIdempotencyKey } from "~/lib/utils";
 import { Button, StatusBadge, buttonClasses } from "~/components/ui";
@@ -37,7 +36,7 @@ import {
 } from "~/components/shadcn/select";
 import { Textarea as UiTextarea } from "~/components/shadcn/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/shadcn/tooltip";
-import { LoadError, MediaKindIcon, UsageMeter } from "~/components/app-bits";
+import { LoadError, MediaKindIcon } from "~/components/app-bits";
 import { DEFAULT_REPEAT, computeRepeatDates, type RepeatSettings } from "~/components/repeat-picker";
 import { RecipientPanel, type RecipientTab } from "~/components/recipient-panel";
 import { SchedulePanel } from "~/components/schedule-panel";
@@ -150,10 +149,6 @@ export default function SchedulePage() {
   const queryName = searchParams.get("name") ?? "";
   const tz = me.workspace.timezone || "UTC";
   const country = me.workspace.country || "";
-  const [clockNow, setClockNow] = React.useState(() => new Date());
-  useInterval(() => setClockNow(new Date()), 30_000);
-  const currentLocalTime = scheduleClock(clockNow, tz);
-
   const [accounts, setAccounts] = React.useState<Account[]>(() => initialData.accounts);
   const [contacts, setContacts] = React.useState<Contact[]>(() => initialData.contacts);
   const [contactsTotal, setContactsTotal] = React.useState(() => initialData.contactsTotal ?? initialData.contacts.length);
@@ -176,9 +171,9 @@ export default function SchedulePage() {
     if (queryContactId && initialData.contacts.some((c) => c.id === queryContactId)) return "contact";
     return initialData.contacts.length === 0 ? "manual" : "contact";
   });
-  const [selectedContactId, setSelectedContactId] = React.useState(() => {
-    if (queryContactId && initialData.contacts.some((c) => c.id === queryContactId)) return queryContactId;
-    return "";
+  const [selectedContactIds, setSelectedContactIds] = React.useState<string[]>(() => {
+    if (queryContactId && initialData.contacts.some((c) => c.id === queryContactId)) return [queryContactId];
+    return [];
   });
   const [manualPhone, setManualPhone] = React.useState(() => (queryTo && !queryTo.endsWith("@g.us") ? queryTo : ""));
   const [namedRecipient, setNamedRecipient] = React.useState<{ to: string; name: string } | null>(() =>
@@ -234,7 +229,7 @@ export default function SchedulePage() {
       }
       if (queryContactId && conRes.contacts.some((c) => c.id === queryContactId)) {
         setRecipientMode("contact");
-        setSelectedContactId(queryContactId);
+        setSelectedContactIds([queryContactId]);
       }
     } catch (err) {
       setLoadError(errorMessage(err, "Couldn't load your numbers and contacts."));
@@ -349,7 +344,7 @@ export default function SchedulePage() {
       setNamedRecipient(queryName ? { to: queryTo, name: queryName } : null);
     } else if (queryContactId && contacts.some((c) => c.id === queryContactId)) {
       setRecipientMode("contact");
-      setSelectedContactId(queryContactId);
+      setSelectedContactIds([queryContactId]);
       setManualPhone("");
       setNamedRecipient(null);
     }
@@ -368,9 +363,12 @@ export default function SchedulePage() {
   }, []);
 
   const selectedAccount = React.useMemo(() => accounts?.find((a) => a.id === accountId) ?? null, [accounts, accountId]);
-  const selectedContact = React.useMemo(
-    () => contacts?.find((c) => c.id === selectedContactId) ?? null,
-    [contacts, selectedContactId],
+  const selectedContacts = React.useMemo(
+    () =>
+      selectedContactIds
+        .map((id) => contacts.find((c) => c.id === id))
+        .filter((c): c is Contact => Boolean(c)),
+    [contacts, selectedContactIds],
   );
   const selectedGroup = React.useMemo(
     () => groups.find((g) => g.id === selectedGroupJid) ?? null,
@@ -386,7 +384,8 @@ export default function SchedulePage() {
     [contacts, normalizedManual],
   );
 
-  const recipientValue = recipientMode === "contact" ? selectedContact?.phone ?? "" : manualPhone.trim();
+  const recipientValue =
+    recipientMode === "contact" ? selectedContacts.map((c) => c.phone).join(",") : manualPhone.trim();
   const signature = JSON.stringify([
     accountId,
     recipientMode,
@@ -554,12 +553,18 @@ export default function SchedulePage() {
     setRecipientMode("status");
   }
 
-  function handleSelectContact(contact: Contact) {
+  function handleToggleContact(contact: Contact) {
     if (attachment?.file) void promoteLocalAttachmentToMedia(attachment);
     setRecipientMode("contact");
-    setSelectedContactId(contact.id);
     setNamedRecipient(null);
     setManualPhone("");
+    setSelectedContactIds((prev) =>
+      prev.includes(contact.id) ? prev.filter((id) => id !== contact.id) : [...prev, contact.id],
+    );
+  }
+
+  function handleClearContacts() {
+    setSelectedContactIds([]);
   }
 
   function handleSelectGroup(group: WaGroup) {
@@ -572,7 +577,7 @@ export default function SchedulePage() {
   function handleUseManual() {
     if (attachment?.file) void promoteLocalAttachmentToMedia(attachment);
     setRecipientMode("manual");
-    setSelectedContactId("");
+    setSelectedContactIds([]);
     setSelectedGroupJid("");
   }
 
@@ -733,27 +738,27 @@ export default function SchedulePage() {
       return;
     }
 
-    let to: string;
+    let recipients: string[];
     if (recipientMode === "contact") {
-      if (!selectedContact) {
-        setFormError("Choose a contact, or enter a phone number manually.");
+      if (selectedContacts.length === 0) {
+        setFormError("Choose at least one contact, or enter a phone number manually.");
         return;
       }
-      if (selectedContact.optedOut) {
+      if (selectedContacts.some((c) => c.optedOut)) {
         setFormError(
-          "This contact has opted out of WhatsApp messages. Pick someone else, or resubscribe them from Contacts if they asked.",
+          "One of the selected contacts has opted out of WhatsApp messages. Remove them, or resubscribe them from Contacts if they asked.",
         );
         return;
       }
-      to = selectedContact.phone;
+      recipients = selectedContacts.map((c) => c.phone);
     } else if (recipientMode === "group") {
       if (!selectedGroupJid) {
         setFormError("Choose a WhatsApp group to post to.");
         return;
       }
-      to = selectedGroupJid;
+      recipients = [selectedGroupJid];
     } else if (namedRecipient) {
-      to = namedRecipient.to;
+      recipients = [namedRecipient.to];
     } else {
       if (!normalizedManual) {
         setFormError("Enter a valid phone number, including the country code if outside your workspace country.");
@@ -763,7 +768,7 @@ export default function SchedulePage() {
         setFormError("That number belongs to a contact who has opted out of WhatsApp messages.");
         return;
       }
-      to = normalizedManual;
+      recipients = [normalizedManual];
     }
     if (!text.trim() && !attachment?.asset) {
       setFormError(
@@ -798,44 +803,71 @@ export default function SchedulePage() {
       scheduledFor = whenUtc.toISOString();
     }
 
-    setSubmitting(true);
-    try {
-      const targetDates =
-        mode === "later" && whenUtc ? computeRepeatDates(whenUtc, repeat, undefined, tz) : [new Date(scheduledFor)];
+    const targetDates =
+      mode === "later" && whenUtc ? computeRepeatDates(whenUtc, repeat, undefined, tz) : [new Date(scheduledFor)];
+    const totalToSchedule = recipients.length * targetDates.length;
 
-      let firstScheduled: ScheduledItem | null = null;
-      let deduplicated = false;
-      for (let i = 0; i < targetDates.length; i++) {
-        const dt = targetDates[i];
-        const key = i === 0 ? idempotencyKey : `${idempotencyKey}_${i}`;
-        const res = await api<{ scheduled: ScheduledItem; deduplicated?: boolean }>("/scheduled", {
-          method: "POST",
-          body: {
-            accountId: selectedAccount.id,
-            to,
-            text: text.trim() ? text.trim() : undefined,
-            mediaAssetId: attachment?.asset?.id,
-            scheduledFor: dt.toISOString(),
-            timezone: tz,
-            idempotencyKey: key,
-          },
-        });
-        if (!firstScheduled) {
-          firstScheduled = res.scheduled;
-          deduplicated = Boolean(res.deduplicated);
+    if (!isGroupRecipient) {
+      if (messagesLimit != null) {
+        const available = Math.max(0, messagesLimit - me.usage.messagesSent - me.usage.pendingScheduled);
+        if (totalToSchedule > available) {
+          setFormError(
+            `This post needs ${formatNumber(totalToSchedule)} message${totalToSchedule === 1 ? "" : "s"}, but only ${formatNumber(available)} ${available === 1 ? "is" : "are"} left this month on the ${me.plan.name} plan.`,
+          );
+          return;
         }
       }
-      let scheduled = firstScheduled!;
+      if (pendingLimit != null) {
+        const freeSlots = Math.max(0, pendingLimit - me.usage.pendingScheduled);
+        if (totalToSchedule > freeSlots) {
+          setFormError(
+            `This post needs ${formatNumber(totalToSchedule)} queued slot${totalToSchedule === 1 ? "" : "s"}, but only ${formatNumber(freeSlots)} ${freeSlots === 1 ? "is" : "are"} available right now on the ${me.plan.name} plan. Wait for queued messages to send, or upgrade.`,
+          );
+          return;
+        }
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      const created: ScheduledItem[] = [];
+      let deduplicated = false;
+      let seq = 0;
+      for (const recipient of recipients) {
+        for (const dt of targetDates) {
+          const key = seq === 0 ? idempotencyKey : `${idempotencyKey}_${seq}`;
+          seq += 1;
+          const res = await api<{ scheduled: ScheduledItem; deduplicated?: boolean }>("/scheduled", {
+            method: "POST",
+            body: {
+              accountId: selectedAccount.id,
+              to: recipient,
+              text: text.trim() ? text.trim() : undefined,
+              mediaAssetId: attachment?.asset?.id,
+              scheduledFor: dt.toISOString(),
+              timezone: tz,
+              idempotencyKey: key,
+            },
+          });
+          created.push(res.scheduled);
+          if (res.deduplicated) deduplicated = true;
+        }
+      }
+      let scheduled = created[0]!;
       let immediateNote: string | null = null;
       if (mode === "now") {
-        try {
-          const started = await api<{ scheduled: ScheduledItem }>(`/scheduled/${scheduled.id}/send-now`, {
-            method: "POST",
-          });
-          scheduled = started.scheduled;
-        } catch (err) {
-          immediateNote = errorMessage(err, "It will go out on the next worker tick instead.");
-        }
+        const results = await Promise.allSettled(
+          created.map((item) =>
+            api<{ scheduled: ScheduledItem }>(`/scheduled/${item.id}/send-now`, { method: "POST" }),
+          ),
+        );
+        results.forEach((result, index) => {
+          if (result.status === "fulfilled") {
+            if (index === 0) scheduled = result.value.scheduled;
+          } else if (!immediateNote) {
+            immediateNote = errorMessage(result.reason, "It will go out on the next worker tick instead.");
+          }
+        });
       }
       try {
         await refresh();
@@ -845,7 +877,18 @@ export default function SchedulePage() {
       if (immediateNote) {
         toast.info(`Post queued. ${immediateNote}`);
       } else if (mode === "now") {
-        toast.success("Sending now — watch your messages for delivery.");
+        toast.success(
+          recipients.length > 1
+            ? `Sending now to ${recipients.length} contacts — watch your messages for delivery.`
+            : "Sending now — watch your messages for delivery.",
+        );
+      } else if (recipients.length > 1) {
+        toast.success(
+          targetDates.length > 1
+            ? `Scheduled ${formatNumber(totalToSchedule)} messages for ${formatNumber(recipients.length)} contacts starting ${formatScheduleTime(scheduled.scheduledFor, tz)}.`
+            : `Scheduled ${formatNumber(recipients.length)} messages for ${formatNumber(recipients.length)} contacts.`,
+        );
+        if (deduplicated) toast.info("Some copies were already scheduled, so we skipped the duplicates.");
       } else if (targetDates.length > 1) {
         toast.success(
           `Scheduled ${targetDates.length} repeating ${isGroupRecipient ? "group posts" : "messages"} starting ${formatScheduleTime(scheduled.scheduledFor, tz)}.`,
@@ -891,9 +934,11 @@ export default function SchedulePage() {
     recipientMode === "status"
       ? "My Status"
       : recipientMode === "contact"
-        ? selectedContact
-          ? `${selectedContact.name ? `${selectedContact.name} · ` : ""}${displayPhone(selectedContact.phone)}`
-          : ""
+        ? selectedContacts.length > 1
+          ? `${selectedContacts.length} contacts`
+          : selectedContacts[0]
+            ? `${selectedContacts[0].name ? `${selectedContacts[0].name} · ` : ""}${displayPhone(selectedContacts[0].phone)}`
+            : ""
         : recipientMode === "group"
           ? selectedGroup?.subject || selectedGroupLabel || "WhatsApp group"
           : namedRecipient
@@ -959,8 +1004,9 @@ export default function SchedulePage() {
           target={recipientMode}
           onSelectTab={handleSelectTab}
           contacts={contacts}
-          selectedContactId={selectedContactId}
-          onSelectContact={handleSelectContact}
+          selectedContactIds={selectedContactIds}
+          onToggleContact={handleToggleContact}
+          onClearContacts={handleClearContacts}
           country={country}
           manualPhone={manualPhone}
           onManualPhoneChange={(value) => {
@@ -1060,7 +1106,7 @@ export default function SchedulePage() {
 
         {/* Scrollable workspace */}
         <div className="min-h-0 flex-1 lg:overflow-y-auto">
-          <div className="grid min-w-0 xl:grid-cols-[minmax(0,1fr)_310px]">
+          <div className="min-w-0">
             {/* Editor column */}
             <div className="min-w-0">
               <div className="px-5 py-5 sm:px-6">
@@ -1364,15 +1410,11 @@ export default function SchedulePage() {
                   </div>
                 ) : null}
 
-                <div className="mt-3 flex flex-col gap-1 text-[11.5px] leading-relaxed text-ink-mute sm:flex-row sm:items-center sm:justify-between">
+                <div className="mt-3 text-[11.5px] leading-relaxed text-ink-mute">
                   <span>
                     {isStatusTarget
                       ? "One image or video up to 16 MB, or text on its own."
                       : "Image up to 5 MB · video or audio up to 16 MB · document up to 20 MB. One attachment per post."}
-                  </span>
-                  <span className="hidden sm:inline">
-                    Formatting: <code className="font-mono">*bold*</code> <code className="font-mono">_italic_</code>{" "}
-                    <code className="font-mono">~strike~</code> <code className="font-mono">```mono```</code>
                   </span>
                 </div>
               </div>
@@ -1385,7 +1427,6 @@ export default function SchedulePage() {
                   accountConnected={accountConnected}
                   accountLabel={selectedAccount?.label}
                   timeZone={tz}
-                  currentLocalTime={currentLocalTime}
                   whenLocal={whenLocal}
                   onWhenLocalChange={setWhenLocal}
                   repeat={repeat}
@@ -1405,83 +1446,6 @@ export default function SchedulePage() {
               ) : null}
             </div>
 
-            {/* Preview + allowance rail */}
-            <aside className="min-w-0 border-t border-line-soft px-5 py-5 sm:px-6 xl:border-l xl:border-t-0">
-              <MessagePreview
-                account={selectedAccount}
-                text={text}
-                attachment={attachment}
-                recipient={recipientLabel}
-                timeLabel={previewTime}
-                status={
-                  isStatusTarget
-                    ? {
-                        bgColor: statusBgColor,
-                        fontClass: statusFontClass(statusFont),
-                        audience: statusAudienceSummary,
-                      }
-                    : undefined
-                }
-                compact
-              />
-
-              <div className="mt-5 border-t border-line-soft pt-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[13.5px] font-semibold text-ink">Your sending allowance</h3>
-                  <Link to="/app/billing" className="text-[12px] font-semibold text-brand-bright hover:underline">
-                    {me.plan.name} plan
-                  </Link>
-                </div>
-                {isStatusTarget ? (
-                  <>
-                    <UsageMeter used={statusUsed} limit={statusLimit} className="mt-2.5" />
-                    <p className="mt-2 text-[12.5px] leading-relaxed text-ink-mute">
-                      {statusLimit == null
-                        ? `Unlimited Status posts on your ${me.plan.name} plan.`
-                        : statusLimit === 0
-                          ? `Status posts aren't included in your ${me.plan.name} plan.`
-                          : `${formatNumber(statusLimit)} Status post${statusLimit === 1 ? "" : "s"} included this month; ${formatNumber(Math.max(0, statusLimit - statusUsed))} left.`}
-                    </p>
-                  </>
-                ) : isGroupRecipient ? (
-                  <>
-                    <UsageMeter used={groupPostsUsed} limit={groupLimit} className="mt-2.5" />
-                    <p className="mt-2 text-[12.5px] leading-relaxed text-ink-mute">
-                      {groupLimit == null
-                        ? `Unlimited group posts on your ${me.plan.name} plan.`
-                        : `${formatNumber(groupLimit)} group post${groupLimit === 1 ? "" : "s"} included this month; ${formatNumber(Math.max(0, groupLimit - groupPostsUsed))} left.`}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <UsageMeter
-                      used={me.usage.messagesSent + me.usage.pendingScheduled}
-                      limit={messagesLimit}
-                      className="mt-2.5"
-                    />
-                    <p className="mt-2 text-[12.5px] leading-relaxed text-ink-mute">
-                      {remainingMessages == null
-                        ? `Unlimited scheduled messages on your ${me.plan.name} plan.`
-                        : `${formatNumber(remainingMessages)} message${remainingMessages === 1 ? "" : "s"} left this month, including queued ones.`}{" "}
-                      {pendingLimit == null
-                        ? "No queue limit."
-                        : queueFull
-                          ? `${formatNumber(pendingLimit)} queued now.`
-                          : `${formatNumber(me.usage.pendingScheduled)} of ${formatNumber(pendingLimit)} scheduled slots used.`}
-                    </p>
-                  </>
-                )}
-              </div>
-
-              <div className="mt-4 flex items-start gap-2 border-t border-line-soft pt-3.5 text-[12px] leading-relaxed text-ink-mute">
-                <Upload className="mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  <span className="font-semibold text-ink-soft">Number safety:</span> messages from each number go out
-                  one at a time with a {selectedAccount?.pacingSeconds ?? 3}-second gap. If your phone goes offline, the
-                  queue pauses until you reconnect.
-                </span>
-              </div>
-            </aside>
           </div>
         </div>
 

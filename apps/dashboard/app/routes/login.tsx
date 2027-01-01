@@ -116,14 +116,16 @@ export default function LoginPage() {
                       <CheckCircle2 className="size-3.5" /> Confirmation email sent. Check your inbox.
                     </div>
                   ) : (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => void resendVerification()}
-                      disabled={resending}
-                      className="mt-1 inline-flex items-center rounded-full px-2 py-1 font-semibold text-ink-soft transition hover:bg-white/[0.06] hover:text-white disabled:opacity-60"
+                      loading={resending}
+                      className="mt-1 h-7 rounded-full px-2 py-1 font-semibold text-ink-soft hover:bg-white/[0.06] hover:text-white"
                     >
                       {resending ? "Sending…" : "Resend confirmation email"}
-                    </button>
+                    </Button>
                   )
                 ) : null}
               </div>

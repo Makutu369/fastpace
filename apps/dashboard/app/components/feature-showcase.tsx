@@ -26,6 +26,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { cn } from "~/lib/utils";
+import { Button } from "./shadcn/button";
 
 /* ============================================================================
  * Shared motion & visibility hooks
@@ -112,15 +113,17 @@ function PauseControl({
 }) {
   if (hidden) return null;
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon-sm"
       onClick={onToggle}
       aria-label={paused ? `Play ${label} preview` : `Pause ${label} preview`}
       title={paused ? "Play animation" : "Pause animation"}
-      className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.05] text-ink-soft transition duration-150 hover:border-white/25 hover:bg-white/[0.1] hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
+      className="size-8 shrink-0 rounded-full border border-white/[0.12] bg-white/[0.05] p-0 text-ink-soft hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
     >
       {paused ? <Play className="size-3.5 translate-x-[0.5px] fill-current" /> : <Pause className="size-3.5 fill-current" />}
-    </button>
+    </Button>
   );
 }
 
@@ -287,20 +290,21 @@ export function PacingFeatureCard() {
               {PACING_GAPS.map((opt) => {
                 const selected = opt.seconds === gapSeconds;
                 return (
-                  <button
+                  <Button
                     key={opt.seconds}
                     type="button"
+                    variant={selected ? "light" : "ghost"}
                     onClick={() => {
                       setGapSeconds(opt.seconds);
                       setCycleKey((k) => k + 1);
                     }}
                     className={cn(
-                      "rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular transition-colors duration-150",
-                      selected ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-white",
+                      "h-auto rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular transition-colors duration-150",
+                      !selected && "text-ink-mute hover:bg-transparent hover:text-white",
                     )}
                   >
                     {opt.seconds}s
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -586,21 +590,22 @@ export function AttachmentsFeatureCard() {
             {ATTACHMENTS.map((item, i) => {
               const active = i === idx;
               return (
-                <button
+                <Button
                   key={item.id}
                   type="button"
+                  variant={active ? "light" : "ghost"}
                   onClick={() => {
                     setIdx(i);
                     setStage(2);
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150",
-                    active ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-white",
+                    "h-auto gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150",
+                    !active && "text-ink-mute hover:bg-transparent hover:text-white",
                   )}
                 >
                   <item.icon className="size-3" />
                   {item.badge}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -847,29 +852,33 @@ export function ReceiptsFeatureCard() {
         <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-[#1a1a1d] px-3 py-2">
           <span className="font-mono text-[11.5px] font-medium text-white">MSG-1042</span>
           <div className="inline-flex rounded-full bg-[#0e0e10] p-0.5">
-            <button
+            <Button
               type="button"
+              variant={mode === "delivered" ? "light" : "ghost"}
               onClick={() => {
                 setMode("delivered");
                 setStage(2);
               }}
               className={cn(
-                "rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
-                mode === "delivered" ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-white",
+                "h-auto rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
+                mode !== "delivered" && "text-ink-mute hover:bg-transparent hover:text-white",
               )}
             >
               Delivered
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => setMode("failed")}
               className={cn(
-                "rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
-                mode === "failed" ? "bg-danger-soft text-danger" : "text-ink-mute hover:text-white",
+                "h-auto rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
+                mode === "failed"
+                  ? "bg-danger-soft text-danger hover:bg-danger-soft hover:text-danger"
+                  : "text-ink-mute hover:bg-transparent hover:text-white",
               )}
             >
               Failed
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -1040,8 +1049,9 @@ export function OptOutFeatureCard() {
             </span>
             <span className="truncate text-[12px] font-semibold text-white">Tunde Bello</span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => {
               if (canceled) {
                 setPhase(0);
@@ -1051,7 +1061,7 @@ export function OptOutFeatureCard() {
                 setPhase(3);
               }
             }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.12] bg-white/[0.05] px-2.5 py-0.5 text-[10.5px] font-semibold text-ink-soft transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
+            className="h-auto shrink-0 gap-1 rounded-full border border-white/[0.12] bg-white/[0.05] px-2.5 py-0.5 text-[10.5px] font-semibold text-ink-soft hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
           >
             {canceled ? (
               <>
@@ -1060,7 +1070,7 @@ export function OptOutFeatureCard() {
             ) : (
               "Trigger STOP"
             )}
-          </button>
+          </Button>
         </div>
 
         {/* Thread + signal + queue */}
@@ -1248,13 +1258,14 @@ export function TeamFeatureCard() {
             {TEAM_MEMBERS.map((m, i) => {
               const selected = i === idx;
               return (
-                <button
+                <Button
                   key={m.name}
                   type="button"
+                  variant={selected ? "light" : "ghost"}
                   onClick={() => setIdx(i)}
                   className={cn(
-                    "flex items-center justify-center gap-1.5 rounded-full px-2 py-1.5 transition-colors duration-200",
-                    selected ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:bg-white/[0.05] hover:text-white",
+                    "h-auto flex items-center justify-center gap-1.5 rounded-full px-2 py-1.5 transition-colors duration-200",
+                    !selected && "text-ink-mute hover:bg-white/[0.05] hover:text-white",
                   )}
                 >
                   <div className="relative shrink-0">
@@ -1276,7 +1287,7 @@ export function TeamFeatureCard() {
                     ) : null}
                   </div>
                   <span className="truncate text-[11px] font-semibold leading-none">{m.role}</span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -1495,17 +1506,18 @@ export function StepComposeVisual() {
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {QUICK_TIMES.map((label, i) => (
-            <button
+            <Button
               key={label}
               type="button"
+              variant={i === activeIdx ? "light" : "ghost"}
               onClick={() => setSlotIdx(i)}
               className={cn(
-                "rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition-colors duration-150",
-                i === activeIdx ? "bg-white text-[#0e0e0e]" : "bg-white/[0.05] text-ink-mute hover:text-white",
+                "h-auto rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition-colors duration-150",
+                i !== activeIdx && "bg-white/[0.05] text-ink-mute hover:bg-white/[0.1] hover:text-white",
               )}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

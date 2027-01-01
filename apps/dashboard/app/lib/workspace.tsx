@@ -2,6 +2,7 @@ import * as React from "react";
 import { api, ApiError, errorMessage, isAbort } from "./api";
 import { authClient, getStoredWorkspaceId, storeWorkspaceId } from "./auth";
 import type { MeResponse } from "./types";
+import { Button } from "../components/ui";
 
 interface WorkspaceContextValue {
   me: MeResponse;
@@ -125,13 +126,9 @@ export function WorkspaceProvider({
           <h1 className="font-display text-2xl font-semibold text-ink">We couldn't load your workspace</h1>
           <p className="mt-2 text-sm text-ink-soft">{state.message}</p>
           <div className="mt-5 flex justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => void load("initial")}
-              className="h-10 rounded-full bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-deep"
-            >
+            <Button variant="primary" onClick={() => void load("initial")}>
               Try again
-            </button>
+            </Button>
             <a href="/login" className="flex h-10 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink hover:bg-paper">
               Sign in
             </a>

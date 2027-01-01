@@ -43,11 +43,17 @@ import {
   Input,
   Modal,
   PageHeader,
-  Select,
   StatusBadge,
   Textarea,
   buttonClasses,
 } from "~/components/ui";
+import {
+  Select as UiSelect,
+  SelectContent as UiSelectContent,
+  SelectItem as UiSelectItem,
+  SelectTrigger as UiSelectTrigger,
+  SelectValue as UiSelectValue,
+} from "~/components/shadcn/select";
 import { DetailRow, LoadError, MediaKindIcon } from "~/components/app-bits";
 import { DEFAULT_REPEAT, RepeatPicker, computeRepeatDates, type RepeatSettings } from "~/components/repeat-picker";
 import { useToast } from "~/components/Toast";
@@ -672,49 +678,48 @@ export default function StatusPage() {
                   <h2 className="font-display text-[17px] font-semibold tracking-[-0.015em] text-white">Create a status</h2>
                   <p className="mt-0.5 text-[14px] text-ink-mute">Choose where it goes, who sees it, and what it says.</p>
                 </div>
-                <div className="flex w-full items-center gap-0.5 rounded-full bg-white/[0.06] p-1 sm:inline-flex sm:w-fit" role="group" aria-label="When to post">
-                  <button
+                <div className="flex w-full items-center gap-1 rounded-full bg-white/[0.06] p-1 sm:inline-flex sm:w-fit" role="group" aria-label="When to post">
+                  <Button
                     type="button"
+                    variant={!scheduled ? "lime" : "ghost"}
+                    size="sm"
                     onClick={() => {
                       setScheduled(false);
                       setScheduledFor(null);
                     }}
                     aria-pressed={!scheduled}
-                    className={cn(
-                      "inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition sm:flex-initial",
-                      !scheduled
-                        ? "bg-surface-raised text-white"
-                        : "text-ink-mute hover:text-ink-soft",
-                    )}
+                    className="h-8 flex-1 rounded-full px-3.5 text-[12.5px] font-medium sm:flex-initial"
                   >
                     <Send className="size-3.5" /> Post now
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant={scheduled ? "lime" : "ghost"}
+                    size="sm"
                     onClick={() => setScheduled(true)}
                     aria-pressed={scheduled}
-                    className={cn(
-                      "inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition sm:flex-initial",
-                      scheduled
-                        ? "bg-surface-raised text-white"
-                        : "text-ink-mute hover:text-ink-soft",
-                    )}
+                    className="h-8 flex-1 rounded-full px-3.5 text-[12.5px] font-medium sm:flex-initial"
                   >
                     <CalendarClock className="size-3.5" /> Schedule
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               <div className="space-y-6 p-5 sm:p-6">
                 <div className="grid gap-5 sm:grid-cols-2">
                   <Field label="Post from" htmlFor="status-account">
-                    <Select id="status-account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.label} · {a.status === "connected" ? "Connected" : a.status.replace(/_/g, " ")}
-                        </option>
-                      ))}
-                    </Select>
+                    <UiSelect value={accountId} onValueChange={setAccountId}>
+                      <UiSelectTrigger id="status-account" className="h-10 w-full rounded-full px-4 text-[14.5px]">
+                        <UiSelectValue placeholder="Choose a number" />
+                      </UiSelectTrigger>
+                      <UiSelectContent>
+                        {accounts.map((a) => (
+                          <UiSelectItem key={a.id} value={a.id}>
+                            {a.label} · {a.status === "connected" ? "Connected" : a.status.replace(/_/g, " ")}
+                          </UiSelectItem>
+                        ))}
+                      </UiSelectContent>
+                    </UiSelect>
                   </Field>
 
                   <Field label="When to post">
@@ -729,14 +734,16 @@ export default function StatusPage() {
                           className="h-10 min-w-0 flex-1 [color-scheme:dark]"
                         />
                         {scheduledFor ? (
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="sm"
                             onClick={() => setScheduledFor(null)}
-                            className="inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[12.5px] font-medium text-ink-mute transition hover:bg-white/[0.06] hover:text-white"
+                            className="h-10 shrink-0 rounded-full px-3 text-[12.5px] font-medium text-ink-mute hover:bg-white/[0.06] hover:text-white"
                             aria-label="Clear schedule"
                           >
                             Clear
-                          </button>
+                          </Button>
                         ) : null}
                       </div>
                     ) : (
@@ -762,15 +769,16 @@ export default function StatusPage() {
                         const Icon = option.icon;
                         const active = audience === option.id;
                         return (
-                          <button
+                          <Button
                             key={option.id}
                             type="button"
+                            variant="ghost"
                             onClick={() => setAudience(option.id)}
                             aria-pressed={active}
                             className={cn(
-                              "flex items-center gap-3 rounded-xl border border-transparent px-3.5 py-2.5 text-left transition",
+                              "flex h-auto items-center justify-start gap-3 whitespace-normal rounded-xl border border-transparent px-3.5 py-2.5 text-left font-normal transition",
                               active
-                                ? "bg-white/[0.1]"
+                                ? "bg-white/[0.1] hover:bg-white/[0.1]"
                                 : "bg-surface hover:bg-white/[0.05]",
                             )}
                           >
@@ -786,7 +794,7 @@ export default function StatusPage() {
                               <span className="block truncate text-[13px] font-semibold text-white">{option.title}</span>
                               <span className="block truncate text-[11.5px] text-ink-mute">{option.desc}</span>
                             </span>
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -808,13 +816,15 @@ export default function StatusPage() {
                             />
                           </div>
                           {selectedContacts.length > 0 ? (
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="sm"
                               onClick={() => setSelectedContacts([])}
-                              className="inline-flex h-9 shrink-0 items-center rounded-full px-3 text-[12px] font-medium text-ink-mute transition hover:bg-white/[0.06] hover:text-white"
+                              className="h-9 shrink-0 rounded-full px-3 text-[12px] font-medium text-ink-mute hover:bg-white/[0.06] hover:text-white"
                             >
                               Clear ({selectedContacts.length})
-                            </button>
+                            </Button>
                           ) : null}
                         </div>
                         {contactsLoading ? (
@@ -838,13 +848,14 @@ export default function StatusPage() {
                               const label = contact.name || contact.notify || contact.verifiedName || (isLid ? "WhatsApp contact" : displayPhone(`+${contact.id.replace(/@.*/, "")}`));
                               const subtitle = isLid ? "Private WhatsApp ID" : displayPhone(`+${contact.id.replace(/@.*/, "")}`);
                               return (
-                                <button
+                                <Button
                                   key={contact.id}
                                   type="button"
+                                  variant="ghost"
                                   onClick={() => toggleContact(contact.id)}
                                   aria-pressed={checked}
                                   className={cn(
-                                    "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition",
+                                    "flex h-auto w-full items-center justify-between gap-2 whitespace-normal rounded-lg px-3 py-2 text-left font-normal transition",
                                     checked
                                       ? "bg-white/[0.09] text-white"
                                       : "text-ink-soft hover:bg-white/[0.04] hover:text-white",
@@ -864,7 +875,7 @@ export default function StatusPage() {
                                   >
                                     {checked ? <Check className="size-3" /> : null}
                                   </span>
-                                </button>
+                                </Button>
                               );
                             })}
                           </div>
@@ -895,35 +906,29 @@ export default function StatusPage() {
 
               <div className="space-y-5 border-t border-line-soft px-5 py-6 sm:px-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex w-full gap-0.5 rounded-full bg-white/[0.06] p-1 sm:inline-flex sm:w-fit" role="tablist" aria-label="Status type">
-                    <button
+                  <div className="flex w-full gap-1 rounded-full bg-white/[0.06] p-1 sm:inline-flex sm:w-fit" role="tablist" aria-label="Status type">
+                    <Button
                       type="button"
                       role="tab"
                       aria-selected={mode === "text"}
+                      variant={mode === "text" ? "lime" : "ghost"}
+                      size="sm"
                       onClick={() => setMode("text")}
-                      className={cn(
-                        "inline-flex h-8 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium transition sm:flex-initial",
-                        mode === "text"
-                          ? "bg-surface-raised text-white"
-                          : "text-ink-mute hover:text-ink-soft",
-                      )}
+                      className="h-8 flex-1 rounded-full px-4 text-[13px] font-medium sm:flex-initial"
                     >
                       <Type className="size-3.5" /> Text
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       role="tab"
                       aria-selected={mode === "image"}
+                      variant={mode === "image" ? "lime" : "ghost"}
+                      size="sm"
                       onClick={() => setMode("image")}
-                      className={cn(
-                        "inline-flex h-8 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium transition sm:flex-initial",
-                        mode === "image"
-                          ? "bg-surface-raised text-white"
-                          : "text-ink-mute hover:text-ink-soft",
-                      )}
+                      className="h-8 flex-1 rounded-full px-4 text-[13px] font-medium sm:flex-initial"
                     >
                       <ImageIcon className="size-3.5" /> Photo / Video
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -952,15 +957,17 @@ export default function StatusPage() {
                         <div className="text-[12.5px] font-medium text-ink-mute">Background</div>
                         <div className="flex flex-wrap items-center gap-2">
                           {BG_COLORS.map((c) => (
-                            <button
+                            <Button
                               key={c.hex}
                               type="button"
+                              variant="ghost"
+                              size="icon-sm"
                               onClick={() => setBgColor(c.hex)}
                               title={c.label}
                               aria-label={`Background ${c.label}`}
                               aria-pressed={bgColor === c.hex}
                               className={cn(
-                                "size-7 rounded-full border border-transparent transition",
+                                "size-7 rounded-full border border-transparent p-0 transition hover:bg-transparent",
                                 bgColor === c.hex
                                   ? "scale-110 ring-2 ring-white/40 ring-offset-2 ring-offset-surface"
                                   : "hover:scale-105",
@@ -975,20 +982,17 @@ export default function StatusPage() {
                         <div className="text-[12.5px] font-medium text-ink-mute">Font</div>
                         <div className="flex items-center gap-0.5 rounded-full bg-white/[0.06] p-1">
                           {FONTS.map((f) => (
-                            <button
+                            <Button
                               key={f.id}
                               type="button"
+                              variant={fontId === f.id ? "lime" : "ghost"}
+                              size="sm"
                               onClick={() => setFontId(f.id)}
                               aria-pressed={fontId === f.id}
-                              className={cn(
-                                "rounded-full px-3 py-1 text-[12px] font-medium transition",
-                                fontId === f.id
-                                  ? "bg-surface-raised text-white"
-                                  : "text-ink-mute hover:text-ink-soft",
-                              )}
+                              className="h-7 rounded-full px-3 py-1 text-[12px] font-medium"
                             >
                               {f.label}
-                            </button>
+                            </Button>
                           ))}
                         </div>
                       </div>
@@ -1021,34 +1025,39 @@ export default function StatusPage() {
                             {file.type.startsWith("video/") ? "Video" : "Image"} · {formatBytes(file.size)}
                           </div>
                         </div>
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => fileInputRef.current?.click()}
-                          className="inline-flex h-9 shrink-0 items-center rounded-full border border-line bg-surface px-3.5 text-[12.5px] font-semibold text-white transition hover:bg-surface-raised"
+                          className="h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-semibold"
                         >
                           Replace
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon-sm"
                           onClick={() => onPickFile(null)}
                           aria-label="Remove file"
-                          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
+                          className="size-9 shrink-0 rounded-full p-0 text-ink-mute hover:bg-white/[0.08] hover:text-white"
                         >
                           <X className="size-4" />
-                        </button>
+                        </Button>
                       </div>
                     ) : (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         onClick={() => fileInputRef.current?.click()}
-                        className="flex w-full flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-line bg-paper-deep/50 px-6 py-10 text-center transition hover:border-white/25 hover:bg-white/[0.02]"
+                        className="flex h-auto w-full flex-col items-center justify-center gap-2.5 whitespace-normal rounded-2xl border border-dashed border-line bg-paper-deep/50 px-6 py-10 text-center font-normal transition hover:border-white/25 hover:bg-white/[0.02]"
                       >
-                        <span className="flex size-10 items-center justify-center rounded-lg border border-line-soft bg-surface text-ink-soft">
+                        <span className="flex size-10 items-center justify-center rounded-full border border-line-soft bg-surface text-ink-soft">
                           <Upload className="size-4" />
                         </span>
                         <span className="text-[14px] font-semibold text-white">Upload a photo or video</span>
                         <span className="text-[12.5px] text-ink-mute">JPG, PNG, WEBP, MP4 or MOV</span>
-                      </button>
+                      </Button>
                     )}
 
                     <Field
@@ -1207,19 +1216,25 @@ export default function StatusPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {accounts.length > 1 ? (
-              <Select
-                aria-label="Filter status history by number"
-                value={historyAccountId}
-                onChange={(e) => setHistoryAccountId(e.target.value)}
-                className="h-9 w-auto min-w-[150px] rounded-full text-[13px]"
+              <UiSelect
+                value={historyAccountId || "__all__"}
+                onValueChange={(value) => setHistoryAccountId(value === "__all__" ? "" : value)}
               >
-                <option value="">All numbers</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.label}
-                  </option>
-                ))}
-              </Select>
+                <UiSelectTrigger
+                  aria-label="Filter status history by number"
+                  className="h-9 w-auto min-w-[150px] rounded-full text-[13px]"
+                >
+                  <UiSelectValue />
+                </UiSelectTrigger>
+                <UiSelectContent>
+                  <UiSelectItem value="__all__">All numbers</UiSelectItem>
+                  {accounts.map((a) => (
+                    <UiSelectItem key={a.id} value={a.id}>
+                      {a.label}
+                    </UiSelectItem>
+                  ))}
+                </UiSelectContent>
+              </UiSelect>
             ) : null}
             <Button variant="secondary" size="sm" onClick={() => void loadHistory("manual")} loading={historyRefreshing}>
               {!historyRefreshing ? <RefreshCw className="size-3.5" /> : null}
@@ -1234,16 +1249,15 @@ export default function StatusPage() {
               const active = historyFilter === tab.id;
               const count = historyCounts?.[tab.countKey];
               return (
-                <button
+                <Button
                   key={tab.id || "all"}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  variant={active ? "light" : "ghost"}
+                  size="sm"
                   onClick={() => setHistoryFilter(tab.id)}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-semibold transition",
-                    active ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:bg-white/[0.05] hover:text-white",
-                  )}
+                  className="h-8 rounded-full px-3.5 text-[12.5px] font-semibold"
                 >
                   {tab.label}
                   {typeof count === "number" ? (
@@ -1256,7 +1270,7 @@ export default function StatusPage() {
                       {count}
                     </span>
                   ) : null}
-                </button>
+                </Button>
               );
             })}
           </div>

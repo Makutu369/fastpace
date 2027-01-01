@@ -25,7 +25,6 @@ export interface SchedulePanelProps {
   accountConnected: boolean;
   accountLabel?: string;
   timeZone: string;
-  currentLocalTime: string;
   whenLocal: string;
   onWhenLocalChange: (value: string) => void;
   repeat: RepeatSettings;
@@ -39,7 +38,6 @@ export function SchedulePanel({
   accountConnected,
   accountLabel,
   timeZone,
-  currentLocalTime,
   whenLocal,
   onWhenLocalChange,
   repeat,
@@ -139,22 +137,7 @@ export function SchedulePanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h3 className="font-display text-[15px] font-semibold tracking-[-0.015em] text-white">
-            When should it go out?
-          </h3>
-          <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-mute">
-            {mode === "later"
-              ? repeat.frequency === "none"
-                ? "Pick a day and time."
-                : "Pick the first send; it repeats after that."
-              : accountConnected
-                ? "Starts within a few seconds."
-                : "Needs a connected number."}{" "}
-            Times are in {timeZone.replace(/_/g, " ")} (now {currentLocalTime}).
-          </p>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         <Tabs
           value={mode}
           onValueChange={(value) => onModeChange(value as "later" | "now")}
@@ -162,20 +145,20 @@ export function SchedulePanel({
         >
           <TabsList
             aria-label="When to send"
-            className="inline-flex h-11 w-full items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.03] p-1 sm:w-auto"
+            className="inline-flex h-10 w-full items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.035] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:w-auto"
           >
             <TabsTrigger
               value="later"
-              className="min-w-0 flex-1 gap-2 rounded-full px-4 text-[13.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none sm:flex-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
+              className="group h-full min-w-0 flex-1 gap-2 rounded-lg border-transparent px-4 text-[13px] font-medium tracking-[-0.005em] text-ink-mute shadow-none transition-colors hover:text-ink-soft focus-visible:ring-2 sm:flex-none dark:text-ink-mute data-[state=active]:border-transparent data-[state=active]:bg-white/[0.09] data-[state=active]:text-white data-[state=active]:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.35)] dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white/[0.09] dark:data-[state=active]:text-white"
             >
-              <CalendarClock className="size-4" /> Schedule
+              <CalendarClock className="size-4 text-ink-mute transition-colors group-data-[state=active]:text-white" /> Schedule
             </TabsTrigger>
             <TabsTrigger
               value="now"
               disabled={!accountConnected}
-              className="min-w-0 flex-1 gap-2 rounded-full px-4 text-[13.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none sm:flex-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
+              className="group h-full min-w-0 flex-1 gap-2 rounded-lg border-transparent px-4 text-[13px] font-medium tracking-[-0.005em] text-ink-mute shadow-none transition-colors hover:text-ink-soft focus-visible:ring-2 sm:flex-none dark:text-ink-mute data-[state=active]:border-transparent data-[state=active]:bg-white/[0.09] data-[state=active]:text-white data-[state=active]:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.35)] dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white/[0.09] dark:data-[state=active]:text-white"
             >
-              <Zap className="size-4" /> Send now
+              <Zap className="size-4 text-ink-mute transition-colors group-data-[state=active]:text-white" /> Send now
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -256,7 +239,7 @@ export function SchedulePanel({
                           aria-hidden="true"
                           className={cn(
                             "absolute bottom-1 size-1 rounded-full",
-                            isSelected ? "bg-[#0e0e0e]/60" : "bg-brand-bright",
+                            isSelected ? "bg-[#0e0e0e]/60" : "bg-white",
                           )}
                         />
                       ) : null}

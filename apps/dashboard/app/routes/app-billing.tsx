@@ -267,13 +267,15 @@ export default function BillingPage() {
           tone={verifyBanner.tone}
           title={verifyBanner.title}
           action={
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setVerifyBanner(null)}
-              className="inline-flex h-8 items-center rounded-full bg-white/[0.08] px-3.5 text-[13.5px] font-semibold text-white transition hover:bg-white/[0.15]"
+              className="h-8 rounded-full bg-white/[0.08] px-3.5 text-[13.5px] font-semibold text-white hover:bg-white/[0.15]"
             >
               Dismiss
-            </button>
+            </Button>
           }
         >
           {verifyBanner.message}

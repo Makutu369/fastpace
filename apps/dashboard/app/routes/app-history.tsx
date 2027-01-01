@@ -28,11 +28,16 @@ import {
   Input,
   Modal,
   PageHeader,
-  Select,
   Status,
   StatusBadge,
-  inputClasses,
 } from "~/components/ui";
+import {
+  Select as UiSelect,
+  SelectContent as UiSelectContent,
+  SelectItem as UiSelectItem,
+  SelectTrigger as UiSelectTrigger,
+  SelectValue as UiSelectValue,
+} from "~/components/shadcn/select";
 import { DetailRow, LoadError, MediaKindIcon } from "~/components/app-bits";
 import { cn } from "~/lib/utils";
 
@@ -213,73 +218,82 @@ export default function HistoryPage() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-mute" />
-            <input
+            <Input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by phone number or message text"
               aria-label="Search messages"
-              className={cn(inputClasses, "h-11 pl-11 pr-10")}
+              className="h-11 pl-11 pr-10"
             />
             {search ? (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => setSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-mute transition hover:bg-paper hover:text-ink"
+                className="absolute right-2 top-1/2 size-7 -translate-y-1/2 rounded-full p-0 text-ink-mute hover:bg-paper hover:text-ink"
               >
                 <X className="size-3.5" />
-              </button>
+              </Button>
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-11 items-center rounded-full border border-white/10 bg-white/[0.04] p-1" role="group" aria-label="Direction">
+            <div className="flex h-11 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1" role="group" aria-label="Direction">
               {[
                 { value: "", label: "All" },
                 { value: "outbound", label: "Sent" },
                 { value: "inbound", label: "Received" },
               ].map((opt) => (
-                <button
+                <Button
                   key={opt.value}
                   type="button"
+                  variant={direction === opt.value ? "light" : "ghost"}
+                  size="sm"
                   onClick={() => setDirection(opt.value)}
-                  className={cn(
-                    "inline-flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-semibold transition",
-                    direction === opt.value ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
-                  )}
+                  className="h-9 rounded-full px-3.5 text-[14.5px] font-semibold"
                 >
                   {opt.label}
-                </button>
+                </Button>
               ))}
             </div>
-            <Select
-              aria-label="Filter by status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              wrapperClassName="w-[160px]"
-              className="h-11 text-[15px]"
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-            {accounts.length > 1 ? (
-              <Select
-                aria-label="Filter by number"
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                wrapperClassName="w-[180px]"
-                className="h-11 text-[15px]"
+            <div className="w-[160px]">
+              <UiSelect
+                value={status || "__all__"}
+                onValueChange={(value) => setStatus(value === "__all__" ? "" : value)}
               >
-                <option value="">All numbers</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.label}
-                  </option>
-                ))}
-              </Select>
+                <UiSelectTrigger aria-label="Filter by status" className="h-11 w-full rounded-full text-[15px]">
+                  <UiSelectValue />
+                </UiSelectTrigger>
+                <UiSelectContent>
+                  {STATUS_OPTIONS.map((opt) => (
+                    <UiSelectItem key={opt.value || "__all__"} value={opt.value || "__all__"}>
+                      {opt.label}
+                    </UiSelectItem>
+                  ))}
+                </UiSelectContent>
+              </UiSelect>
+            </div>
+            {accounts.length > 1 ? (
+              <div className="w-[180px]">
+                <UiSelect
+                  value={accountId || "__all__"}
+                  onValueChange={(value) => setAccountId(value === "__all__" ? "" : value)}
+                >
+                  <UiSelectTrigger aria-label="Filter by number" className="h-11 w-full rounded-full text-[15px]">
+                    <UiSelectValue />
+                  </UiSelectTrigger>
+                  <UiSelectContent>
+                    <UiSelectItem value="__all__">All numbers</UiSelectItem>
+                    {accounts.map((a) => (
+                      <UiSelectItem key={a.id} value={a.id}>
+                        {a.label}
+                      </UiSelectItem>
+                    ))}
+                  </UiSelectContent>
+                </UiSelect>
+              </div>
             ) : null}
           </div>
         </div>
@@ -295,18 +309,20 @@ export default function HistoryPage() {
               )}
             </span>
             {hasFilters ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 onClick={() => {
                   setSearch("");
                   setStatus("");
                   setAccountId("");
                   setDirection("");
                 }}
-                className="font-semibold text-brand-bright hover:underline"
+                className="h-auto px-0 text-[14px] font-semibold text-ink-soft hover:text-white hover:underline"
               >
                 Clear filters
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -367,10 +383,11 @@ export default function HistoryPage() {
                 const inbound = m.direction === "inbound";
                 return (
                   <li key={m.id}>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       onClick={() => setDetail(m)}
-                      className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-paper/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/70 sm:gap-4 sm:px-5"
+                      className="flex h-auto w-full items-start justify-start gap-3 whitespace-normal rounded-none px-4 py-3.5 text-left font-normal hover:bg-paper/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/70 sm:gap-4 sm:px-5"
                     >
                       <span className="mt-1 shrink-0 text-ink-mute">
                         {inbound ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}
@@ -425,7 +442,7 @@ export default function HistoryPage() {
                           {formatTimeOnly(m.createdAt, tz)}
                         </div>
                       </div>
-                    </button>
+                    </Button>
                   </li>
                 );
               })}

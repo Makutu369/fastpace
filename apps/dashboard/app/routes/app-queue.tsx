@@ -360,16 +360,18 @@ export default function QueuePage() {
             {TABS.map((t) => {
               const active = t.key === tab;
               return (
-                <button
+                <Button
                   key={t.key}
                   ref={active ? activeTabRef : undefined}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  variant={active ? "light" : "ghost"}
+                  size="sm"
                   onClick={() => selectTab(t.key)}
                   className={cn(
-                    "inline-flex min-h-9 shrink-0 snap-start items-center gap-1.5 rounded-full px-3 py-1.5 text-[14.5px] font-semibold transition sm:text-[15px]",
-                    active ? "bg-white text-[#0e0e0e] shadow-sm" : "text-ink-soft hover:bg-white/[0.06] hover:text-ink",
+                    "h-auto min-h-9 shrink-0 snap-start gap-1.5 rounded-full px-3 py-1.5 text-[14.5px] font-semibold sm:text-[15px]",
+                    active && "shadow-sm",
                   )}
                 >
                 {t.label}
@@ -378,7 +380,7 @@ export default function QueuePage() {
                     {me.usage.pendingScheduled}
                   </span>
                 ) : null}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -517,10 +519,11 @@ function QueueRow({
       className={cn("relative px-4 py-4 transition sm:px-5", highlighted ? "bg-brand-soft/25 ring-2 ring-inset ring-brand-bright/45" : "hover:bg-paper/40")}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={onOpen}
-          className="flex min-w-0 flex-1 items-start gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 sm:gap-4"
+          className="flex h-auto min-w-0 flex-1 items-start justify-start gap-3.5 whitespace-normal rounded-2xl px-0 py-0 text-left font-normal hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 sm:gap-4"
         >
           <div className="w-[82px] shrink-0 pt-0.5">
             <div className="text-[13.5px] font-medium text-ink-mute">{scheduleDayLabel(item.scheduledFor, tz)}</div>
@@ -561,7 +564,7 @@ function QueueRow({
               </div>
             ) : null}
           </div>
-        </button>
+        </Button>
 
         <div className="flex shrink-0 flex-row items-center justify-between gap-2 pl-[96px] sm:flex-col sm:items-end sm:justify-start sm:pl-0">
           <StatusBadge status={item.status} kind="scheduled" />
@@ -584,13 +587,15 @@ function QueueRow({
                 Cancel
               </Button>
             ) : null}
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={onOpen}
-              className="rounded-full px-2.5 py-1 text-[14px] font-semibold text-brand-bright transition hover:bg-brand-soft/60"
+              className="h-auto rounded-full px-2.5 py-1 text-[14px] font-semibold text-ink-soft hover:bg-white/[0.06] hover:text-white"
             >
               Details
-            </button>
+            </Button>
           </div>
         </div>
       </div>

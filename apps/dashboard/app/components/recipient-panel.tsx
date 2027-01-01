@@ -43,8 +43,9 @@ export interface RecipientPanelProps {
   target: "contact" | "group" | "status" | "manual";
   onSelectTab: (tab: RecipientTab) => void;
   contacts: Contact[];
-  selectedContactId: string;
-  onSelectContact: (contact: Contact) => void;
+  selectedContactIds: string[];
+  onToggleContact: (contact: Contact) => void;
+  onClearContacts: () => void;
   country: string;
   manualPhone: string;
   onManualPhoneChange: (value: string) => void;
@@ -74,8 +75,9 @@ export function RecipientPanel({
   target,
   onSelectTab,
   contacts,
-  selectedContactId,
-  onSelectContact,
+  selectedContactIds,
+  onToggleContact,
+  onClearContacts,
   country,
   manualPhone,
   onManualPhoneChange,
@@ -180,7 +182,7 @@ export function RecipientPanel({
 
         <TabsList
           aria-label="Recipient type"
-          className="grid h-11 w-full grid-cols-3 rounded-full border border-white/[0.07] bg-white/[0.03] p-1"
+          className="grid h-10 w-full grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-white/[0.035] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -188,9 +190,9 @@ export function RecipientPanel({
               <TabsTrigger
                 key={tab.id}
                 value={tab.id}
-                className="gap-1.5 rounded-full px-2 text-[12.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
+                className="group h-full gap-2 rounded-lg border-transparent px-2 text-[12.5px] font-medium tracking-[-0.005em] text-ink-mute shadow-none transition-colors hover:text-ink-soft focus-visible:ring-2 dark:text-ink-mute data-[state=active]:border-transparent data-[state=active]:bg-white/[0.09] data-[state=active]:text-white data-[state=active]:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.35)] dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white/[0.09] dark:data-[state=active]:text-white"
               >
-                <Icon className="size-3.5 shrink-0" />
+                <Icon className="size-3.5 shrink-0 text-ink-mute transition-colors group-data-[state=active]:text-white" />
                 {tab.label}
               </TabsTrigger>
             );
@@ -232,7 +234,7 @@ export function RecipientPanel({
             >
               <TabsList
                 aria-label="Status audience"
-                className="grid h-10 w-full grid-cols-3 rounded-full border border-white/[0.07] bg-white/[0.03] p-1"
+                className="grid h-9 w-full grid-cols-3 gap-1 rounded-lg border border-white/[0.08] bg-white/[0.035] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
               >
                 {STATUS_AUDIENCE_OPTIONS.map((option) => {
                   const Icon = option.icon;
@@ -240,9 +242,9 @@ export function RecipientPanel({
                     <TabsTrigger
                       key={option.id}
                       value={option.id}
-                      className="gap-1 rounded-full px-1.5 text-[11.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
+                      className="group h-full gap-1.5 rounded-md border-transparent px-1.5 text-[11.5px] font-medium text-ink-mute shadow-none transition-colors hover:text-ink-soft focus-visible:ring-2 dark:text-ink-mute data-[state=active]:border-transparent data-[state=active]:bg-white/[0.09] data-[state=active]:text-white data-[state=active]:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.35)] dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white/[0.09] dark:data-[state=active]:text-white"
                     >
-                      <Icon className="size-3 shrink-0" />
+                      <Icon className="size-3 shrink-0 text-ink-mute transition-colors group-data-[state=active]:text-white" />
                       {option.label}
                     </TabsTrigger>
                   );
@@ -508,14 +510,14 @@ export function RecipientPanel({
 
             <ul className="space-y-0.5">
               {filteredContacts.map((c) => {
-                const active = target === "contact" && c.id === selectedContactId;
+                const active = selectedContactIds.includes(c.id);
                 return (
                   <li key={c.id}>
                     <Button
                       type="button"
                       variant="ghost"
                       onClick={() => {
-                        if (!c.optedOut) onSelectContact(c);
+                        if (!c.optedOut) onToggleContact(c);
                       }}
                       disabled={c.optedOut}
                       aria-pressed={active}
@@ -540,7 +542,14 @@ export function RecipientPanel({
                           {c.optedOut ? " · opted out" : ""}
                         </span>
                       </span>
-                      {active ? <Check className="size-4 shrink-0 text-white" /> : null}
+                      <span
+                        className={cn(
+                          "flex size-5 shrink-0 items-center justify-center rounded-md border transition",
+                          active ? "border-white bg-white text-[#0e0e0e]" : "border-white/15 text-transparent",
+                        )}
+                      >
+                        <Check className="size-3" strokeWidth={3} />
+                      </span>
                     </Button>
                   </li>
                 );
@@ -553,6 +562,21 @@ export function RecipientPanel({
                 </li>
               ) : null}
             </ul>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line-soft px-5 py-2.5 text-[11.5px] text-ink-mute sm:px-6">
+            <span>{selectedContactIds.length} selected</span>
+            {selectedContactIds.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onClearContacts}
+                className="h-6 rounded-full px-2 text-[11.5px] text-ink-soft"
+              >
+                Clear
+              </Button>
+            ) : null}
           </div>
 
           <div className="shrink-0 border-t border-line-soft px-5 py-3 sm:px-6">

@@ -29,7 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "~/components/Logo";
-import { Alert, Avatar, Skeleton } from "~/components/ui";
+import { Alert, Avatar, Button, Skeleton } from "~/components/ui";
 import { useInterval } from "~/lib/hooks";
 import { api, isAbort } from "~/lib/api";
 import type { MeResponse, OverviewResponse } from "~/lib/types";
@@ -127,18 +127,19 @@ function WorkspaceUnavailable({ error, onRetry }: { error: string | null; onRetr
           </p>
         ) : null}
         <div className="mt-5 flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="light"
+            size="sm"
             onClick={() => {
               setRetrying(true);
               onRetry();
             }}
-            disabled={retrying}
-            className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-[13px] font-semibold text-paper transition hover:bg-white/90 disabled:opacity-60"
+            loading={retrying}
+            className="h-9 px-4 text-[13px] font-semibold"
           >
-            <RefreshCw className={cn("size-3.5", retrying && "animate-spin")} aria-hidden="true" />
+            {!retrying ? <RefreshCw className="size-3.5" aria-hidden="true" /> : null}
             {retrying ? "Retrying…" : "Try again"}
-          </button>
+          </Button>
           <Link
             to="/login"
             className="inline-flex h-9 items-center rounded-full px-3 text-[13px] font-medium text-ink-soft transition hover:bg-white/[0.06] hover:text-ink"
@@ -348,15 +349,17 @@ function SidebarContent({ onNavigate, initialOverview }: { onNavigate?: () => vo
             <div className="truncate text-[13.5px] font-semibold leading-tight text-white">{me.user.name}</div>
             <div className="mt-0.5 truncate text-[12px] leading-tight text-ink-mute">{me.workspace.name}</div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={() => void signOut()}
             title="Sign out"
             aria-label="Sign out"
-            className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-white"
+            className="size-7 shrink-0 rounded-full p-0 text-ink-mute hover:bg-white/[0.08] hover:text-white"
           >
             <LogOut className="size-3.5" />
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -526,16 +529,18 @@ function AppShell({ initialOverview }: { initialOverview?: OverviewResponse | nu
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 border-b border-line-soft bg-paper-deep/95 backdrop-blur-xl pt-safe lg:hidden">
         <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="icon"
             onClick={() => setMenuOpen(true)}
             aria-label="Open navigation"
             aria-controls="mobile-navigation"
             aria-expanded={menuOpen}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface text-white transition active:scale-95 hover:bg-surface-raised"
+            className="size-10 shrink-0 rounded-full border border-line-soft bg-surface text-white hover:bg-surface-raised"
           >
             <Menu className="size-4.5" />
-          </button>
+          </Button>
           <span className="min-w-0 flex-1 truncate text-center font-display text-[16px] font-semibold tracking-[-0.015em] text-white">
             {pageTitle}
           </span>
@@ -554,14 +559,16 @@ function AppShell({ initialOverview }: { initialOverview?: OverviewResponse | nu
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation" id="mobile-navigation">
           <div className="absolute inset-0 animate-fade-in bg-black/75 backdrop-blur-xs" onClick={() => setMenuOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-[288px] max-w-[86vw] animate-slide-in border-r border-line-soft bg-paper-deep shadow-pop">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setMenuOpen(false)}
               aria-label="Close navigation"
-              className="absolute right-3 top-4 z-10 flex size-9 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/10 hover:text-white"
+              className="absolute right-3 top-4 z-10 size-9 rounded-full text-ink-mute hover:bg-white/10 hover:text-white"
             >
               <X className="size-4.5" />
-            </button>
+            </Button>
             <div className="flex h-full flex-col pb-safe pt-safe">
               <SidebarContent onNavigate={() => setMenuOpen(false)} initialOverview={initialOverview} />
             </div>

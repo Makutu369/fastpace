@@ -4,7 +4,6 @@ import {
   Ban,
   Check,
   CheckCheck,
-  ChevronDown,
   CircleAlert,
   CircleCheck,
   CircleDashed,
@@ -28,21 +27,30 @@ import {
 import { cn } from "~/lib/utils";
 import { statusTone, accountStatusLabel, scheduledStatusLabel, messageStatusLabel } from "@fastpace/shared";
 
+import { Button as ShadcnButton, buttonVariants } from "./shadcn/button";
+import { Input as ShadcnInput } from "./shadcn/input";
+import { Textarea as ShadcnTextarea } from "./shadcn/textarea";
+import { Label } from "./shadcn/label";
+import { Switch as ShadcnSwitch } from "./shadcn/switch";
+import { Card as ShadcnCard, CardDescription, CardHeader as ShadcnCardHeader, CardTitle } from "./shadcn/card";
+import { Badge as ShadcnBadge } from "./shadcn/badge";
+import { Alert as ShadcnAlert, AlertDescription, AlertTitle } from "./shadcn/alert";
+import { Avatar as ShadcnAvatar, AvatarFallback } from "./shadcn/avatar";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "./shadcn/dialog";
+import { Skeleton as ShadcnSkeleton } from "./shadcn/skeleton";
+
 /* ------------------------------------------------------------------ Button */
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "danger-soft" | "lime" | "light" | "link";
 type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm";
-
-const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-white text-[#0e0e0e] hover:bg-white/90 active:bg-white/80",
-  secondary: "bg-surface text-white border border-transparent hover:bg-surface-raised",
-  ghost: "bg-transparent text-ink-soft hover:bg-white/[0.06] hover:text-white",
-  danger: "bg-[#d94449] text-white hover:bg-[#c53a3f]",
-  "danger-soft": "bg-danger-soft text-danger border border-danger/20 hover:bg-danger/20",
-  lime: "bg-surface-raised text-white border border-transparent hover:bg-white/10",
-  light: "bg-white text-[#0e0e0e] hover:bg-white/90",
-  link: "bg-transparent text-ink-soft hover:text-white underline-offset-4 hover:underline px-0 h-auto",
-};
 
 const buttonSizes: Record<ButtonSize, string> = {
   sm: "h-9 px-3.5 text-[13.5px] rounded-full gap-1.5",
@@ -52,14 +60,27 @@ const buttonSizes: Record<ButtonSize, string> = {
   "icon-sm": "h-9 w-9 rounded-full",
 };
 
+const buttonVariantOverrides: Partial<Record<ButtonVariant, string>> = {
+  secondary: "border border-transparent bg-surface hover:bg-surface-raised",
+  ghost: "hover:bg-white/[0.06]",
+  danger: "bg-[#d94449] hover:bg-[#c53a3f]",
+  "danger-soft": "border border-danger/20 bg-danger-soft hover:bg-danger/20",
+  lime: "border border-transparent bg-surface-raised hover:bg-white/10",
+  light: "hover:bg-white/90",
+  link: "h-auto px-0 text-ink-soft underline-offset-4 hover:text-white hover:underline",
+};
+
+function legacyButtonExtras(variant: ButtonVariant, size: ButtonSize) {
+  return cn(
+    "rounded-full font-semibold tracking-[-0.01em] whitespace-nowrap select-none transition-all duration-200 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70",
+    variant !== "link" && buttonSizes[size],
+    buttonVariantOverrides[variant],
+  );
+}
+
 export function buttonClasses(options: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
   const { variant = "primary", size = "md", className } = options;
-  return cn(
-    "inline-flex items-center justify-center font-semibold tracking-[-0.01em] whitespace-nowrap select-none transition-all duration-200 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70",
-    variant !== "link" && buttonSizes[size],
-    buttonVariants[variant],
-    className,
-  );
+  return cn(buttonVariants({ variant, size }), legacyButtonExtras(variant, size), className);
 }
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -73,16 +94,18 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
   ref,
 ) {
   return (
-    <button
+    <ShadcnButton
       ref={ref}
       type={type}
+      variant={variant}
+      size={size}
       disabled={disabled || loading}
-      className={buttonClasses({ variant, size, className })}
+      className={cn(legacyButtonExtras(variant, size), className)}
       {...props}
     >
       {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
       {children}
-    </button>
+    </ShadcnButton>
   );
 });
 
@@ -95,13 +118,13 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={cn(inputClasses, "h-10 text-[14.5px]", className)} {...props} />;
+  return <ShadcnInput ref={ref} className={cn(inputClasses, "h-10 text-[14.5px]", className)} {...props} />;
 });
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, ...props }, ref) {
     return (
-      <textarea
+      <ShadcnTextarea
         ref={ref}
         className={cn(inputClasses, "min-h-[120px] resize-y rounded-2xl px-4 py-3 leading-relaxed", className)}
         {...props}
@@ -109,31 +132,6 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
     );
   },
 );
-
-export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
-  wrapperClassName?: string;
-}
-
-export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { className, wrapperClassName, children, ...props },
-  ref,
-) {
-  return (
-    <div className={cn("relative", wrapperClassName)}>
-      <select
-        ref={ref}
-        className={cn(inputClasses, "h-10 cursor-pointer appearance-none pr-10 text-[14.5px] [&>option]:bg-[#141414] [&>option]:text-white [&>optgroup]:bg-[#141414] [&>optgroup]:text-ink-mute", className)}
-        {...props}
-      >
-        {children}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-ink-mute"
-        aria-hidden
-      />
-    </div>
-  );
-});
 
 export function Field({
   label,
@@ -160,11 +158,11 @@ export function Field({
     <div className={cn("space-y-1.5", className)}>
       {label ? (
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor={htmlFor} className="text-[15px] font-medium text-ink">
+          <Label htmlFor={htmlFor} className="text-[15px] font-medium text-ink">
             {label}
             {required ? <span className="ml-0.5 text-ink-soft">*</span> : null}
             {optional ? <span className="ml-1.5 font-normal text-ink-mute">optional</span> : null}
-          </label>
+          </Label>
           {action}
         </div>
       ) : null}
@@ -194,26 +192,14 @@ export function Switch({
   id?: string;
 }) {
   return (
-    <button
+    <ShadcnSwitch
       id={id}
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
+      checked={checked}
+      onCheckedChange={onChange}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-[24px] w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 disabled:opacity-50",
-        checked ? "border-brand bg-brand" : "border-white/15 bg-white/10",
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block size-4.5 rounded-full bg-white shadow-sm transition-transform",
-          checked ? "translate-x-[21px]" : "translate-x-[2px]",
-        )}
-      />
-    </button>
+      aria-label={label}
+      className="h-6 w-11 data-[state=checked]:bg-white data-[state=unchecked]:bg-white/10 [&>span]:data-[state=checked]:bg-[#0e0e0e]"
+    />
   );
 }
 
@@ -225,9 +211,12 @@ export function Card({
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & { children: React.ReactNode }) {
   return (
-    <div className={cn("rounded-2xl border border-white/[0.05] bg-surface shadow-card", className)} {...props}>
+    <ShadcnCard
+      className={cn("gap-0 rounded-2xl border-white/[0.05] bg-surface py-0 shadow-card", className)}
+      {...props}
+    >
       {children}
-    </div>
+    </ShadcnCard>
   );
 }
 
@@ -243,13 +232,17 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4 px-5 pt-5 pb-4 sm:px-6", className)}>
+    <ShadcnCardHeader
+      className={cn("flex flex-row items-start justify-between gap-4 px-5 pt-5 pb-4 sm:px-6", className)}
+    >
       <div className="min-w-0">
-        <h2 className="font-display text-[15.5px] font-semibold tracking-[-0.015em] text-white">{title}</h2>
-        {description ? <p className="mt-0.5 text-[15px] leading-relaxed text-ink-mute">{description}</p> : null}
+        <CardTitle className="font-display text-[15.5px] font-semibold tracking-[-0.015em] text-white">{title}</CardTitle>
+        {description ? (
+          <CardDescription className="mt-0.5 text-[15px] leading-relaxed text-ink-mute">{description}</CardDescription>
+        ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
-    </div>
+    </ShadcnCardHeader>
   );
 }
 
@@ -317,7 +310,8 @@ export function Badge({
   className?: string;
 }) {
   return (
-    <span
+    <ShadcnBadge
+      variant="outline"
       className={cn(
         "inline-flex items-center gap-1.5 rounded-[5px] border border-white/[0.14] px-1.5 py-[3px] text-[12.5px] font-medium leading-none tracking-[0.005em] whitespace-nowrap",
         toneText[tone],
@@ -325,7 +319,7 @@ export function Badge({
       )}
     >
       {children}
-    </span>
+    </ShadcnBadge>
   );
 }
 
@@ -394,7 +388,7 @@ export function LoadingBlock({ label = "Loading…", className }: { label?: stri
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("skeleton rounded-xl", className)} aria-hidden />;
+  return <ShadcnSkeleton className={cn("skeleton rounded-xl", className)} aria-hidden />;
 }
 
 /* --------------------------------------------------------------- EmptyState */
@@ -441,56 +435,47 @@ export function Modal({
   footer?: React.ReactNode;
   size?: "sm" | "md" | "lg";
 }) {
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
   const widths = { sm: "sm:max-w-md", md: "sm:max-w-lg", lg: "sm:max-w-2xl" };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" role="presentation">
-      <div className="absolute inset-0 animate-fade-in bg-black/75 backdrop-blur-sm" onClick={onClose} aria-hidden />
-      <div
-        role="dialog"
-        aria-modal="true"
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
         className={cn(
-          "relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-pop animate-pop-in sm:rounded-2xl",
+          "flex max-h-[92dvh] flex-col gap-0 overflow-hidden rounded-2xl border-white/[0.06] bg-surface p-0 text-white shadow-pop",
           widths[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line-soft px-5 py-4 sm:px-6">
+        <DialogHeader className="flex flex-row items-start justify-between gap-4 border-b border-line-soft px-5 py-4 text-left sm:px-6">
           <div className="min-w-0">
-            <h2 className="font-display text-[19px] font-semibold tracking-[-0.015em] text-white">{title}</h2>
-            {description ? <p className="mt-1 text-[15px] leading-relaxed text-ink-mute">{description}</p> : null}
+            <DialogTitle className="font-display text-[19px] font-semibold tracking-[-0.015em] text-white">
+              {title}
+            </DialogTitle>
+            {description ? (
+              <DialogDescription className="mt-1 text-[15px] leading-relaxed text-ink-mute">
+                {description}
+              </DialogDescription>
+            ) : null}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-1 -mt-1 rounded-full p-1.5 text-ink-mute transition hover:bg-white/10 hover:text-white"
-          >
-            <X className="size-4.5" />
-          </button>
-        </div>
+          <DialogClose asChild>
+            <ShadcnButton
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Close"
+              className="-mr-1 -mt-1 size-8 rounded-full text-ink-mute hover:bg-white/10 hover:text-white"
+            >
+              <X className="size-4.5" />
+            </ShadcnButton>
+          </DialogClose>
+        </DialogHeader>
         {children ? <div className="overflow-y-auto px-5 py-5 sm:px-6">{children}</div> : null}
         {footer ? (
-          <div className="flex flex-col-reverse gap-2 border-t border-line-soft bg-paper-deep px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-6 sm:pb-3.5 [&>*]:w-full sm:[&>*]:w-auto">
+          <DialogFooter className="flex flex-col-reverse gap-2 border-t border-line-soft bg-paper-deep px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-6 sm:pb-3.5 [&>*]:w-full sm:[&>*]:w-auto">
             {footer}
-          </div>
+          </DialogFooter>
         ) : null}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -579,10 +564,10 @@ export function CopyButton({
   }
 
   return (
-    <button type="button" onClick={() => void copy()} className={buttonClasses({ variant, size, className })}>
+    <Button type="button" variant={variant} size={size} className={className} onClick={() => void copy()}>
       {copied ? <Check className="size-3.5 text-lime" /> : <Copy className="size-3.5" />}
       {copied ? "Copied" : label}
-    </button>
+    </Button>
   );
 }
 
@@ -627,26 +612,24 @@ export function Alert({
   action?: React.ReactNode;
   className?: string;
 }) {
-  const tones = {
-    info: "border-info/30 bg-info-soft text-[#c7d2fe]",
-    warn: "border-warn/30 bg-warn-soft text-[#fde68a]",
-    danger: "border-danger/30 bg-danger-soft text-[#fecaca]",
-    success: "border-[#10b981]/30 bg-[#10b981]/14 text-[#a7f3d0]",
-  } as const;
   return (
-    <div
+    <ShadcnAlert
+      variant={tone}
       className={cn(
-        "flex flex-col gap-2 rounded-2xl border px-4 py-3.5 text-[15px] leading-relaxed sm:flex-row sm:items-center sm:justify-between",
-        tones[tone],
+        "flex flex-col gap-2 rounded-2xl px-4 py-3.5 text-[15px] leading-relaxed sm:flex-row sm:items-center sm:justify-between",
         className,
       )}
     >
       <div className="min-w-0">
-        {title ? <div className="font-semibold text-white">{title}</div> : null}
-        {children ? <div className={cn(title && "mt-0.5", "opacity-90")}>{children}</div> : null}
+        {title ? <AlertTitle className="col-start-auto font-semibold text-white">{title}</AlertTitle> : null}
+        {children ? (
+          <AlertDescription className={cn("col-start-auto text-[15px] text-current", title && "mt-0.5", "opacity-90")}>
+            {children}
+          </AlertDescription>
+        ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
-    </div>
+    </ShadcnAlert>
   );
 }
 
@@ -655,14 +638,16 @@ export function Alert({
 export function Avatar({ name, size = "md" }: { name: string | null | undefined; size?: "sm" | "md" }) {
   const label = (name || "?").trim().slice(0, 1).toUpperCase() || "?";
   return (
-    <span
+    <ShadcnAvatar
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full bg-white/10 font-bold text-ink-soft",
         size === "sm" ? "size-7 text-[13px]" : "size-9 text-[15px]",
       )}
       aria-hidden
     >
-      {label}
-    </span>
+      <AvatarFallback className="bg-white/10 font-bold text-ink-soft" aria-hidden>
+        {label}
+      </AvatarFallback>
+    </ShadcnAvatar>
   );
 }

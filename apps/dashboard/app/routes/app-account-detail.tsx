@@ -36,9 +36,15 @@ import {
   Field,
   Input,
   PageHeader,
-  Select,
   StatusBadge,
 } from "~/components/ui";
+import {
+  Select as UiSelect,
+  SelectContent as UiSelectContent,
+  SelectItem as UiSelectItem,
+  SelectTrigger as UiSelectTrigger,
+  SelectValue as UiSelectValue,
+} from "~/components/shadcn/select";
 import { DetailRow, LoadError } from "~/components/app-bits";
 import { useToast } from "~/components/Toast";
 import { cn } from "~/lib/utils";
@@ -702,18 +708,21 @@ export default function AccountDetailPage() {
                 htmlFor="account-pacing"
                 hint="A longer gap looks more natural and lowers the risk of WhatsApp restricting your number. Most people use 5–15 seconds."
               >
-                <Select
-                  id="account-pacing"
-                  value={pacing}
-                  disabled={!canManage || savingSettings}
-                  onChange={(e) => setPacing(e.target.value)}
-                >
-                  {pacingOptions.map((sec) => (
-                    <option key={sec} value={String(sec)}>
-                      {sec === 0 ? "No gap (fastest)" : `${sec} second${sec === 1 ? "" : "s"}`}
-                    </option>
-                  ))}
-                </Select>
+                <UiSelect value={pacing} onValueChange={setPacing} disabled={!canManage || savingSettings}>
+                  <UiSelectTrigger
+                    id="account-pacing"
+                    className="h-10 w-full rounded-full px-4 text-[14.5px]"
+                  >
+                    <UiSelectValue placeholder="Choose a gap" />
+                  </UiSelectTrigger>
+                  <UiSelectContent>
+                    {pacingOptions.map((sec) => (
+                      <UiSelectItem key={sec} value={String(sec)}>
+                        {sec === 0 ? "No gap (fastest)" : `${sec} second${sec === 1 ? "" : "s"}`}
+                      </UiSelectItem>
+                    ))}
+                  </UiSelectContent>
+                </UiSelect>
               </Field>
               {settingsError ? (
                 <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] font-medium text-[#fecaca]" role="alert">
@@ -883,16 +892,18 @@ function PairingModal({
                   : "Scan this code with WhatsApp on your phone to connect " + label + "."}
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-1 -mt-1 rounded-full p-1.5 text-ink-mute transition hover:bg-paper hover:text-ink"
+            className="-mr-1 -mt-1 size-8 rounded-full p-0 text-ink-mute hover:bg-paper hover:text-ink"
           >
             <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
-          </button>
+          </Button>
         </div>
 
         <div className="overflow-y-auto px-5 py-6 sm:px-6">

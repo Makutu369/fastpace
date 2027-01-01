@@ -22,7 +22,7 @@
   --destructive: #d94449;
   --border: rgba(255, 255, 255, 0.1);
   --input: rgba(255, 255, 255, 0.08);
-  --ring: #b094ff;
+  --ring: rgba(255, 255, 255, 0.4);
   --sidebar: #141414;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #ffffff;
@@ -30,7 +30,7 @@
   --sidebar-accent: #242323;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: #b094ff;
+  --sidebar-ring: rgba(255, 255, 255, 0.4);
 }
 
 @theme inline {

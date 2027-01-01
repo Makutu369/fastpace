@@ -27,7 +27,8 @@ import {
   StatusGroupsFeatureCard,
   TeamFeatureCard,
 } from "~/components/feature-showcase";
-import { buttonClasses } from "~/components/ui";
+import { Button, buttonClasses } from "~/components/ui";
+import { Switch } from "~/components/shadcn/switch";
 import type { Plan } from "~/lib/types";
 import { serverApi, ServerApiError } from "~/lib/server-api";
 import { cn } from "~/lib/utils";
@@ -155,41 +156,36 @@ export default function HomePage() {
 
           {/* Postiz signature dual-label pink/purple toggle */}
           <div className="mt-10 flex animate-fade-up items-center justify-center gap-2.5 text-[15px] sm:mt-12 sm:gap-3.5 sm:text-[16px] [animation-delay:260ms]">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setShowcaseMode("queue")}
               className={cn(
-                "rounded-full px-2.5 py-1 font-medium transition hover:bg-white/[0.06]",
+                "h-auto rounded-full px-2.5 py-1 font-medium hover:bg-white/[0.06]",
                 showcaseMode === "queue" ? "text-white" : "text-ink-mute hover:text-ink-soft",
               )}
             >
               Live preview
-            </button>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={showcaseMode === "timeline"}
+            </Button>
+            <Switch
+              checked={showcaseMode === "timeline"}
+              onCheckedChange={(checked) => setShowcaseMode(checked ? "timeline" : "queue")}
               aria-label="Toggle between visual queue and pacing timeline preview"
-              onClick={() => setShowcaseMode((m) => (m === "queue" ? "timeline" : "queue"))}
-              className="relative inline-flex h-7 w-13 items-center rounded-full bg-brand p-1 transition hover:bg-pink"
-            >
-              <span
-                className={cn(
-                  "size-5 rounded-full bg-white shadow transition-transform duration-200",
-                  showcaseMode === "timeline" ? "translate-x-6" : "translate-x-0",
-                )}
-              />
-            </button>
-            <button
+              className="h-7 w-13 bg-white/15 p-1 data-[state=checked]:bg-white data-[state=unchecked]:bg-white/15 hover:bg-white/25 data-[state=checked]:hover:bg-white [&>span]:size-5 [&>span]:bg-white [&>span]:shadow [&>span]:transition-transform [&>span]:duration-200 [&>span]:data-[state=checked]:translate-x-6 [&>span]:data-[state=checked]:bg-[#0e0e0e]"
+            />
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setShowcaseMode("timeline")}
               className={cn(
-                "rounded-full px-2.5 py-1 font-medium transition hover:bg-white/[0.06]",
+                "h-auto rounded-full px-2.5 py-1 font-medium hover:bg-white/[0.06]",
                 showcaseMode === "timeline" ? "text-white" : "text-ink-mute hover:text-ink-soft",
               )}
             >
               Pacing engine
-            </button>
+            </Button>
           </div>
 
           {/* Signature Postiz Electric Purple Showcase Frame */}

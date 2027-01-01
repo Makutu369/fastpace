@@ -265,13 +265,13 @@ export function RepeatPicker({
         >
           <TabsList
             aria-label="Repeat frequency"
-            className="no-scrollbar flex h-9 max-w-full items-center justify-start gap-1 overflow-x-auto rounded-full border border-white/[0.06] bg-white/[0.04] p-1"
+            className="no-scrollbar flex h-9 max-w-full items-center justify-start gap-1 overflow-x-auto rounded-lg border border-white/[0.08] bg-white/[0.035] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
           >
             {FREQUENCIES.map((item) => (
               <TabsTrigger
                 key={item.id}
                 value={item.id}
-                className="shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold text-ink-mute data-[state=active]:bg-white data-[state=active]:text-[#0e0e0e] data-[state=active]:shadow-none dark:text-ink-mute dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white dark:data-[state=active]:text-[#0e0e0e]"
+                className="h-full shrink-0 rounded-md border-transparent px-3 text-[12.5px] font-medium text-ink-mute shadow-none transition-colors hover:text-ink-soft focus-visible:ring-2 dark:text-ink-mute data-[state=active]:border-transparent data-[state=active]:bg-white/[0.09] data-[state=active]:text-white data-[state=active]:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.35)] dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-white/[0.09] dark:data-[state=active]:text-white"
               >
                 {item.label}
               </TabsTrigger>

@@ -15,7 +15,7 @@ import "@fontsource-variable/geist-mono";
 import "./app.css";
 import { ToastProvider } from "./components/Toast";
 import { Logo } from "./components/Logo";
-import { buttonClasses } from "./components/ui";
+import { Button, buttonClasses } from "./components/ui";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -78,9 +78,9 @@ export function ErrorBoundary() {
           <Link to="/" className={buttonClasses({ variant: "primary" })}>
             Go to homepage
           </Link>
-          <button type="button" className={buttonClasses({ variant: "secondary" })} onClick={() => navigate(0)}>
+          <Button variant="secondary" onClick={() => navigate(0)}>
             Reload page
-          </button>
+          </Button>
         </div>
       </div>
     </main>

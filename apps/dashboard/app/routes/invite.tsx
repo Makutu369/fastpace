@@ -79,13 +79,9 @@ export default function InvitePage() {
           <Logo />
         </Link>
         {signedIn ? (
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className={buttonClasses({ variant: "ghost", size: "sm" })}
-          >
+          <Button variant="ghost" size="sm" onClick={() => void signOut()}>
             <LogOut className="size-3.5" /> Sign out
-          </button>
+          </Button>
         ) : (
           <Link to="/login" className={buttonClasses({ variant: "ghost", size: "sm" })}>
             Log in

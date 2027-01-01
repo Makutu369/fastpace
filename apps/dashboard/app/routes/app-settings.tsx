@@ -40,9 +40,18 @@ import {
   Field,
   Input,
   PageHeader,
-  Select,
   Status,
 } from "~/components/ui";
+import {
+  Select as UiSelect,
+  SelectContent as UiSelectContent,
+  SelectGroup as UiSelectGroup,
+  SelectItem as UiSelectItem,
+  SelectLabel as UiSelectLabel,
+  SelectSeparator as UiSelectSeparator,
+  SelectTrigger as UiSelectTrigger,
+  SelectValue as UiSelectValue,
+} from "~/components/shadcn/select";
 import { LoadError } from "~/components/app-bits";
 import { useToast } from "~/components/Toast";
 import { cn, isEmail } from "~/lib/utils";
@@ -326,28 +335,26 @@ export default function SettingsPage() {
             <p className="mt-0.5 text-[14px] text-ink-mute">Choose how PaceSend looks on this device.</p>
           </div>
           <div className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] p-1" role="group" aria-label="Theme">
-            <button
+            <Button
               type="button"
+              variant={theme === "dark" ? "lime" : "ghost"}
+              size="sm"
               onClick={() => applyTheme("dark")}
               aria-pressed={theme === "dark"}
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition",
-                theme === "dark" ? "bg-surface-raised text-white" : "text-ink-mute hover:text-ink-soft",
-              )}
+              className="h-8 rounded-full px-3.5 text-[13px] font-medium"
             >
               <Moon className="size-3.5" /> Dark
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant={theme === "light" ? "lime" : "ghost"}
+              size="sm"
               onClick={() => applyTheme("light")}
               aria-pressed={theme === "light"}
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition",
-                theme === "light" ? "bg-surface-raised text-white" : "text-ink-mute hover:text-ink-soft",
-              )}
+              className="h-8 rounded-full px-3.5 text-[13px] font-medium"
             >
               <Sun className="size-3.5" /> Light
-            </button>
+            </Button>
           </div>
         </div>
       </Card>
@@ -380,30 +387,33 @@ export default function SettingsPage() {
               htmlFor="ws-timezone"
               hint="Detected from your location when the workspace was created. You can change the timezone used for scheduling here."
             >
-              <Select
-                id="ws-timezone"
-                value={timezone}
-                disabled={!canManage || savingWorkspace}
-                onChange={(e) => setTimezone(e.target.value)}
-              >
-                {!zoneOptions.common.includes(timezone) && !zoneOptions.rest.includes(timezone) ? (
-                  <option value={timezone}>{timezone}</option>
-                ) : null}
-                <optgroup label="Common timezones">
-                  {zoneOptions.common.map((zone) => (
-                    <option key={zone} value={zone}>
-                      {timezoneLabel(zone)}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="All timezones">
-                  {zoneOptions.rest.map((zone) => (
-                    <option key={zone} value={zone}>
-                      {timezoneLabel(zone)}
-                    </option>
-                  ))}
-                </optgroup>
-              </Select>
+              <UiSelect value={timezone} onValueChange={setTimezone} disabled={!canManage || savingWorkspace}>
+                <UiSelectTrigger id="ws-timezone" className="h-10 w-full rounded-full px-4 text-[14.5px]">
+                  <UiSelectValue placeholder="Choose a timezone" />
+                </UiSelectTrigger>
+                <UiSelectContent className="max-h-[min(60vh,380px)]">
+                  {!zoneOptions.common.includes(timezone) && !zoneOptions.rest.includes(timezone) ? (
+                    <UiSelectItem value={timezone}>{timezone}</UiSelectItem>
+                  ) : null}
+                  <UiSelectGroup>
+                    <UiSelectLabel>Common timezones</UiSelectLabel>
+                    {zoneOptions.common.map((zone) => (
+                      <UiSelectItem key={zone} value={zone}>
+                        {timezoneLabel(zone)}
+                      </UiSelectItem>
+                    ))}
+                  </UiSelectGroup>
+                  <UiSelectSeparator />
+                  <UiSelectGroup>
+                    <UiSelectLabel>All timezones</UiSelectLabel>
+                    {zoneOptions.rest.map((zone) => (
+                      <UiSelectItem key={zone} value={zone}>
+                        {timezoneLabel(zone)}
+                      </UiSelectItem>
+                    ))}
+                  </UiSelectGroup>
+                </UiSelectContent>
+              </UiSelect>
             </Field>
             {workspaceError ? (
               <div className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14.5px] font-medium text-[#fecaca]" role="alert">
@@ -498,17 +508,22 @@ export default function SettingsPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pl-12 sm:justify-end sm:pl-0">
                       {canEditRole ? (
-                        <Select
-                          aria-label={`Role for ${m.name || m.email}`}
+                        <UiSelect
                           value={m.role}
+                          onValueChange={(value) => void changeRole(m, value as "admin" | "member")}
                           disabled={roleUpdatingId === m.id}
-                          onChange={(e) => void changeRole(m, e.target.value as "admin" | "member")}
-                          wrapperClassName="w-[118px]"
-                          className="h-8 rounded-lg text-[14.5px] font-semibold"
                         >
-                          <option value="member">Member</option>
-                          <option value="admin">Admin</option>
-                        </Select>
+                          <UiSelectTrigger
+                            aria-label={`Role for ${m.name || m.email}`}
+                            className="h-8 w-[118px] rounded-full text-[14.5px] font-semibold"
+                          >
+                            <UiSelectValue />
+                          </UiSelectTrigger>
+                          <UiSelectContent>
+                            <UiSelectItem value="member">Member</UiSelectItem>
+                            <UiSelectItem value="admin">Admin</UiSelectItem>
+                          </UiSelectContent>
+                        </UiSelect>
                       ) : (
                         <Badge tone={roleTone(m.role)}>{roleLabel(m.role)}</Badge>
                       )}
@@ -553,15 +568,19 @@ export default function SettingsPage() {
                     />
                   </Field>
                   <Field label="Role" htmlFor="invite-role">
-                    <Select
-                      id="invite-role"
+                    <UiSelect
                       value={inviteRole}
-                      onChange={(e) => setInviteRole(e.target.value as "admin" | "member")}
+                      onValueChange={(value) => setInviteRole(value as "admin" | "member")}
                       disabled={inviting}
                     >
-                      <option value="member">Member</option>
-                      <option value="admin">Admin</option>
-                    </Select>
+                      <UiSelectTrigger id="invite-role" className="h-10 w-full rounded-full px-4 text-[14.5px]">
+                        <UiSelectValue />
+                      </UiSelectTrigger>
+                      <UiSelectContent>
+                        <UiSelectItem value="member">Member</UiSelectItem>
+                        <UiSelectItem value="admin">Admin</UiSelectItem>
+                      </UiSelectContent>
+                    </UiSelect>
                   </Field>
                   <Button type="submit" loading={inviting} disabled={inviting} className="h-10">
                     {!inviting ? <UserPlus className="size-4" /> : null}

@@ -34,8 +34,14 @@ import {
   PageHeader,
   Status,
   Textarea,
-  inputClasses,
 } from "~/components/ui";
+import {
+  Select as UiSelect,
+  SelectContent as UiSelectContent,
+  SelectItem as UiSelectItem,
+  SelectTrigger as UiSelectTrigger,
+  SelectValue as UiSelectValue,
+} from "~/components/shadcn/select";
 import { LoadError, UsageMeter } from "~/components/app-bits";
 import { useToast } from "~/components/Toast";
 import { cn, formatNumber, initials } from "~/lib/utils";
@@ -336,36 +342,33 @@ export default function ContactsPage() {
               { id: "groups", label: "Groups" },
             ] as const
           ).map((t) => (
-            <button
+            <Button
               key={t.id}
               type="button"
               role="tab"
               aria-selected={directoryTab === t.id}
+              variant={directoryTab === t.id ? "lime" : "ghost"}
+              size="sm"
               onClick={() => { setDirectorySearch(""); setDirectoryTab(t.id); }}
-              className={cn(
-                "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition sm:px-3.5 sm:text-[13.5px]",
-                directoryTab === t.id
-                  ? "bg-surface-raised text-white shadow-xs ring-1 ring-white/[0.08]"
-                  : "text-ink-mute hover:text-ink-soft",
-              )}
+              className="h-8 shrink-0 rounded-full px-3 text-[13px] font-medium sm:px-3.5 sm:text-[13.5px]"
             >
               {t.label}
-            </button>
+            </Button>
           ))}
         </div>
         {directoryTab !== "saved" && accounts.length > 1 ? (
-          <select
-            value={selectedAccountId}
-            onChange={(e) => setSelectedAccountId(e.target.value)}
-            aria-label="WhatsApp number"
-            className={cn(inputClasses, "h-9 w-auto pr-8 text-[13px]")}
-          >
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.label}
-              </option>
-            ))}
-          </select>
+          <UiSelect value={selectedAccountId} onValueChange={setSelectedAccountId}>
+            <UiSelectTrigger aria-label="WhatsApp number" className="h-9 w-auto min-w-[150px] rounded-full text-[13px]">
+              <UiSelectValue placeholder="Choose a number" />
+            </UiSelectTrigger>
+            <UiSelectContent>
+              {accounts.map((a) => (
+                <UiSelectItem key={a.id} value={a.id}>
+                  {a.label}
+                </UiSelectItem>
+              ))}
+            </UiSelectContent>
+          </UiSelect>
         ) : null}
       </div>
 
@@ -503,38 +506,39 @@ export default function ContactsPage() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative min-w-0 flex-1 lg:max-w-md">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-mute" />
-            <input
+            <Input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, phone number or email"
               aria-label="Search contacts"
-              className={cn(inputClasses, "h-11 pl-11 pr-10")}
+              className="h-11 pl-11 pr-10"
             />
             {search ? (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => setSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-mute transition hover:bg-paper hover:text-ink"
+                className="absolute right-2 top-1/2 size-7 -translate-y-1/2 rounded-full p-0 text-ink-mute hover:bg-paper hover:text-ink"
               >
                 <X className="size-3.5" />
-              </button>
+              </Button>
             ) : null}
           </div>
-          <div className="flex h-11 items-center rounded-full border border-white/10 bg-white/[0.04] p-1" role="group" aria-label="Filter contacts">
+          <div className="flex h-11 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1" role="group" aria-label="Filter contacts">
             {FILTERS.map((f) => (
-              <button
+              <Button
                 key={f.key}
                 type="button"
+                variant={filter === f.key ? "light" : "ghost"}
+                size="sm"
                 onClick={() => setFilter(f.key)}
-                className={cn(
-                  "inline-flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-semibold transition",
-                  filter === f.key ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink",
-                )}
+                className="h-9 rounded-full px-3.5 text-[14.5px] font-semibold"
               >
                 {f.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -643,36 +647,42 @@ export default function ContactsPage() {
                   >
                     <MessageSquareText className="size-3.5" /> Message
                   </Link>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => (c.optedOut ? void toggleOptOut(c) : setOptOutTarget(c))}
                     className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[15px] font-semibold transition",
+                      "h-8 rounded-full px-2.5 text-[15px] font-semibold",
                       c.optedOut
-                        ? "text-brand-bright hover:bg-brand-soft/60"
+                        ? "text-white hover:bg-white/[0.08] hover:text-white"
                         : "text-ink-mute hover:bg-danger-soft hover:text-danger",
                     )}
                     title={c.optedOut ? "Resubscribe" : "Mark as opted out"}
                   >
                     {c.optedOut ? <BellRing className="size-3.5" /> : <BellOff className="size-3.5" />}
                     {c.optedOut ? "Resubscribe" : "Opt out"}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => setEditing(c)}
                     aria-label={`Edit ${c.name || c.phone}`}
-                    className="inline-flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/[0.08] hover:text-ink"
+                    className="size-8 rounded-full p-0 text-ink-mute hover:bg-white/[0.08] hover:text-ink"
                   >
                     <Pencil className="size-3.5" />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => setDeleteTarget(c)}
                     aria-label={`Delete ${c.name || c.phone}`}
-                    className="inline-flex size-8 items-center justify-center rounded-full text-ink-mute transition hover:bg-danger-soft hover:text-danger"
+                    className="size-8 rounded-full p-0 text-ink-mute hover:bg-danger-soft hover:text-danger"
                   >
                     <Trash2 className="size-3.5" />
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}

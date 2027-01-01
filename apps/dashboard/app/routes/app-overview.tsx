@@ -525,24 +525,24 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
           aria-label="Activity range"
         >
           {([14, 30, 90] as const).map((r) => (
-            <button
+            <Button
               key={r}
               type="button"
               role="tab"
+              variant={range === r ? "lime" : "ghost"}
+              size="sm"
               aria-selected={range === r}
               onClick={() => {
                 setRange(r);
                 setActiveDate(null);
               }}
               className={cn(
-                "rounded-full px-2.5 py-1 text-[11.5px] font-medium transition",
-                range === r
-                  ? "bg-surface-raised text-ink ring-1 ring-white/[0.08]"
-                  : "text-ink-mute hover:text-ink-soft",
+                "h-auto rounded-full px-2.5 py-1 text-[11.5px] font-medium",
+                range === r && "bg-surface-raised text-ink ring-1 ring-white/[0.08]",
               )}
             >
               {r}d
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -586,17 +586,18 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
                     : `${activityDateLabel(day.date, true)}: ${day.sent} sent, ${day.replies} replies, ${day.failed} failed`;
 
                 return (
-                  <button
+                  <Button
                     key={day.date}
                     type="button"
+                    variant="ghost"
                     aria-label={ariaSummary}
                     onMouseEnter={() => setActiveDate(day.date)}
                     onFocus={() => setActiveDate(day.date)}
                     onBlur={() => setActiveDate((curr) => (curr === day.date ? null : curr))}
                     onClick={() => setActiveDate((curr) => (curr === day.date ? null : day.date))}
                     className={cn(
-                      "group flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-brand-bright",
-                      isSelected ? "bg-white/[0.07]" : "hover:bg-white/[0.035]",
+                      "group flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-md px-0 py-0 font-normal whitespace-normal transition-colors hover:bg-transparent focus-visible:outline-2 focus-visible:outline-white/70",
+                      isSelected ? "bg-white/[0.07] hover:bg-white/[0.07]" : "hover:bg-white/[0.035]",
                     )}
                   >
                     {total > 0 ? (
@@ -621,7 +622,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
                     ) : (
                       <div className="h-[2px] w-full max-w-[18px] rounded-full bg-white/[0.07]" />
                     )}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
