@@ -577,7 +577,7 @@ export default function AccountDetailPage() {
                   </>
                 ) : null}
                 <Link to={`/app/schedule?accountId=${account.id}`} className="ml-auto inline-flex items-center gap-1 text-[14.5px] font-semibold text-brand-bright hover:underline">
-                  Schedule a message <RotateCcw className="hidden size-3" />
+                  New post <RotateCcw className="hidden size-3" />
                 </Link>
               </div>
             </Card>
@@ -904,7 +904,7 @@ function PairingModal({
                 {message || "Your WhatsApp number is connected and ready to send."} Paused messages resume automatically on the next tick.
               </p>
               <div className="mt-5 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
-                <Button onClick={onSchedule}>Schedule a message</Button>
+                <Button onClick={onSchedule}>New post</Button>
                 <Button variant="secondary" onClick={onClose}>
                   Done
                 </Button>

@@ -142,7 +142,7 @@ export default function OverviewPage() {
               Refresh
             </Button>
             <Link to="/app/schedule" className={buttonClasses({ variant: "primary" })}>
-              <Plus className="size-4" strokeWidth={2.2} /> New message
+              <Plus className="size-4" strokeWidth={2.2} /> New post
             </Link>
           </>
         }
@@ -230,7 +230,7 @@ export default function OverviewPage() {
                 description="Write a reminder, receipt or follow-up now and PaceSend will send it at the right moment."
                 action={
                   <Link to="/app/schedule" className={buttonClasses({ variant: "primary", size: "sm" })}>
-                    <Plus className="size-3.5" /> New message
+                    <Plus className="size-3.5" /> New post
                   </Link>
                 }
               />
@@ -636,7 +636,7 @@ function OverviewActivityCard({ data }: { data: OverviewResponse }) {
                     to="/app/schedule"
                     className="inline-flex items-center gap-1 text-[12px] font-medium text-ink transition hover:text-ink-soft"
                   >
-                    Schedule your first message <ArrowRight className="size-3" />
+                    Create your first post <ArrowRight className="size-3" />
                   </Link>
                 </div>
               </div>

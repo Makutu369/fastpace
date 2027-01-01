@@ -342,7 +342,7 @@ export default function BillingPage() {
               </Link>
             ) : null}
             <Link to="/app/schedule" className={buttonClasses({ variant: isFree ? "secondary" : "primary", size: "md" })}>
-              Schedule a message <ArrowUpRight className="size-4" />
+              New post <ArrowUpRight className="size-4" />
             </Link>
           </div>
         </div>

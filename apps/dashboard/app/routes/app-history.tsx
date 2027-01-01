@@ -346,7 +346,7 @@ export default function HistoryPage() {
                   to="/app/schedule"
                   className="inline-flex h-9 items-center justify-center rounded-full bg-white px-4 text-[15px] font-semibold text-[#0e0e0e] transition hover:bg-pink hover:text-white"
                 >
-                  Schedule a message
+                  New post
                 </Link>
               }
             />

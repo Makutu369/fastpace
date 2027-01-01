@@ -244,7 +244,7 @@ function SidebarContent({ onNavigate, initialOverview }: { onNavigate?: () => vo
           className="flex h-[38px] w-full items-center gap-2 rounded-full bg-white px-3.5 text-[13.5px] font-semibold text-[#0e0e0e] transition hover:bg-white/90"
         >
           <Plus className="size-4 shrink-0" strokeWidth={2.4} />
-          <span className="flex-1 text-left">New message</span>
+          <span className="flex-1 text-left">New post</span>
           <span className="font-mono text-[11px] font-medium text-[#0e0e0e]/50">⌘N</span>
         </Link>
       </div>
@@ -365,7 +365,7 @@ function SidebarContent({ onNavigate, initialOverview }: { onNavigate?: () => vo
 
 function pageTitleForPath(pathname: string): string {
   if (pathname === "/app" || pathname === "/app/") return "Overview";
-  if (pathname.startsWith("/app/schedule")) return "New message";
+  if (pathname.startsWith("/app/schedule")) return "New post";
   if (pathname.startsWith("/app/queue")) return "Messages";
   if (pathname.startsWith("/app/history")) return "History";
   if (pathname.startsWith("/app/contacts")) return "Contacts";
@@ -489,6 +489,7 @@ function AppShell({ initialOverview }: { initialOverview?: OverviewResponse | nu
       ? navigation.location.pathname
       : null;
   const pageTitle = pageTitleForPath(pendingPath ?? location.pathname);
+  const fullBleed = location.pathname.startsWith("/app/schedule");
 
   React.useEffect(() => {
     setMenuOpen(false);
@@ -540,7 +541,7 @@ function AppShell({ initialOverview }: { initialOverview?: OverviewResponse | nu
           </span>
           <Link
             to="/app/schedule"
-            aria-label="New message"
+            aria-label="New post"
             className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-[#0e0e0e] transition active:scale-95 hover:bg-white/90"
           >
             <Plus className="size-4.5" strokeWidth={2.4} />
@@ -589,21 +590,34 @@ function AppShell({ initialOverview }: { initialOverview?: OverviewResponse | nu
 
         {/* Curved inset main canvas (scrolls independently so the corner stays curved) */}
         <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden bg-paper lg:overflow-y-auto lg:rounded-tl-2xl lg:border-l lg:border-t lg:border-line-soft">
-          <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 sm:px-8 sm:py-8 lg:px-10 lg:py-8">
-            <DeliveryAlerts key={me.activeWorkspaceId} />
+          <main
+            className={cn(
+              "flex min-h-0 w-full flex-1 flex-col",
+              !fullBleed && "mx-auto max-w-[1200px] px-4 py-5 sm:px-8 sm:py-8 lg:px-10 lg:py-8",
+            )}
+          >
+            {fullBleed ? (
+              <div className="shrink-0 px-4 pt-4 empty:hidden sm:px-8">
+                <DeliveryAlerts key={me.activeWorkspaceId} />
+              </div>
+            ) : (
+              <DeliveryAlerts key={me.activeWorkspaceId} />
+            )}
             {pendingPath ? <RouteTransitionSkeleton pathname={pendingPath} /> : <Outlet />}
           </main>
 
-          <footer className="mx-auto w-full max-w-[1200px] border-t border-line-soft px-5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[12.5px] text-ink-mute sm:px-8 lg:px-10">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {me.workspace.name} · {me.workspace.timezone.replace(/_/g, " ")}
-              </span>
-              <a href="mailto:hello@pacesend.app" className="transition hover:text-white">
-                Need a hand? hello@pacesend.app
-              </a>
-            </div>
-          </footer>
+          {!fullBleed ? (
+            <footer className="mx-auto w-full max-w-[1200px] border-t border-line-soft px-5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[12.5px] text-ink-mute sm:px-8 lg:px-10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {me.workspace.name} · {me.workspace.timezone.replace(/_/g, " ")}
+                </span>
+                <a href="mailto:hello@pacesend.app" className="transition hover:text-white">
+                  Need a hand? hello@pacesend.app
+                </a>
+              </div>
+            </footer>
+          ) : null}
         </div>
       </div>
     </div>

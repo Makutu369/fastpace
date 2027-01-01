@@ -342,7 +342,7 @@ export default function QueuePage() {
               Refresh
             </Button>
             <Link to="/app/schedule" className={buttonClasses({ variant: "primary" })}>
-              <Plus className="size-4" strokeWidth={2.4} /> Schedule a message
+              <Plus className="size-4" strokeWidth={2.4} /> New post
             </Link>
           </>
         }
@@ -429,7 +429,7 @@ export default function QueuePage() {
             action={
               tab === "upcoming" || tab === "all" ? (
                 <Link to="/app/schedule" className={buttonClasses({ variant: "primary", size: "sm" })}>
-                  <Plus className="size-3.5" /> Schedule a message
+                  <Plus className="size-3.5" /> New post
                 </Link>
               ) : undefined
             }

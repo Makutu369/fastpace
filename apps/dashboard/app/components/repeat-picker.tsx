@@ -2,16 +2,17 @@ import * as React from "react";
 import { Clock3, Plus, Repeat, X } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { formatScheduleTime } from "~/lib/format";
+import { localInputFromParts, zonedParts, zonedTimeToUtc } from "~/lib/datetime";
 
 export type RepeatFrequency = "none" | "daily" | "weekdays" | "weekly" | "monthly";
 
 export interface RepeatSettings {
   frequency: RepeatFrequency;
-  /** Extra send times (minutes from midnight, local) for daily/weekday repeats. */
+  /** Extra send times (minutes from midnight, local) for repeating posts. */
   times: number[];
   /** Days of the week (0 = Sunday … 6 = Saturday) for weekly repeats. Empty = same day as start. */
   weekdays: number[];
-  /** Number of occurrences (not counting the start send). */
+  /** Total occurrences (including the first send). */
   count: number;
 }
 
@@ -24,7 +25,7 @@ export const DEFAULT_REPEAT: RepeatSettings = {
 
 const FREQUENCIES: Array<{ id: RepeatFrequency; label: string }> = [
   { id: "none", label: "Once" },
-  { id: "daily", label: "Every day" },
+  { id: "daily", label: "Daily" },
   { id: "weekdays", label: "Weekdays" },
   { id: "weekly", label: "Weekly" },
   { id: "monthly", label: "Monthly" },
@@ -51,17 +52,41 @@ export function minutesFromParts(hour: number, minute: number): number {
   return ((hour % 24) + 24) % 24 * 60 + minute;
 }
 
+export function minutesToTimeInput(minutes: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const safe = ((Math.round(minutes) % (24 * 60)) + 24 * 60) % (24 * 60);
+  return `${pad(Math.floor(safe / 60))}:${pad(safe % 60)}`;
+}
+
+export function timeInputToMinutes(value: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})/.exec(value.trim());
+  if (!m) return null;
+  const hour = Number(m[1]);
+  const minute = Number(m[2]);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute) || hour > 23 || minute > 59) return null;
+  return minutesFromParts(hour, minute);
+}
+
+/** Wall-clock minutes from midnight for a Date in the given timezone. */
+export function localMinutes(date: Date, timeZone: string): number {
+  const parts = zonedParts(date, timeZone);
+  return minutesFromParts(parts.hour, parts.minute);
+}
+
 /**
- * Expands a schedule into the exact list of send times.
+ * Expands a schedule into the exact list of send times, in chronological order.
  *
- * The first occurrence is always the start date the user picked. Subsequent
- * occurrences follow the rule: extra times land on the same day, and
- * weekly/monthly repeats move the day forward instead of piling up.
+ * All times (the start time plus any extra daily times) apply to each
+ * occurrence day. Times that have already passed on the start day are skipped
+ * so "twice daily at 9 and 6" starting at 6 PM posts at 6 PM today and 9 AM
+ * + 6 PM from tomorrow. The `timeZone` decides which wall-clock a day/time
+ * maps to, matching what the user picked in the composer.
  */
 export function computeRepeatDates(
   start: Date,
   frequency: RepeatFrequency | RepeatSettings,
   countOrStartMinute?: number,
+  timeZone = "UTC",
 ): Date[] {
   const settings: RepeatSettings =
     typeof frequency === "string"
@@ -70,72 +95,63 @@ export function computeRepeatDates(
 
   if (settings.frequency === "none") return [new Date(start.getTime())];
 
-  const startMinute = start.getUTCHours() * 60 + start.getUTCMinutes();
-  const extraTimes = Array.from(new Set(settings.times))
-    .filter((m) => m !== startMinute)
+  const startParts = zonedParts(start, timeZone);
+  const startMinute = minutesFromParts(startParts.hour, startParts.minute);
+  const allTimes = Array.from(new Set([startMinute, ...settings.times]))
+    .filter((m) => Number.isFinite(m) && m >= 0 && m < 24 * 60)
     .sort((a, b) => a - b);
   const total = Math.max(1, Math.floor(settings.count));
-
-  const days: Date[] = [];
-  const cursor = new Date(start.getTime());
-  let guard = 0;
-
-  const addDay = (d: Date) => {
-    const next = new Date(d.getTime());
-    next.setUTCDate(next.getUTCDate() + 1);
-    return next;
-  };
-
+  const startDow = new Date(Date.UTC(startParts.year, startParts.month - 1, startParts.day)).getUTCDay();
   const weeklyDays =
     settings.weekdays.length > 0
       ? Array.from(new Set(settings.weekdays)).sort((a, b) => a - b)
-      : [start.getUTCDay()];
+      : [startDow];
 
-  while (days.length < total && guard < 500) {
-    guard++;
-    if (settings.frequency === "weekly") {
-      const dow = cursor.getUTCDay();
-      if (weeklyDays.includes(dow)) {
-        const anchored = new Date(start.getTime());
-        anchored.setUTCFullYear(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate());
-        days.push(anchored);
-      }
-      cursor.setUTCDate(cursor.getUTCDate() + 1);
-      continue;
-    }
-    if (settings.frequency === "weekdays") {
-      const dow = cursor.getUTCDay();
-      if (dow !== 0 && dow !== 6) {
-        const anchored = new Date(start.getTime());
-        anchored.setUTCFullYear(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate());
-        days.push(anchored);
-      }
-      cursor.setUTCDate(cursor.getUTCDate() + 1);
-      continue;
-    }
-    days.push(new Date(cursor.getTime()));
+  const results: Date[] = [];
+  const seen = new Set<number>();
+  let offsetDays = 0;
+  let monthOffset = 0;
+
+  for (let step = 0; results.length < total && step < 2000; step += 1) {
+    let year: number;
+    let month: number;
+    let day: number;
+
     if (settings.frequency === "monthly") {
-      cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+      const cursor = new Date(Date.UTC(startParts.year, startParts.month - 1 + monthOffset, 1));
+      monthOffset += 1;
+      year = cursor.getUTCFullYear();
+      month = cursor.getUTCMonth() + 1;
+      const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      // Skip months that don't have the chosen day (e.g. the 31st in February).
+      if (startParts.day > daysInMonth) continue;
+      day = startParts.day;
     } else {
-      const next = addDay(cursor);
-      cursor.setTime(next.getTime());
+      const cursor = new Date(Date.UTC(startParts.year, startParts.month - 1, startParts.day + offsetDays));
+      offsetDays += 1;
+      const dow = cursor.getUTCDay();
+      if (settings.frequency === "weekdays" && (dow === 0 || dow === 6)) continue;
+      if (settings.frequency === "weekly" && !weeklyDays.includes(dow)) continue;
+      year = cursor.getUTCFullYear();
+      month = cursor.getUTCMonth() + 1;
+      day = cursor.getUTCDate();
     }
-  }
 
-  const times: Date[] = [];
-  outer: for (const day of days) {
-    if (times.length === 0) {
-      times.push(new Date(day.getTime()));
-    } else {
-      for (const m of [startMinute, ...extraTimes]) {
-        const t = new Date(day.getTime());
-        t.setUTCHours(Math.floor(m / 60), m % 60, 0, 0);
-        times.push(t);
-        if (times.length >= total) break outer;
-      }
+    for (const minute of allTimes) {
+      if (results.length >= total) break;
+      const when = zonedTimeToUtc(
+        localInputFromParts(year, month, day, Math.floor(minute / 60), minute % 60),
+        timeZone,
+      );
+      if (!when) continue;
+      if (when.getTime() < start.getTime()) continue;
+      const key = when.getTime();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push(when);
     }
   }
-  return times;
+  return results;
 }
 
 function frequencyLabel(freq: RepeatFrequency, weekdays: number[]): string {
@@ -160,23 +176,27 @@ export function RepeatPicker({
   onChange,
   startDate,
   timeZone,
-  tone = "dark",
+  onChangeStart,
 }: {
   settings: RepeatSettings;
   onChange: (next: RepeatSettings) => void;
   startDate: Date | null;
   timeZone: string;
-  tone?: "dark" | "light";
+  /** When provided, the first send time can be edited in place. */
+  onChangeStart?: (next: Date) => void;
 }) {
   const { frequency, times, weekdays, count } = settings;
-  const light = tone === "light";
-  const [adding, setAdding] = React.useState(false);
-  const [draftTime, setDraftTime] = React.useState("18:00");
+  const startMinute = startDate && !Number.isNaN(startDate.getTime()) ? localMinutes(startDate, timeZone) : null;
+  const startDow = React.useMemo(() => {
+    if (!startDate || Number.isNaN(startDate.getTime())) return null;
+    const p = zonedParts(startDate, timeZone);
+    return new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+  }, [startDate, timeZone]);
 
   const dates = React.useMemo(() => {
     if (!startDate || Number.isNaN(startDate.getTime()) || frequency === "none") return [];
-    return computeRepeatDates(startDate, settings);
-  }, [startDate, settings, frequency]);
+    return computeRepeatDates(startDate, settings, undefined, timeZone);
+  }, [startDate, settings, frequency, timeZone]);
 
   const lastDate = dates.length > 0 ? dates[dates.length - 1] : null;
   const totalSends = frequency === "none" ? 1 : dates.length;
@@ -185,30 +205,55 @@ export function RepeatPicker({
     onChange({ ...settings, ...patch });
   }
 
-  function commitExtraTime() {
-    const m = /^(\d{1,2}):(\d{2})$/.exec(draftTime.trim());
-    if (!m) return;
-    const minutes = minutesFromParts(Number(m[1]), Number(m[2]));
-    if (times.includes(minutes)) {
-      setAdding(false);
-      return;
-    }
-    update({ times: [...times, minutes].sort((a, b) => a - b) });
-    setAdding(false);
-    setDraftTime("18:00");
+  function setExtraTimes(next: number[]) {
+    const unique = Array.from(new Set(next))
+      .filter((m) => m >= 0 && m < 24 * 60 && m !== startMinute)
+      .sort((a, b) => a - b);
+    update({ times: unique });
   }
 
-  const isMultiTime = frequency === "daily" || frequency === "weekdays";
+  function addTime() {
+    let candidate = 18 * 60;
+    if (times.length > 0) {
+      candidate = Math.min(23 * 60 + 30, times[times.length - 1] + 3 * 60);
+    } else if (startMinute === candidate) {
+      candidate = 9 * 60;
+    }
+    while (candidate === startMinute || times.includes(candidate)) {
+      candidate += 60;
+      if (candidate >= 24 * 60) candidate = 0;
+    }
+    setExtraTimes([...times, candidate]);
+  }
+
+  function changeStartTime(value: string) {
+    if (!onChangeStart || !startDate) return;
+    const minutes = timeInputToMinutes(value);
+    if (minutes == null) return;
+    const p = zonedParts(startDate, timeZone);
+    const next = zonedTimeToUtc(
+      localInputFromParts(p.year, p.month, p.day, Math.floor(minutes / 60), minutes % 60),
+      timeZone,
+    );
+    if (next && next.getTime() !== startDate.getTime()) {
+      onChangeStart(next);
+      // An extra time that now matches the first send is redundant.
+      if (times.includes(minutes)) setExtraTimes(times.filter((m) => m !== minutes));
+    }
+  }
+
+  const orderedTimes = [startMinute, ...times].filter((m): m is number => m != null);
+  const sortedTimes = Array.from(new Set(orderedTimes)).sort((a, b) => a - b);
 
   return (
-    <div className={cn("rounded-2xl border p-3.5", light ? "border-line-soft bg-paper" : "border-line-soft bg-paper-deep/60")}>
+    <div className="border-t border-line-soft pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className={cn("flex items-center gap-2 text-[13px] font-medium", light ? "text-ink" : "text-white")}>
+        <div className="flex items-center gap-2 text-[13px] font-medium text-white">
           <Repeat className="size-3.5 text-ink-mute" aria-hidden="true" />
           <span>Repeat</span>
         </div>
         <div
-          className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-white/[0.06] p-1"
+          className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/[0.06] bg-white/[0.04] p-1"
           role="group"
           aria-label="Repeat frequency"
         >
@@ -221,8 +266,8 @@ export function RepeatPicker({
                 onClick={() => update({ frequency: item.id, count: item.id === "none" ? 1 : Math.max(2, count) })}
                 aria-pressed={active}
                 className={cn(
-                  "shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition focus-visible:outline-2 focus-visible:outline-brand-bright",
-                  active ? "bg-surface-raised text-white" : "text-ink-mute hover:text-ink-soft",
+                  "shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-brand-bright",
+                  active ? "bg-white text-[#0e0e0e]" : "text-ink-mute hover:text-ink-soft",
                 )}
               >
                 {item.label}
@@ -233,14 +278,83 @@ export function RepeatPicker({
       </div>
 
       {frequency !== "none" ? (
-        <div className="mt-3 space-y-3 border-t border-line-soft pt-3">
+        <div className="mt-4 space-y-4 border-t border-white/[0.05] pt-4">
+          {/* Times each day */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] text-ink-mute">
+                Times each day <span className="text-ink-mute/70">({sortedTimes.length}×)</span>
+              </span>
+              <button
+                type="button"
+                onClick={addTime}
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.06] px-2.5 text-[12px] font-semibold text-ink-soft transition hover:bg-white/[0.12] hover:text-white"
+              >
+                <Plus className="size-3.5" aria-hidden="true" /> Add time
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {startMinute != null ? (
+                <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-2.5 text-[#0e0e0e]">
+                  <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
+                  {onChangeStart ? (
+                    <input
+                      type="time"
+                      aria-label="First send time"
+                      value={minutesToTimeInput(startMinute)}
+                      onChange={(e) => changeStartTime(e.target.value)}
+                      className="h-7 w-[82px] bg-transparent font-mono text-[12.5px] font-semibold tabular text-[#0e0e0e] outline-none [color-scheme:light]"
+                    />
+                  ) : (
+                    <span className="font-mono text-[12.5px] font-semibold tabular">{timeLabel(startMinute)}</span>
+                  )}
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#0e0e0e]/55">First</span>
+                </span>
+              ) : null}
+
+              {times.map((m) => (
+                <span
+                  key={m}
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] pl-2.5 pr-1 text-ink-soft"
+                >
+                  <Clock3 className="size-3.5 shrink-0 text-ink-mute" aria-hidden="true" />
+                  <input
+                    type="time"
+                    aria-label={`Send time ${timeLabel(m)}`}
+                    value={minutesToTimeInput(m)}
+                    onChange={(e) => {
+                      const next = timeInputToMinutes(e.target.value);
+                      if (next == null) return;
+                      setExtraTimes(times.map((t) => (t === m ? next : t)));
+                    }}
+                    className="h-7 w-[78px] bg-transparent font-mono text-[12.5px] font-medium tabular text-ink-soft outline-none [color-scheme:dark]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Remove ${timeLabel(m)}`}
+                    onClick={() => setExtraTimes(times.filter((t) => t !== m))}
+                    className="flex size-6 items-center justify-center rounded-full text-ink-mute transition hover:bg-white/10 hover:text-white"
+                  >
+                    <X className="size-3" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <p className="text-[12px] leading-relaxed text-ink-mute">
+              {times.length === 0
+                ? "One post a day. Add a time to send more than once each day."
+                : `Posts go out ${sortedTimes.length} times each day at ${sortedTimes.map(timeLabel).join(", ")}.`}
+            </p>
+          </div>
+
           {/* Weekly: pick the days */}
           {frequency === "weekly" ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[12.5px] text-ink-mute">Send on</span>
               <div className="flex items-center gap-1" role="group" aria-label="Days of the week">
                 {WEEKDAY_SHORT.map((label, day) => {
-                  const active = weekdays.length === 0 ? day === startDate?.getUTCDay() : weekdays.includes(day);
+                  const active = weekdays.length === 0 ? day === startDow : weekdays.includes(day);
                   return (
                     <button
                       key={day}
@@ -248,17 +362,17 @@ export function RepeatPicker({
                       aria-label={WEEKDAY_LONG[day]}
                       aria-pressed={active}
                       onClick={() => {
-                        const current = weekdays.length === 0 && startDate ? [startDate.getUTCDay()] : weekdays;
+                        const current = weekdays.length === 0 && startDow != null ? [startDow] : weekdays;
                         const next = current.includes(day)
                           ? current.filter((d) => d !== day)
                           : [...current, day];
                         update({ weekdays: next.sort((a, b) => a - b) });
                       }}
                       className={cn(
-                        "flex size-7 items-center justify-center rounded-full text-[11.5px] font-semibold transition",
+                        "flex size-8 items-center justify-center rounded-full text-[12px] font-semibold transition",
                         active
                           ? "bg-white text-[#0e0e0e]"
-                          : "bg-surface text-ink-mute hover:bg-surface-raised hover:text-white",
+                          : "bg-white/[0.05] text-ink-mute hover:bg-white/[0.1] hover:text-white",
                       )}
                     >
                       {label}
@@ -269,81 +383,9 @@ export function RepeatPicker({
             </div>
           ) : null}
 
-          {/* Extra send times (multi-time per day) */}
-          {isMultiTime ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12.5px] text-ink-mute">Also send at</span>
-                {!adding ? (
-                  <button
-                    type="button"
-                    onClick={() => setAdding(true)}
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-ink-soft transition hover:bg-white/[0.07] hover:text-white"
-                  >
-                    <Plus className="size-3.5" aria-hidden="true" /> Add time
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {startDate ? (
-                  <span className="inline-flex h-7 items-center gap-1 rounded-full bg-white/90 px-2.5 font-mono text-[11.5px] font-semibold tabular text-[#0e0e0e]">
-                    <Clock3 className="size-3" aria-hidden="true" />
-                    {timeLabel(startDate.getUTCHours() * 60 + startDate.getUTCMinutes())}
-                  </span>
-                ) : null}
-                {times.map((m) => (
-                  <span
-                    key={m}
-                    className="group inline-flex h-7 items-center gap-1 rounded-full bg-surface px-2.5 font-mono text-[11.5px] font-medium tabular text-ink-soft"
-                  >
-                    {timeLabel(m)}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${timeLabel(m)}`}
-                      onClick={() => update({ times: times.filter((t) => t !== m) })}
-                      className="rounded-full p-0.5 text-ink-mute transition hover:bg-white/10 hover:text-white"
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
-
-                {adding ? (
-                  <span className="inline-flex items-center gap-1">
-                    <input
-                      type="time"
-                      autoFocus
-                      value={draftTime}
-                      onChange={(e) => setDraftTime(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          commitExtraTime();
-                        }
-                        if (e.key === "Escape") setAdding(false);
-                      }}
-                      aria-label="Additional send time"
-                      className="h-7 rounded-full border border-line-soft bg-white/[0.05] px-2 font-mono text-[11.5px] text-white focus:border-white/25 focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={commitExtraTime}
-                      className="rounded-full bg-white px-2 py-1 text-[11.5px] font-semibold text-[#0e0e0e]"
-                    >
-                      Add
-                    </button>
-                  </span>
-                ) : times.length === 0 ? (
-                  <span className="text-[12px] text-ink-mute">Once a day for now.</span>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
           {/* How many times */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12.5px] text-ink-mute">How many times?</span>
+            <span className="text-[12.5px] text-ink-mute">Total sends</span>
             <div className="flex flex-wrap items-center gap-1">
               {COUNT_PRESETS.map((n) => (
                 <button
@@ -355,18 +397,36 @@ export function RepeatPicker({
                     "inline-flex h-7 min-w-[36px] items-center justify-center rounded-full px-2.5 font-mono text-[12px] font-medium tabular transition",
                     count === n
                       ? "bg-white text-[#0e0e0e]"
-                      : "bg-surface text-ink-soft hover:bg-surface-raised hover:text-white",
+                      : "bg-white/[0.05] text-ink-soft hover:bg-white/[0.1] hover:text-white",
                   )}
                 >
                   {n}×
                 </button>
               ))}
+              <label className="inline-flex h-7 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] pl-2.5 pr-1 text-[12px] text-ink-mute">
+                <span className="sr-only">Custom number of sends</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={count}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    if (!Number.isFinite(next)) return;
+                    update({ count: Math.min(365, Math.max(1, Math.round(next))) });
+                  }}
+                  className="h-6 w-10 bg-transparent text-right font-mono text-[12px] tabular text-white outline-none"
+                  aria-label="Number of sends"
+                />
+                <span>×</span>
+              </label>
             </div>
           </div>
 
-          <div className="rounded-xl bg-white/[0.03] px-3 py-2 text-[12px] leading-relaxed text-ink-mute">
-            <span className="font-medium text-ink-soft">{totalSends}</span>{" "}
-            {totalSends === 1 ? "message" : "messages"} · {frequencyLabel(frequency, weekdays)}
+          <div className="border-t border-line-soft pt-3 text-[12px] leading-relaxed text-ink-mute">
+            <span className="font-semibold text-ink-soft">{totalSends}</span>{" "}
+            {totalSends === 1 ? "post" : "posts"} · {frequencyLabel(frequency, weekdays)}
+            {sortedTimes.length > 0 ? ` at ${sortedTimes.map(timeLabel).join(", ")}` : ""}
             {lastDate ? (
               <>
                 {" · ends "}

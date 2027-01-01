@@ -80,6 +80,20 @@ export interface Contact {
   updatedAt: string;
 }
 
+export interface WaGroup {
+  id: string;
+  subject: string;
+  desc?: string | null;
+  participantCount?: number;
+}
+
+export interface WaContact {
+  id: string;
+  name?: string | null;
+  notify?: string | null;
+  verifiedName?: string | null;
+}
+
 export interface ScheduledItem {
   id: string;
   accountId: string;
