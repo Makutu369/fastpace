@@ -1,0 +1,545 @@
+import { useState, useEffect, useRef } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { CalendarClock, Paperclip, Send, X, Check } from "lucide-react";
+import { MEDIA_LIMITS, mediaKindFromMime } from "@fastpace/shared";
+import {
+  computeRepeatDates,
+  DEFAULT_REPEAT,
+  timeInputToMinutes,
+  minutesToTimeInput,
+  type RepeatSettings,
+} from "../../dashboard/app/lib/repeat";
+import { newIdempotencyKey } from "../../dashboard/app/lib/utils";
+import {
+  param,
+  api,
+  previewPhone,
+  zonedTimeToUtc,
+  defaultScheduleLocal,
+  quickScheduleLocal,
+  formatScheduleTime,
+  type MediaAssetInfo,
+  type Contact,
+} from "./data";
+import { useMe } from "./shell";
+import { Directory, Numbers, useNumbers, type Person } from "./contacts";
+import { Field, Heading, Problem, Loading, Empty, useAction } from "./ui";
+
+type Mode = "Message" | "Group" | "Status";
+const colors = ["#11654e", "#315575", "#5f3996", "#942e54", "#23272e", "#ad5429"];
+export function Composer() {
+  const me = useMe(),
+    tz = me.workspace.timezone,
+    navigate = useNavigate();
+  const { q, accounts, account, change } = useNumbers(param("accountId"));
+  const to = param("to"),
+    group = to.endsWith("@g.us"),
+    contactId = param("contactId");
+  const [mode, setMode] = useState<Mode>(
+    param("target") === "status" ? "Status" : group ? "Group" : "Message",
+  );
+  const [people, pick] = useState<Person[]>(to ? [{ to, name: param("name") || to, caption: to }] : []);
+  const [source, choose] = useState("Saved"),
+    [manual, enter] = useState(""),
+    [text, write] = useState(""),
+    [file, attach] = useState<File>(),
+    [color, paint] = useState(colors[0]),
+    [font, setFont] = useState(0);
+  const [when, set] = useState(() => defaultScheduleLocal(tz)),
+    [now, immediate] = useState(false),
+    [repeat, update] = useState<RepeatSettings>(DEFAULT_REPEAT),
+    [extra, time] = useState("");
+  const a = useAction(),
+    [result, report] = useState(""),
+    [progress, tell] = useState(""),
+    [preview, show] = useState("");
+  const key = useRef({ signature: "", value: "" });
+  const status = mode === "Status",
+    isGroup = mode === "Group",
+    all = status && source === "All contacts";
+  const limit = status
+    ? me.plan.limits.maxStatusPostsPerMonth
+    : isGroup
+      ? me.plan.limits.maxGroupPostsPerMonth
+      : me.plan.limits.maxMessagesPerMonth;
+  const max = status ? 700 : 4096,
+    kind = file && mediaKindFromMime(file.type);
+  const first = zonedTimeToUtc(when, tz);
+  const dates = now ? [new Date()] : first ? computeRepeatDates(first, repeat, undefined, tz) : [];
+  useEffect(() => {
+    if (!file) {
+      show("");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    show(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  useEffect(() => {
+    if (!contactId || to) return;
+    const c = new AbortController();
+    async function find() {
+      for (let offset = 0; ; offset += 200) {
+        const res = await api<{ contacts: Contact[]; total: number }>(
+          "/contacts?limit=200&offset=" + offset,
+          { signal: c.signal },
+        );
+        const p = res.contacts.find((x) => x.id === contactId);
+        if (p) {
+          if (!p.optedOut && !c.signal.aborted)
+            pick((list) =>
+              list.length ? list : [{ to: p.phone, name: p.name || p.phone, caption: p.phone }],
+            );
+          break;
+        }
+        if (offset + 200 >= res.total) break;
+      }
+    }
+    void find().catch(() => {});
+    return () => c.abort();
+  }, [contactId, to]);
+  function toggle(p: Person) {
+    pick((old) =>
+      old.some((x) => x.to === p.to) ? old.filter((x) => x.to !== p.to) : isGroup ? [p] : [...old, p],
+    );
+  }
+  function switchSource(value: string) {
+    choose(value);
+    pick([]);
+    enter("");
+    a.clear();
+  }
+  function switchMode(m: Mode) {
+    if (m === mode) return;
+    setMode(m);
+    switchSource(m === "Status" ? "Selected" : m === "Group" ? "Groups" : "Saved");
+  }
+  async function submit() {
+    if (!account) throw Error("Select a number.");
+    if (now && account.status !== "connected") throw Error("Reconnect this number to send now.");
+    if (!text.trim() && !file) throw Error("Write a message or attach a file.");
+    if (text.length > max) throw Error("Shorten your message to " + max + " characters.");
+    if (file && kind && file.size > MEDIA_LIMITS[kind])
+      throw Error("The file exceeds the " + MEDIA_LIMITS[kind] / 1048576 + " MB limit for this format.");
+    if (file && status && kind !== "image" && kind !== "video")
+      throw Error("Attach an image or video for Status.");
+    if (!now && (!dates.length || +dates[0] <= Date.now())) throw Error("Choose a future time.");
+    const raw =
+      source === "Numbers"
+        ? manual
+            .split(/[\n,;]+/)
+            .map((n) => n.trim())
+            .filter(Boolean)
+        : people.map((x) => x.to);
+    const recipients = [
+      ...new Set(
+        raw.map((n) => {
+          if (isGroup || (status && source === "Selected")) return n;
+          if (n.endsWith("@lid"))
+            throw Error("This contact has a private WhatsApp ID. Enter their phone number instead.");
+          const number = previewPhone(
+            n.endsWith("@s.whatsapp.net") ? "+" + n.split("@")[0] : n,
+            me.workspace.country,
+          );
+          if (!number) throw Error("Invalid number: " + n);
+          return number;
+        }),
+      ),
+    ];
+    if (!all && !recipients.length) throw Error("Choose at least one recipient.");
+    const total = (status ? 1 : recipients.length) * dates.length;
+    const pendingLimit = me.plan.limits.maxPendingScheduled;
+    if (!status && !isGroup && pendingLimit != null && me.usage.pendingScheduled + total > pendingLimit)
+      throw Error("There is not enough room in your queue for all these messages.");
+    const used = status
+      ? me.usage.statusPostsThisMonth
+      : isGroup
+        ? me.usage.groupPostsThisMonth
+        : me.usage.messagesSent + me.usage.pendingScheduled;
+    if (limit != null && used + total > limit)
+      throw Error("This exceeds your monthly plan allowance. Review Billing before scheduling.");
+    if (
+      (all || total > 1 || now) &&
+      !confirm(
+        (now ? "Send " : "Schedule ") +
+          total +
+          " " +
+          (status ? "Status post" : "message") +
+          (total === 1 ? "" : "s") +
+          (all ? " to all WhatsApp contacts" : "") +
+          "?",
+      )
+    )
+      return;
+    const signature = JSON.stringify([
+      account.id,
+      mode,
+      recipients,
+      text,
+      file?.name,
+      file?.size,
+      file?.lastModified,
+      now ? "now" : dates,
+    ]);
+    if (signature !== key.current.signature) key.current = { signature, value: newIdempotencyKey() };
+    let completed = 0;
+    try {
+      let mediaAssetId: string | undefined;
+      if (file && kind && !status) {
+        const form = new FormData();
+        form.set("file", file);
+        form.set("kind", kind);
+        mediaAssetId = (await api<{ asset: MediaAssetInfo }>("/media", { body: form })).asset.id;
+      }
+      for (const dt of dates) {
+        const scheduledFor = now ? undefined : dt.toISOString();
+        if (status) {
+          const payload = {
+            text: text.trim(),
+            backgroundColor: color,
+            font,
+            recipients: all ? undefined : recipients,
+            scheduledFor,
+          };
+          const form = new FormData();
+          if (file) {
+            form.set("file", file);
+            form.set("caption", payload.text);
+            if (!all) form.set("recipients", JSON.stringify(recipients));
+            if (scheduledFor) form.set("scheduledFor", scheduledFor);
+          }
+          await api("/accounts/" + account.id + "/status" + (now ? "" : "/schedule"), {
+            body: file ? form : payload,
+          });
+          tell(++completed + " of " + total);
+        } else
+          for (const recipient of recipients) {
+            await api("/scheduled", {
+              body: {
+                accountId: account.id,
+                to: recipient,
+                text: text.trim(),
+                mediaAssetId,
+                scheduledFor: scheduledFor || new Date(Date.now() + 1000).toISOString(),
+                timezone: tz,
+                idempotencyKey: key.current.value + "_" + completed,
+              },
+            });
+            tell(++completed + " of " + total);
+          }
+      }
+      await navigate({ to: status ? "/app/status" : "/app/queue" });
+    } catch (err) {
+      if (
+        completed ||
+        (status &&
+          (!(err instanceof Error && "status" in err) ||
+            Number(err.status) === 0 ||
+            Number(err.status) >= 500))
+      )
+        report(completed + " of " + total + " confirmed. Check the queue or Status before trying again.");
+      throw err;
+    } finally {
+      tell("");
+    }
+  }
+  if (q.isPending) return <Loading />;
+  if (q.error) return <Problem error={q.error} retry={q.refetch} />;
+  if (!account)
+    return (
+      <Empty>
+        Link a WhatsApp number before posting.
+        <Link to="/app/accounts" className="btn primary">
+          Link number
+        </Link>
+      </Empty>
+    );
+  return (
+    <>
+      <Heading title="New post" sub="Choose who will receive your update and when.">
+        <Numbers
+          id={account.id}
+          accounts={accounts}
+          change={(id) => {
+            change(id);
+            switchSource(source);
+          }}
+        />
+      </Heading>
+      <fieldset className="compose" disabled={a.busy}>
+        <section className="panel pick">
+          <div className="pad stack">
+            <h2>Recipients</h2>
+            <div className="tabs">
+              {(["Message", "Group", "Status"] as const).map((m) => (
+                <button key={m} aria-pressed={m === mode} onClick={() => switchMode(m)}>
+                  {m}
+                </button>
+              ))}
+            </div>
+            {!isGroup && (
+              <select aria-label="Audience" value={source} onChange={(e) => switchSource(e.target.value)}>
+                {(status ? ["Selected", "All contacts", "Numbers"] : ["Saved", "WhatsApp", "Numbers"]).map(
+                  (v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ),
+                )}
+              </select>
+            )}
+            {source === "Numbers" ? (
+              <Field title="Phone numbers, one per line">
+                <textarea
+                  value={manual}
+                  onChange={(e) => enter(e.target.value)}
+                  rows={6}
+                  placeholder="+233…"
+                />
+              </Field>
+            ) : all ? (
+              <p>This Status will go to all synced WhatsApp contacts.</p>
+            ) : (
+              people.length > 0 && (
+                <div className="wrapline flex">
+                  {people.map((p) => (
+                    <button className="chip" key={p.to} onClick={() => toggle(p)}>
+                      {p.name}
+                      <X />
+                    </button>
+                  ))}
+                </div>
+              )
+            )}
+          </div>
+          {source !== "Numbers" && !all && (
+            <Directory
+              key={mode + account.id + source}
+              account={account}
+              source={isGroup ? "Groups" : source === "Saved" ? "Saved" : "WhatsApp"}
+              selected={people.map((p) => p.to)}
+              onPick={toggle}
+            />
+          )}
+        </section>
+        <div className="stack">
+          <section className="panel pad stack">
+            <div className="row">
+              <h2>{status ? "Status update" : "Message"}</h2>
+              <small>
+                {text.length} / {max}
+              </small>
+            </div>
+            <textarea
+              className="editor"
+              aria-label="Message"
+              value={text}
+              onChange={(e) => write(e.target.value)}
+              maxLength={max}
+              placeholder={file ? "Add a caption…" : "Write your message…"}
+              rows={6}
+              style={
+                status && !file
+                  ? {
+                      background: color,
+                      fontFamily: ["inherit", "serif", "monospace", "cursive", "fantasy", "sans-serif"][
+                        font
+                      ],
+                    }
+                  : {}
+              }
+            />
+            {status && !file && (
+              <div className="tools">
+                <div className="flex">
+                  {colors.map((c, i) => (
+                    <button
+                      key={c}
+                      aria-label={"Background " + (i + 1)}
+                      className="swatch"
+                      style={{ background: c }}
+                      onClick={() => paint(c)}
+                    >
+                      {color === c && <Check />}
+                    </button>
+                  ))}
+                </div>
+                <select aria-label="Font" value={font} onChange={(e) => setFont(+e.target.value)}>
+                  {["Default", "Serif", "Mono", "Script", "Display", "Sans"].map((v, i) => (
+                    <option value={i} key={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {file ? (
+              <>
+                <div className="row">
+                  <div className="grow">{file.name}</div>
+                  <button className="icon" aria-label="Remove attachment" onClick={() => attach(undefined)}>
+                    <X />
+                  </button>
+                </div>
+                {preview &&
+                  (kind === "image" ? (
+                    <img className="media" src={preview} alt="Attachment preview" />
+                  ) : kind === "video" ? (
+                    <video className="media" controls src={preview} />
+                  ) : kind === "audio" ? (
+                    <audio controls src={preview} />
+                  ) : null)}
+              </>
+            ) : (
+              <label className="btn file">
+                <Paperclip />
+                Attach {status ? "photo or video" : "media or file"}
+                <input
+                  type="file"
+                  accept={status ? "image/*,video/*" : undefined}
+                  onChange={(e) => attach(e.target.files?.[0])}
+                />
+              </label>
+            )}
+          </section>
+          <section className="panel pad stack">
+            <div className="tools">
+              <h2>Delivery</h2>
+              <div className="tabs">
+                <button aria-pressed={!now} onClick={() => immediate(false)}>
+                  Schedule
+                </button>
+                <button aria-pressed={now} onClick={() => immediate(true)}>
+                  Send now
+                </button>
+              </div>
+            </div>
+            {!now && (
+              <>
+                <Field title={"Date and time · " + tz}>
+                  <input type="datetime-local" value={when} onChange={(e) => set(e.target.value)} />
+                </Field>
+                <div className="wrapline flex">
+                  {(["in1h", "tonight", "tomorrow9", "monday9"] as const).map((k, i) => (
+                    <button className="chip" key={k} onClick={() => set(quickScheduleLocal(k, tz))}>
+                      {["In 1 hour", "Tonight", "Tomorrow 9am", "Monday 9am"][i]}
+                    </button>
+                  ))}
+                </div>
+                <div className="tools">
+                  <Field title="Repeat">
+                    <select
+                      value={repeat.frequency}
+                      onChange={(e) =>
+                        update({
+                          ...DEFAULT_REPEAT,
+                          frequency: e.target.value as RepeatSettings["frequency"],
+                        })
+                      }
+                    >
+                      {["none", "daily", "weekdays", "weekly", "monthly"].map((f) => (
+                        <option value={f} key={f}>
+                          {f === "none" ? "Once" : f}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  {repeat.frequency !== "none" && (
+                    <Field title="Total sends per recipient">
+                      <input
+                        type="number"
+                        min={2}
+                        max={30}
+                        value={repeat.count}
+                        onChange={(e) =>
+                          update({ ...repeat, count: Math.min(30, Math.max(2, +e.target.value)) })
+                        }
+                      />
+                    </Field>
+                  )}
+                </div>
+                {repeat.frequency === "weekly" && (
+                  <div className="wrapline flex">
+                    {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
+                      <button
+                        className="chip"
+                        key={d}
+                        aria-pressed={repeat.weekdays.includes(i)}
+                        onClick={() =>
+                          update({
+                            ...repeat,
+                            weekdays: repeat.weekdays.includes(i)
+                              ? repeat.weekdays.filter((x) => x !== i)
+                              : [...repeat.weekdays, i],
+                          })
+                        }
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {repeat.frequency !== "none" && (
+                  <>
+                    <div className="flex wrapline">
+                      <input
+                        aria-label="Extra send time"
+                        type="time"
+                        value={extra}
+                        onChange={(e) => time(e.target.value)}
+                      />
+                      <button
+                        onClick={() => {
+                          const t = timeInputToMinutes(extra);
+                          if (t != null) update({ ...repeat, times: [...new Set([...repeat.times, t])] });
+                          time("");
+                        }}
+                      >
+                        Add time
+                      </button>
+                      {repeat.times.map((t) => (
+                        <button
+                          className="chip"
+                          key={t}
+                          onClick={() => update({ ...repeat, times: repeat.times.filter((x) => x !== t) })}
+                        >
+                          {minutesToTimeInput(t)}
+                          <X />
+                        </button>
+                      ))}
+                    </div>
+                    <details>
+                      <summary>Preview {dates.length} sends</summary>
+                      {dates.map((d) => (
+                        <p key={+d}>{formatScheduleTime(d, tz)}</p>
+                      ))}
+                    </details>
+                  </>
+                )}
+              </>
+            )}
+            {limit === 0 ? (
+              <Link to="/app/billing" className="notice">
+                Upgrade to enable {mode} posts →
+              </Link>
+            ) : null}
+            {a.feedback}
+            {result && (
+              <a className="notice warn" href={status ? "/app/status" : "/app/queue"}>
+                {result}
+              </a>
+            )}
+            <button
+              className="primary"
+              disabled={a.busy || limit === 0 || !!result}
+              onClick={() => a.run(submit)}
+            >
+              {now ? <Send /> : <CalendarClock />}
+              {a.busy ? progress || "Working…" : now ? "Send now" : "Schedule " + mode.toLowerCase()}
+            </button>
+          </section>
+        </div>
+      </fieldset>
+    </>
+  );
+}

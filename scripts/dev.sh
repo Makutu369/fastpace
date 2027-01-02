@@ -188,9 +188,9 @@ kill -0 "${PIDS[-1]}" 2>/dev/null || fail_start worker
 
 # ------------------------------------------------------------- 5. dashboard
 say "${C_DIM}Starting dashboard on :${DASHBOARD_PORT}…${C_0}"
-start_proc dashboard "$C_B" "$ROOT/apps/dashboard" \
+start_proc dashboard "$C_B" "$ROOT/apps/web" \
   API_ORIGIN="http://127.0.0.1:${API_PORT}" \
-  pnpm exec react-router dev --port "$DASHBOARD_PORT" --strictPort
+  pnpm exec vite dev --port "$DASHBOARD_PORT" --strictPort
 for ((i = 0; i < 120; i++)); do port_open "$DASHBOARD_PORT" && break; sleep 0.25; done
 port_open "$DASHBOARD_PORT" || fail_start dashboard
 

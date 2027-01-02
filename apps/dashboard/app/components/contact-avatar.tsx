@@ -1,6 +1,6 @@
 import * as React from "react";
-import { api } from "~/lib/api";
-import { cn, initials } from "~/lib/utils";
+import { api } from "../lib/api";
+import { cn, initials } from "../lib/utils";
 
 type PhotoRequest = { jid: string; show: (url: string) => void };
 const queues = new Map<string, Set<PhotoRequest>>();
