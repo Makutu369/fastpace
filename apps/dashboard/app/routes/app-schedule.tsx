@@ -1001,6 +1001,7 @@ export default function SchedulePage() {
         className="flex min-h-0 w-full shrink-0 flex-col border-b border-line-soft bg-paper-deep lg:h-full lg:w-[330px] lg:border-b-0 lg:border-r xl:w-[350px]"
       >
         <RecipientPanel
+          photoAccountId={accountConnected ? accountId : undefined}
           target={recipientMode}
           onSelectTab={handleSelectTab}
           contacts={contacts}

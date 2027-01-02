@@ -15,7 +15,8 @@ import { Tabs, TabsList, TabsTrigger } from "~/components/shadcn/tabs";
 import { Textarea } from "~/components/shadcn/textarea";
 import type { Contact, WaContact, WaGroup } from "~/lib/types";
 import { displayPhone, previewPhone } from "~/lib/format";
-import { cn, initials } from "~/lib/utils";
+import { cn } from "~/lib/utils";
+import { ContactAvatar } from "~/components/contact-avatar";
 
 export type RecipientTab = "groups" | "contacts" | "status";
 
@@ -40,6 +41,7 @@ const STATUS_AUDIENCE_OPTIONS: Array<{
 ];
 
 export interface RecipientPanelProps {
+  photoAccountId?: string;
   target: "contact" | "group" | "status" | "manual";
   onSelectTab: (tab: RecipientTab) => void;
   contacts: Contact[];
@@ -72,6 +74,7 @@ export interface RecipientPanelProps {
 }
 
 export function RecipientPanel({
+  photoAccountId,
   target,
   onSelectTab,
   contacts,
@@ -454,9 +457,7 @@ export function RecipientPanel({
                 {namedRecipient ? (
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold text-ink-soft">
-                        {initials(namedRecipient.name)}
-                      </span>
+                      <ContactAvatar accountId={photoAccountId} recipient={namedRecipient.to} name={namedRecipient.name} className="size-8 text-[11px]" />
                       <span className="min-w-0">
                         <span className="block truncate text-[13.5px] font-medium text-white">
                           {namedRecipient.name}
@@ -530,9 +531,7 @@ export function RecipientPanel({
                             : "hover:bg-white/[0.06]",
                       )}
                     >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-[12px] font-bold text-ink-soft">
-                        {initials(c.name || c.phone)}
-                      </span>
+                      <ContactAvatar accountId={photoAccountId} recipient={c.phone} name={c.name || c.phone} className="size-8" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-medium text-ink">
                           {c.name || displayPhone(c.phone)}

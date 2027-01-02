@@ -349,6 +349,10 @@ async function handleNeonApi(req, res, url, rawBody) {
     return sendJson(res, 200, { session, count: contacts.length, contacts });
   }
 
+  if (pathname === "/api/profile-photos" && method === "POST") {
+    return sendJson(res, 200, { photos: {} });
+  }
+
   if (pathname === "/api/groups" && method === "GET") {
     return sendJson(res, 200, { groups: [] });
   }

@@ -435,6 +435,23 @@ app.get("/:id/wa-contacts", async (c) => {
   }
 });
 
+const photoRequest = z.object({
+  jids: z.array(z.string().max(64).regex(/^\d{1,30}(?:@(?:s\.whatsapp\.net|lid)|(?:-\d{1,30})?@g\.us)$/)).min(1).max(20),
+});
+
+app.post("/:id/wa-photos", async (c) => {
+  const account = await loadAccount(c, c.req.param("id"));
+  const { jids } = parseInput(photoRequest, await c.req.json().catch(() => null));
+  c.header("Cache-Control", "private, no-store");
+  if (account.archivedAt || account.status !== "connected") return c.json({ photos: {} });
+  try {
+    const photos = await gateway(c).profilePhotos(account.gatewayTenantId, jids);
+    return c.json({ photos });
+  } catch (err) {
+    mapGatewayError(err);
+  }
+});
+
 app.get("/:id/wa-groups", async (c) => {
   const account = await loadAccount(c, c.req.param("id"));
   const search = c.req.query("search")?.trim() || undefined;

@@ -44,7 +44,8 @@ import {
 } from "~/components/shadcn/select";
 import { LoadError, UsageMeter } from "~/components/app-bits";
 import { useToast } from "~/components/Toast";
-import { cn, formatNumber, initials } from "~/lib/utils";
+import { cn, formatNumber } from "~/lib/utils";
+import { ContactAvatar } from "~/components/contact-avatar";
 
 export function meta() {
   return [{ title: "Contacts — PaceSend" }];
@@ -141,6 +142,7 @@ export default function ContactsPage() {
     const list = initialData.accounts;
     return list.find((a) => a.status === "connected")?.id || list[0]?.id || "";
   });
+  const photoAccountId = accounts.find(a => a.id === selectedAccountId && a.status === "connected")?.id;
   const [waContacts, setWaContacts] = React.useState<Array<{ id: string; name?: string | null; notify?: string | null; verifiedName?: string | null }>>([]);
   const [waGroups, setWaGroups] = React.useState<Array<{ id: string; subject: string; desc?: string | null; participantCount?: number }>>([]);
   const [waLoading, setWaLoading] = React.useState(false);
@@ -422,9 +424,8 @@ export default function ContactsPage() {
                   const sendTo = isLid ? wc.id : `+${rawPhone}`;
                   return (
                     <div key={wc.id} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.02] sm:gap-3.5 sm:px-5">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-white">
-                        {initials(label)}
-                      </div>
+                      <ContactAvatar accountId={photoAccountId} recipient={wc.id} name={label}
+                        className="border border-line-soft bg-surface-raised font-semibold text-white" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[14px] font-medium text-white">{label}</div>
                         <div className="truncate font-mono text-[12px] text-ink-mute">{subtitle}</div>
@@ -456,9 +457,8 @@ export default function ContactsPage() {
               <DirectoryHeading title="WhatsApp groups" count={directoryTotal} />
               {waGroups.slice(directoryStart, directoryStart + PAGE_SIZE).map((g) => (
                 <div key={g.id} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.02] sm:gap-3.5 sm:px-5">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-surface-raised text-[12px] font-semibold text-white">
-                    {initials(g.subject || "G")}
-                  </div>
+                  <ContactAvatar accountId={photoAccountId} recipient={g.id} name={g.subject || "G"}
+                    className="border border-line-soft bg-surface-raised font-semibold text-white" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-medium text-white">{g.subject}</div>
                     <div className="truncate text-[12px] text-ink-mute">
@@ -599,14 +599,8 @@ export default function ContactsPage() {
             {contacts.map((c) => (
               <li key={c.id} className="flex flex-col gap-3 px-4 py-3.5 transition hover:bg-paper/40 sm:flex-row sm:items-center sm:px-5">
                 <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <span
-                    className={cn(
-                      "flex size-10 shrink-0 items-center justify-center rounded-full text-[14.5px] font-bold",
-                      c.optedOut ? "bg-white/[0.06] text-ink-mute" : "bg-white/10 text-ink-soft",
-                    )}
-                  >
-                    {initials(c.name || c.phone)}
-                  </span>
+                  <ContactAvatar accountId={photoAccountId} recipient={c.phone} name={c.name || c.phone}
+                    className={cn("size-10 text-[14.5px]", c.optedOut && "bg-white/[0.06] text-ink-mute")} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="truncate text-[16px] font-semibold text-ink">{c.name || displayPhone(c.phone)}</span>

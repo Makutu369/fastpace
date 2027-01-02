@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ScheduledActions } from "~/components/scheduled-actions";
+import { ContactAvatar } from "~/components/contact-avatar";
 import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   AlertTriangle,
@@ -861,7 +862,9 @@ export default function StatusPage() {
                                       : "text-ink-soft hover:bg-white/[0.04] hover:text-white",
                                   )}
                                 >
-                                  <span className="min-w-0">
+                                  <ContactAvatar accountId={selectedAccount?.status === "connected" ? accountId : undefined}
+                                    recipient={contact.id} name={label} className="size-8" />
+                                  <span className="min-w-0 flex-1">
                                     <span className="block truncate text-[13px] font-medium">{label}</span>
                                     <span className="block truncate font-mono text-[11.5px] text-ink-mute">
                                       {subtitle}

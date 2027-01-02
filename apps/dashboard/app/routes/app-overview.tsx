@@ -28,7 +28,6 @@ import {
 } from "~/lib/format";
 import {
   Alert,
-  Avatar,
   Button,
   Card,
   CardHeader,
@@ -39,6 +38,7 @@ import {
   buttonClasses,
 } from "~/components/ui";
 import { LoadError, MediaChip } from "~/components/app-bits";
+import { ContactAvatar } from "~/components/contact-avatar";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   try {
@@ -710,7 +710,7 @@ function UpcomingRow({ item, tz }: { item: ScheduledItem; tz: string }) {
           </div>
         </div>
 
-        <Avatar name={recipient} size="sm" />
+        <ContactAvatar accountId={item.accountId} recipient={item.toPhone} name={recipient} className="size-7 text-[13px]" />
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

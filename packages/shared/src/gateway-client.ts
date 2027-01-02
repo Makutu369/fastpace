@@ -308,6 +308,17 @@ export class GatewayClient {
     return { contacts: Array.isArray(data?.contacts) ? data.contacts : [] };
   }
 
+  async profilePhotos(id: string, jids: string[]): Promise<Record<string, string>> {
+    if (!this.isNeonBaileys) return {};
+    const res = await this.request(`/api/profile-photos?session=${encodeURIComponent(id)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jids }),
+    });
+    const data = await this.jsonOrThrow(res, "profile photos");
+    return data?.photos ?? {};
+  }
+
   async listGroups(
     id: string,
     opts?: { search?: string; refresh?: boolean },
