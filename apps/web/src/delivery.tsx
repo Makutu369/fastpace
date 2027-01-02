@@ -1,3 +1,13 @@
+import { ScheduleTime } from "./schedule-time";
+import { Avatar as Photo, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Item } from "@/components/ui/item";
+import { SelectItem } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Choice, ALL, Segments } from "./controls";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Plus, RefreshCw, ArrowUpRight, ArrowDownLeft, ChevronRight } from "lucide-react";
@@ -73,88 +83,89 @@ function Deliveries({ status }: { status: boolean }) {
             : "Review scheduled messages and resolve delivery issues."
         }
       >
-        <a href={"/app/schedule" + (status ? "?target=status" : "")} className="btn primary">
-          <Plus />
-          {status ? "New Status" : "New post"}
-        </a>
+        <Button asChild>
+          <a href={"/app/schedule" + (status ? "?target=status" : "")} className="btn primary">
+            <Plus />
+            {status ? "New Status" : "New post"}
+          </a>
+        </Button>
       </Heading>
       <div className="tools">
-        <div className="tabs">
-          {Object.entries(filters).map(([key, name]) => (
-            <button
-              key={key}
-              aria-pressed={key === tab}
-              onClick={() => {
-                change(key);
-                setPage(0);
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        <div className="flex">
-          <select
+        <Segments
+          label="Delivery status"
+          value={tab}
+          change={(key) => {
+            change(key);
+            setPage(0);
+          }}
+          options={Object.entries(filters)}
+        />
+        <div className="inlineItems">
+          <Choice
             aria-label="Number"
             value={accountId}
-            onChange={(e) => {
-              setAccount(e.target.value);
+            onValueChange={(v) => {
+              setAccount(v);
               setPage(0);
             }}
           >
-            <option value="">All numbers</option>
+            <SelectItem value={ALL}>All numbers</SelectItem>
             {data?.accounts.map((x) => (
-              <option key={x.id} value={x.id}>
+              <SelectItem key={x.id} value={x.id}>
                 {x.label}
-              </option>
+              </SelectItem>
             ))}
-          </select>
-          <button aria-label="Refresh" onClick={() => q.refetch()}>
-            <RefreshCw className={q.isFetching ? "spin" : ""} />
-          </button>
+          </Choice>
+          <Button variant="outline" aria-label="Refresh" onClick={() => q.refetch()}>
+            <RefreshCw className={q.isFetching ? "animate-spin" : ""} />
+          </Button>
         </div>
       </div>
       {highlight && <Problem error={found.error} />}
-      <section className="panel">
+      <Card className="panel">
         <Problem error={q.error} retry={q.refetch} />
         {q.isPending ? (
           <Loading />
         ) : q.data?.items.length === 0 ? (
           <Empty>
             No {status ? "Status posts" : "messages"} here yet.
-            <Link to="/app/schedule" className="btn">
-              Create a post
-            </Link>
+            <Button asChild variant="outline">
+              <Link to="/app/schedule" className="btn">
+                Create a post
+              </Link>
+            </Button>
           </Empty>
         ) : (
           q.data?.items.map((x) => {
             const recipient =
               "toPhone" in x ? x.contactName || displayPhone(x.toPhone) : x.accountLabel || "Status";
             return (
-              <button className="entry" key={x.id} onClick={() => select(x)}>
+              <Button variant="ghost" className="entry" key={x.id} onClick={() => select(x)}>
                 {"toPhone" in x ? (
                   <Avatar account={x.accountId} to={x.toPhone} name={recipient} />
                 ) : (
-                  <span
-                    className="avatar ring"
-                    style={{ background: x.statusMeta?.backgroundColor || undefined }}
-                  >
-                    {x.mediaKind?.slice(0, 1) || "S"}
-                  </span>
+                  <Photo className="ring-2 ring-white">
+                    <AvatarFallback
+                      className="text-white"
+                      style={{ background: x.statusMeta?.backgroundColor || undefined }}
+                    >
+                      {x.mediaKind?.slice(0, 1) || "S"}
+                    </AvatarFallback>
+                  </Photo>
                 )}
-                <div className="grow">
+                <div className="rowText">
                   <strong>{recipient}</strong>
                   <small>{x.body || x.mediaFilename || x.mediaKind}</small>
                 </div>
                 <small>{formatScheduleTime(x.sentAt || x.scheduledFor, tz)}</small>
                 <State value={x.status} />
                 <ChevronRight />
-              </button>
+              </Button>
             );
           })
         )}
         <Pager total={q.data?.total || 0} page={page} set={setPage} />
-      </section>
+      </Card>
       {detail && (
         <Details
           item={detail}
@@ -183,8 +194,8 @@ function Details({ item: x, close }: { item: Item; close: () => void }) {
       : x.mediaAssetId
         ? "/media/" + x.mediaAssetId + "/download"
         : "";
-  function command(label: string, suffix: string) {
-    if (confirm(label + "?"))
+  async function command(label: string, suffix: string) {
+    if (await a.confirm(label + "?"))
       void a.run(async () => {
         await api(base + suffix, { method: suffix ? "POST" : "DELETE" });
         close();
@@ -201,12 +212,17 @@ function Details({ item: x, close }: { item: Item; close: () => void }) {
         </p>
         <State value={x.status} />
       </div>
-      {x.failureReason && <div className="notice warn">{x.failureReason}</div>}
-      {x.status === "unknown" && (
-        <p>Check WhatsApp before sending again. Delivery could not be confirmed.</p>
+      {x.failureReason && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <div>{x.failureReason}</div>
+          </AlertDescription>
+        </Alert>
       )}
+      {x.status === "unknown" && <p>Check WhatsApp before sending again. Delivery could not be confirmed.</p>}
       {media && (
-        <button
+        <Button
+          variant="outline"
           onClick={() =>
             a.run(async () => {
               const link = document.createElement("a");
@@ -218,19 +234,16 @@ function Details({ item: x, close }: { item: Item; close: () => void }) {
           }
         >
           Download {x.mediaFilename || "attachment"}
-        </button>
+        </Button>
       )}
       {pending ? (
         <>
           <Field title="Message">
-            <textarea rows={5} value={text} onChange={(e) => write(e.target.value)} />
+            <Textarea rows={5} value={text} onChange={(e) => write(e.target.value)} />
           </Field>
-          <Field title={"Send time · " + tz}>
-            <input type="datetime-local" value={when} onChange={(e) => set(e.target.value)} />
-          </Field>
-          <button
+          <ScheduleTime value={when} onChange={set} zone={tz} />
+          <Button
             disabled={a.busy}
-            className="primary"
             onClick={() =>
               a.run(async () => {
                 const d = zonedTimeToUtc(when, tz);
@@ -241,26 +254,30 @@ function Details({ item: x, close }: { item: Item; close: () => void }) {
             }
           >
             Save changes
-          </button>
-          <div className="flex wrapline">
-            <button disabled={a.busy} onClick={() => command("Send saved version now", "/send-now")}>
+          </Button>
+          <div className="inlineItems wrapline">
+            <Button
+              variant="outline"
+              disabled={a.busy}
+              onClick={() => command("Send saved version now", "/send-now")}
+            >
               Send now
-            </button>
-            <button disabled={a.busy} onClick={() => command("Cancel delivery", "/cancel")}>
+            </Button>
+            <Button variant="outline" disabled={a.busy} onClick={() => command("Cancel delivery", "/cancel")}>
               Cancel delivery
-            </button>
-            <button className="danger" disabled={a.busy} onClick={() => command("Delete permanently", "")}>
+            </Button>
+            <Button variant="destructive" disabled={a.busy} onClick={() => command("Delete permanently", "")}>
               Delete
-            </button>
+            </Button>
           </div>
         </>
       ) : (
         <div className="message">{x.body}</div>
       )}
       {x.status === "failed" && x.jobOutcome === "not_sent" && (
-        <button disabled={a.busy} onClick={() => command("Retry delivery", "/retry")}>
+        <Button variant="outline" disabled={a.busy} onClick={() => command("Retry delivery", "/retry")}>
           Retry delivery
-        </button>
+        </Button>
       )}
       {a.feedback}
     </Modal>
@@ -293,7 +310,7 @@ export function History() {
     <>
       <Heading title="History" sub="Sent messages, replies and delivery receipts." />
       <div className="tools">
-        <input
+        <Input
           type="search"
           placeholder="Search messages or numbers"
           aria-label="Search messages"
@@ -303,49 +320,51 @@ export function History() {
             change(e.target.value);
           }}
         />
-        <select
+        <Choice
           aria-label="Direction"
           value={direction}
-          onChange={(e) => {
+          onValueChange={(v) => {
             set(0);
-            choose(e.target.value);
+            choose(v);
           }}
         >
-          <option value="">Both directions</option>
-          <option value="inbound">Inbound</option>
-          <option value="outbound">Outbound</option>
-        </select>
-        <select
+          <SelectItem value={ALL}>Both directions</SelectItem>
+          <SelectItem value="inbound">Inbound</SelectItem>
+          <SelectItem value="outbound">Outbound</SelectItem>
+        </Choice>
+        <Choice
           aria-label="Status"
           value={status}
-          onChange={(e) => {
+          onValueChange={(v) => {
             set(0);
-            filter(e.target.value);
+            filter(v);
           }}
         >
-          <option value="">All states</option>
-          <option value="delivered,read">Delivered or read</option>
+          <SelectItem value={ALL}>All states</SelectItem>
+          <SelectItem value="delivered,read">Delivered or read</SelectItem>
           {["sent", "delivered", "read", "failed"].map((s) => (
-            <option key={s}>{s}</option>
+            <SelectItem value={s} key={s}>
+              {s}
+            </SelectItem>
           ))}
-        </select>
-        <select
+        </Choice>
+        <Choice
           aria-label="Number"
           value={id}
-          onChange={(e) => {
+          onValueChange={(v) => {
             set(0);
-            pick(e.target.value);
+            pick(v);
           }}
         >
-          <option value="">All numbers</option>
+          <SelectItem value={ALL}>All numbers</SelectItem>
           {numbers.data?.accounts.map((n) => (
-            <option key={n.id} value={n.id}>
+            <SelectItem key={n.id} value={n.id}>
               {n.label}
-            </option>
+            </SelectItem>
           ))}
-        </select>
+        </Choice>
       </div>
-      <div className="panel">
+      <Card className="panel">
         <Problem error={q.error} retry={q.refetch} />
         {q.isPending ? (
           <Loading />
@@ -353,19 +372,19 @@ export function History() {
           <Empty>No messages found</Empty>
         ) : (
           q.data?.messages.map((m) => (
-            <button className="entry" key={m.id} onClick={() => select(m)}>
+            <Button variant="ghost" className="entry" key={m.id} onClick={() => select(m)}>
               {m.direction === "inbound" ? <ArrowDownLeft /> : <ArrowUpRight />}
-              <div className="grow">
+              <div className="rowText">
                 <strong>{displayPhone(m.direction === "inbound" ? m.fromPhone : m.toPhone)}</strong>
                 <small>{m.body || m.kind}</small>
               </div>
               <small>{formatScheduleTime(m.createdAt, tz)}</small>
               <State value={m.status} />
-            </button>
+            </Button>
           ))
         )}
         <Pager page={page} set={set} total={q.data?.total || 0} />
-      </div>
+      </Card>
       {item && (
         <Modal title={item.accountLabel || "Message"} close={() => select(undefined)}>
           <div className="message">{item.body || item.kind}</div>

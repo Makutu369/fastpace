@@ -1,4 +1,14 @@
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { useState, type ReactNode } from "react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -7,9 +17,7 @@ import {
   CircleDashed,
   Menu,
   MessageCircle,
-  Plus,
   Users,
-  X,
   ChevronDown,
   Layers,
 } from "lucide-react";
@@ -88,85 +96,82 @@ const questions = [
   ],
 ];
 function Site({ children }: { children: ReactNode }) {
-  const [open, set] = useState(false),
-    [menu, toggle] = useState("");
-  const mast = useRef<HTMLElement>(null);
-  useEffect(() => {
-    function close(e: Event) {
-      if (!mast.current?.contains(e.target as Node)) {
-        set(false);
-        toggle("");
-      }
-    }
-    function escape(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        set(false);
-        toggle("");
-      }
-    }
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", escape);
-    };
-  }, []);
+  const [open, set] = useState(false);
   function dropdown(name: string, links: string[][]) {
     return (
-      <div className="dropdown">
-        <button onClick={() => toggle(menu === name ? "" : name)} aria-expanded={menu === name}>
-          {name}
-          <ChevronDown />
-        </button>
-        {menu === name && (
-          <div>
-            {links.map(([url, text]) => (
-              <a href={url} key={url}>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            className="h-auto justify-start gap-1 px-0 text-[15px] hover:bg-transparent dark:hover:bg-transparent"
+          >
+            {name}
+            <ChevronDown className="size-3.5 text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-48">
+          {links.map(([url, text]) => (
+            <DropdownMenuItem asChild key={url}>
+              <a href={url} onClick={() => set(false)}>
                 {text}
               </a>
-            ))}
-          </div>
-        )}
-      </div>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     );
   }
+  const links = (
+    <>
+      {dropdown(
+        "Product",
+        products.map((p) => ["/docs#" + p.id, p.label]),
+      )}
+      {dropdown("How it works", [
+        ["/docs#connect", "Link a number"],
+        ["/docs#repeat", "Recurring posts"],
+        ["/docs#consent", "Opt-outs"],
+      ])}
+      <Link to="/docs">Docs</Link>
+      <Link to="/pricing">Pricing</Link>
+      <a href="/#faq">FAQ</a>
+    </>
+  );
   return (
     <div className="site">
-      <header className="mast" ref={mast}>
+      <header className="mast">
         <nav className="wrap">
           <Brand />
-          <div
-            className={"siteLinks " + (open ? "open" : "")}
-            onClick={(e) => {
-              if ((e.target as Element).closest("a")) {
-                set(false);
-                toggle("");
-              }
-            }}
-          >
-            {dropdown(
-              "Product",
-              products.map((p) => ["/docs#" + p.id, p.label]),
-            )}
-            {dropdown("How it works", [
-              ["/docs#connect", "Link a number"],
-              ["/docs#repeat", "Recurring posts"],
-              ["/docs#consent", "Opt-outs"],
-            ])}
-            <Link to="/docs">Docs</Link>
-            <Link to="/pricing">Pricing</Link>
-            <a href="/#faq">FAQ</a>
-          </div>
-          <div className="flex">
-            <Link to="/login" className="btn">
-              Log in
-            </Link>
-            <Link to="/signup" className="btn primary">
-              Sign up
-            </Link>
-            <button className="menu icon" aria-label="Menu" aria-expanded={open} onClick={() => set(!open)}>
-              {open ? <X /> : <Menu />}
-            </button>
+          <div className="siteLinks">{links}</div>
+          <div className="inlineItems">
+            <Button asChild variant="outline">
+              <Link to="/login" className="btn">
+                Log in
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link to="/signup" className="btn primary">
+                Sign up
+              </Link>
+            </Button>
+            <Sheet open={open} onOpenChange={set}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon-sm" className="menu" aria-label="Menu">
+                  <Menu />
+                </Button>
+              </SheetTrigger>
+              <SheetContent className="gap-5 p-6">
+                <SheetTitle>Menu</SheetTitle>
+                <nav
+                  className="flex flex-col items-start gap-5"
+                  onClick={(e) => {
+                    if ((e.target as Element).closest("a")) set(false);
+                  }}
+                >
+                  {links}
+                </nav>
+              </SheetContent>
+            </Sheet>
           </div>
         </nav>
       </header>
@@ -175,7 +180,7 @@ function Site({ children }: { children: ReactNode }) {
         <div className="wrap row">
           <Brand />
           <small>© {new Date().getFullYear()} PaceSend</small>
-          <div className="flex">
+          <div className="inlineItems">
             <Link to="/docs">Docs</Link>
             <Link to="/pricing">Pricing</Link>
             <Link to="/login">Log in</Link>
@@ -189,17 +194,16 @@ function FAQ() {
   return (
     <section className="faq" id="faq">
       <h2>Frequently asked questions</h2>
-      <div>
+      <Accordion type="multiple">
         {questions.map(([q, a]) => (
-          <details key={q}>
-            <summary>
-              {q}
-              <Plus />
-            </summary>
-            <p>{a}</p>
-          </details>
+          <AccordionItem key={q} value={q}>
+            <AccordionTrigger className="py-5 text-[17px] font-normal">{q}</AccordionTrigger>
+            <AccordionContent>
+              <p>{a}</p>
+            </AccordionContent>
+          </AccordionItem>
         ))}
-      </div>
+      </Accordion>
     </section>
   );
 }
@@ -216,13 +220,17 @@ export function Home() {
             Schedule messages, group updates
             <br className="wide" /> and Status posts on <a href="/docs#connect">WhatsApp</a>.
           </h1>
-          <div className="flex">
-            <Link to="/signup" className="btn primary">
-              Get started
-            </Link>
-            <Link to="/docs" className="btn">
-              Read the docs
-            </Link>
+          <div className="inlineItems">
+            <Button asChild>
+              <Link to="/signup" className="btn primary">
+                Get started
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/docs" className="btn">
+                Read the docs
+              </Link>
+            </Button>
           </div>
         </section>
         <section aria-label="Product" className="features">
@@ -263,9 +271,11 @@ export function Docs() {
               <p>{body}</p>
             </section>
           ))}
-          <Link className="btn primary" to="/signup">
-            Get started
-          </Link>
+          <Button asChild>
+            <Link className="btn primary" to="/signup">
+              Get started
+            </Link>
+          </Button>
         </article>
       </main>
     </Site>
@@ -285,20 +295,20 @@ export function Plans({
   return (
     <div className="plans">
       {plans.map((p) => (
-        <article key={p.code}>
+        <Card key={p.code} className="rounded-none border-0 bg-transparent shadow-none">
           <h3>{p.name}</h3>
           <p>{p.description}</p>
           <div className="price">
             {money(p.priceMinor, p.currency)} <small>/ month</small>
           </div>
           {choose ? (
-            <button disabled={disabled || p.code === current} onClick={() => choose(p)}>
+            <Button variant="outline" disabled={disabled || p.code === current} onClick={() => choose(p)}>
               {p.code === current ? "Current plan" : "Choose " + p.name}
-            </button>
+            </Button>
           ) : (
-            <a className={"btn " + (p.code === "free" ? "primary" : "")} href={"/signup?plan=" + p.code}>
-              {p.priceMinor ? "Choose " + p.name : "Get started"}
-            </a>
+            <Button asChild className="btn" variant={p.code === "free" ? "default" : "outline"}>
+              <a href={"/signup?plan=" + p.code}>{p.priceMinor ? "Choose " + p.name : "Get started"}</a>
+            </Button>
           )}
           <ul>
             {p.features.map((f) => (
@@ -308,7 +318,7 @@ export function Plans({
               </li>
             ))}
           </ul>
-        </article>
+        </Card>
       ))}
     </div>
   );

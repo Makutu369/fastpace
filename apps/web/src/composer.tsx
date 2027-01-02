@@ -1,3 +1,15 @@
+import { ScheduleTime } from "./schedule-time";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { SelectItem } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { FieldSet } from "@/components/ui/field";
+import { Accordion, AccordionItem, AccordionContent, AccordionTrigger } from "@/components/ui/accordion";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Choice, Segments } from "./controls";
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CalendarClock, Paperclip, Send, X, Check } from "lucide-react";
@@ -39,7 +51,7 @@ export function Composer() {
     param("target") === "status" ? "Status" : group ? "Group" : "Message",
   );
   const [people, pick] = useState<Person[]>(to ? [{ to, name: param("name") || to, caption: to }] : []);
-  const [source, choose] = useState("Saved"),
+  const [source, choose] = useState(mode === "Status" ? "Selected" : mode === "Group" ? "Groups" : "Saved"),
     [manual, enter] = useState(""),
     [text, write] = useState(""),
     [file, attach] = useState<File>(),
@@ -160,7 +172,7 @@ export function Composer() {
       throw Error("This exceeds your monthly plan allowance. Review Billing before scheduling.");
     if (
       (all || total > 1 || now) &&
-      !confirm(
+      !(await a.confirm(
         (now ? "Send " : "Schedule ") +
           total +
           " " +
@@ -168,7 +180,7 @@ export function Composer() {
           (total === 1 ? "" : "s") +
           (all ? " to all WhatsApp contacts" : "") +
           "?",
-      )
+      ))
     )
       return;
     const signature = JSON.stringify([
@@ -249,9 +261,11 @@ export function Composer() {
     return (
       <Empty>
         Link a WhatsApp number before posting.
-        <Link to="/app/accounts" className="btn primary">
-          Link number
-        </Link>
+        <Button asChild>
+          <Link to="/app/accounts" className="btn primary">
+            Link number
+          </Link>
+        </Button>
       </Empty>
     );
   return (
@@ -266,31 +280,34 @@ export function Composer() {
           }}
         />
       </Heading>
-      <fieldset className="compose" disabled={a.busy}>
-        <section className="panel pick">
+      <FieldSet className="compose" disabled={a.busy}>
+        <Card className="panel pick">
           <div className="pad stack">
             <h2>Recipients</h2>
-            <div className="tabs">
-              {(["Message", "Group", "Status"] as const).map((m) => (
-                <button key={m} aria-pressed={m === mode} onClick={() => switchMode(m)}>
-                  {m}
-                </button>
-              ))}
-            </div>
+            <Segments
+              label="Post type"
+              value={mode}
+              change={switchMode}
+              options={[
+                ["Message", "Message"],
+                ["Group", "Group"],
+                ["Status", "Status"],
+              ]}
+            />
             {!isGroup && (
-              <select aria-label="Audience" value={source} onChange={(e) => switchSource(e.target.value)}>
+              <Choice aria-label="Audience" value={source} onValueChange={(v) => switchSource(v)}>
                 {(status ? ["Selected", "All contacts", "Numbers"] : ["Saved", "WhatsApp", "Numbers"]).map(
                   (v) => (
-                    <option key={v} value={v}>
+                    <SelectItem key={v} value={v}>
                       {v}
-                    </option>
+                    </SelectItem>
                   ),
                 )}
-              </select>
+              </Choice>
             )}
             {source === "Numbers" ? (
               <Field title="Phone numbers, one per line">
-                <textarea
+                <Textarea
                   value={manual}
                   onChange={(e) => enter(e.target.value)}
                   rows={6}
@@ -301,12 +318,12 @@ export function Composer() {
               <p>This Status will go to all synced WhatsApp contacts.</p>
             ) : (
               people.length > 0 && (
-                <div className="wrapline flex">
+                <div className="wrapline inlineItems">
                   {people.map((p) => (
-                    <button className="chip" key={p.to} onClick={() => toggle(p)}>
+                    <Button variant="outline" size="sm" className="chip" key={p.to} onClick={() => toggle(p)}>
                       {p.name}
                       <X />
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )
@@ -321,16 +338,16 @@ export function Composer() {
               onPick={toggle}
             />
           )}
-        </section>
+        </Card>
         <div className="stack">
-          <section className="panel pad stack">
+          <Card className="pad stack">
             <div className="row">
               <h2>{status ? "Status update" : "Message"}</h2>
               <small>
                 {text.length} / {max}
               </small>
             </div>
-            <textarea
+            <Textarea
               className="editor"
               aria-label="Message"
               value={text}
@@ -342,44 +359,49 @@ export function Composer() {
                 status && !file
                   ? {
                       background: color,
-                      fontFamily: ["inherit", "serif", "monospace", "cursive", "fantasy", "sans-serif"][
-                        font
-                      ],
+                      fontFamily: ["inherit", "serif", "monospace", "cursive", "fantasy", "sans-serif"][font],
                     }
                   : {}
               }
             />
             {status && !file && (
               <div className="tools">
-                <div className="flex">
+                <div className="inlineItems wrapline">
                   {colors.map((c, i) => (
-                    <button
+                    <Button
+                      variant="outline"
                       key={c}
                       aria-label={"Background " + (i + 1)}
                       className="swatch"
+                      aria-pressed={color === c}
                       style={{ background: c }}
                       onClick={() => paint(c)}
                     >
                       {color === c && <Check />}
-                    </button>
+                    </Button>
                   ))}
                 </div>
-                <select aria-label="Font" value={font} onChange={(e) => setFont(+e.target.value)}>
+                <Choice aria-label="Font" value={font} onValueChange={(v) => setFont(+v)}>
                   {["Default", "Serif", "Mono", "Script", "Display", "Sans"].map((v, i) => (
-                    <option value={i} key={v}>
+                    <SelectItem value={String(i)} key={v}>
                       {v}
-                    </option>
+                    </SelectItem>
                   ))}
-                </select>
+                </Choice>
               </div>
             )}
             {file ? (
               <>
                 <div className="row">
-                  <div className="grow">{file.name}</div>
-                  <button className="icon" aria-label="Remove attachment" onClick={() => attach(undefined)}>
+                  <div className="rowText">{file.name}</div>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Remove attachment"
+                    onClick={() => attach(undefined)}
+                  >
                     <X />
-                  </button>
+                  </Button>
                 </div>
                 {preview &&
                   (kind === "image" ? (
@@ -391,62 +413,69 @@ export function Composer() {
                   ) : null)}
               </>
             ) : (
-              <label className="btn file">
-                <Paperclip />
-                Attach {status ? "photo or video" : "media or file"}
-                <input
-                  type="file"
-                  accept={status ? "image/*,video/*" : undefined}
-                  onChange={(e) => attach(e.target.files?.[0])}
-                />
-              </label>
+              <Button variant="outline" asChild className="file">
+                <Label>
+                  <Paperclip />
+                  Attach {status ? "photo or video" : "media or file"}
+                  <Input
+                    type="file"
+                    accept={status ? "image/*,video/*" : undefined}
+                    onChange={(e) => attach(e.target.files?.[0])}
+                  />
+                </Label>
+              </Button>
             )}
-          </section>
-          <section className="panel pad stack">
+          </Card>
+          <Card className="pad stack">
             <div className="tools">
               <h2>Delivery</h2>
-              <div className="tabs">
-                <button aria-pressed={!now} onClick={() => immediate(false)}>
-                  Schedule
-                </button>
-                <button aria-pressed={now} onClick={() => immediate(true)}>
-                  Send now
-                </button>
-              </div>
+              <Segments
+                label="Delivery time"
+                value={now ? "now" : "later"}
+                change={(v) => immediate(v === "now")}
+                options={[
+                  ["later", "Schedule"],
+                  ["now", "Send now"],
+                ]}
+              />
             </div>
             {!now && (
               <>
-                <Field title={"Date and time · " + tz}>
-                  <input type="datetime-local" value={when} onChange={(e) => set(e.target.value)} />
-                </Field>
-                <div className="wrapline flex">
+                <ScheduleTime value={when} onChange={set} zone={tz} />
+                <div className="wrapline inlineItems">
                   {(["in1h", "tonight", "tomorrow9", "monday9"] as const).map((k, i) => (
-                    <button className="chip" key={k} onClick={() => set(quickScheduleLocal(k, tz))}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="chip"
+                      key={k}
+                      onClick={() => set(quickScheduleLocal(k, tz))}
+                    >
                       {["In 1 hour", "Tonight", "Tomorrow 9am", "Monday 9am"][i]}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 <div className="tools">
                   <Field title="Repeat">
-                    <select
+                    <Choice
                       value={repeat.frequency}
-                      onChange={(e) =>
+                      onValueChange={(v) =>
                         update({
                           ...DEFAULT_REPEAT,
-                          frequency: e.target.value as RepeatSettings["frequency"],
+                          frequency: v as RepeatSettings["frequency"],
                         })
                       }
                     >
                       {["none", "daily", "weekdays", "weekly", "monthly"].map((f) => (
-                        <option value={f} key={f}>
+                        <SelectItem value={f} key={f}>
                           {f === "none" ? "Once" : f}
-                        </option>
+                        </SelectItem>
                       ))}
-                    </select>
+                    </Choice>
                   </Field>
                   {repeat.frequency !== "none" && (
                     <Field title="Total sends per recipient">
-                      <input
+                      <Input
                         type="number"
                         min={2}
                         max={30}
@@ -459,36 +488,33 @@ export function Composer() {
                   )}
                 </div>
                 {repeat.frequency === "weekly" && (
-                  <div className="wrapline flex">
+                  <ToggleGroup
+                    type="multiple"
+                    variant="outline"
+                    spacing={1}
+                    className="flex-wrap"
+                    aria-label="Repeat days"
+                    value={repeat.weekdays.map(String)}
+                    onValueChange={(days) => update({ ...repeat, weekdays: days.map(Number) })}
+                  >
                     {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
-                      <button
-                        className="chip"
-                        key={d}
-                        aria-pressed={repeat.weekdays.includes(i)}
-                        onClick={() =>
-                          update({
-                            ...repeat,
-                            weekdays: repeat.weekdays.includes(i)
-                              ? repeat.weekdays.filter((x) => x !== i)
-                              : [...repeat.weekdays, i],
-                          })
-                        }
-                      >
+                      <ToggleGroupItem key={d} value={String(i)}>
                         {d}
-                      </button>
+                      </ToggleGroupItem>
                     ))}
-                  </div>
+                  </ToggleGroup>
                 )}
                 {repeat.frequency !== "none" && (
                   <>
-                    <div className="flex wrapline">
-                      <input
+                    <div className="inlineItems wrapline">
+                      <Input
                         aria-label="Extra send time"
                         type="time"
                         value={extra}
                         onChange={(e) => time(e.target.value)}
                       />
-                      <button
+                      <Button
+                        variant="outline"
                         onClick={() => {
                           const t = timeInputToMinutes(extra);
                           if (t != null) update({ ...repeat, times: [...new Set([...repeat.times, t])] });
@@ -496,50 +522,56 @@ export function Composer() {
                         }}
                       >
                         Add time
-                      </button>
+                      </Button>
                       {repeat.times.map((t) => (
-                        <button
+                        <Button
+                          variant="outline"
+                          size="sm"
                           className="chip"
                           key={t}
                           onClick={() => update({ ...repeat, times: repeat.times.filter((x) => x !== t) })}
                         >
                           {minutesToTimeInput(t)}
                           <X />
-                        </button>
+                        </Button>
                       ))}
                     </div>
-                    <details>
-                      <summary>Preview {dates.length} sends</summary>
-                      {dates.map((d) => (
-                        <p key={+d}>{formatScheduleTime(d, tz)}</p>
-                      ))}
-                    </details>
+                    <Accordion type="single" collapsible>
+                      <AccordionItem value="preview">
+                        <AccordionTrigger>Preview {dates.length} sends</AccordionTrigger>
+                        <AccordionContent>
+                          {dates.map((d) => (
+                            <p key={+d}>{formatScheduleTime(d, tz)}</p>
+                          ))}
+                        </AccordionContent>
+                      </AccordionItem>
+                    </Accordion>
                   </>
                 )}
               </>
             )}
             {limit === 0 ? (
-              <Link to="/app/billing" className="notice">
-                Upgrade to enable {mode} posts →
-              </Link>
+              <Alert>
+                <AlertDescription>
+                  <Link to="/app/billing">Upgrade to enable {mode} posts →</Link>
+                </AlertDescription>
+              </Alert>
             ) : null}
             {a.feedback}
             {result && (
-              <a className="notice warn" href={status ? "/app/status" : "/app/queue"}>
-                {result}
-              </a>
+              <Alert variant="destructive">
+                <AlertDescription>
+                  <a href={status ? "/app/status" : "/app/queue"}>{result}</a>
+                </AlertDescription>
+              </Alert>
             )}
-            <button
-              className="primary"
-              disabled={a.busy || limit === 0 || !!result}
-              onClick={() => a.run(submit)}
-            >
+            <Button disabled={a.busy || limit === 0 || !!result} onClick={() => a.run(submit)}>
               {now ? <Send /> : <CalendarClock />}
               {a.busy ? progress || "Working…" : now ? "Send now" : "Schedule " + mode.toLowerCase()}
-            </button>
-          </section>
+            </Button>
+          </Card>
         </div>
-      </fieldset>
+      </FieldSet>
     </>
   );
 }

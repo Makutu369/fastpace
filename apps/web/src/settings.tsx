@@ -1,3 +1,9 @@
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Item } from "@/components/ui/item";
+import { SelectItem } from "@/components/ui/select";
+import { Choice, Usage } from "./controls";
 import { useEffect, useRef, useState } from "react";
 import { useMe } from "./shell";
 import {
@@ -33,13 +39,13 @@ export function Billing() {
   }, [ref]);
   const d = q.data;
   if (!d) return q.error ? <Problem error={q.error} retry={q.refetch} /> : <Loading />;
-  function choose(p: Plan) {
+  async function choose(p: Plan) {
     if (
-      !confirm(
+      !(await a.confirm(
         p.priceMinor
           ? "Continue to Paystack for " + p.name + " at " + money(p.priceMinor, p.currency) + " per month?"
           : "Switch to Free and end your paid plan?",
-      )
+      ))
     )
       return;
     void a.run(async () => {
@@ -66,29 +72,30 @@ export function Billing() {
         }
       >
         {me.role !== "member" && s?.recurring && !s.cancelAtPeriodEnd && (
-          <button
+          <Button
+            variant="outline"
             disabled={a.busy}
-            onClick={() => {
-              if (confirm("Stop renewal at the end of this billing period?"))
+            onClick={async () => {
+              if (await a.confirm("Stop renewal at the end of this billing period?"))
                 void a.run(() => api("/billing/cancel", { method: "POST" }), "Renewal canceled.");
             }}
           >
             Cancel renewal
-          </button>
+          </Button>
         )}
       </Heading>
       {a.feedback}
-      <section className="panel pad quotas">
+      <Card className="panel pad quotas">
         {Object.entries(d.quota).map(([k, v]) => (
           <div key={k}>
             <div className="row">
               <small>{k.replace(/([A-Z])/g, " $1")}</small>
               {v.used} / {v.limit ?? "∞"}
             </div>
-            <progress value={v.limit ? v.used : 0} max={v.limit || 1} />
+            <Usage used={v.used} limit={v.limit} label={k} />
           </div>
         ))}
-      </section>
+      </Card>
       {param("plan") && <p>Selected plan · {param("plan")}</p>}
       <Plans
         plans={d.plans}
@@ -96,11 +103,11 @@ export function Billing() {
         choose={choose}
         disabled={a.busy || me.role === "member"}
       />
-      <section className="panel">
+      <Card className="panel">
         <h2 className="pad">Payments</h2>
         {d.payments.map((p) => (
-          <div className="entry" key={p.id}>
-            <div className="grow">
+          <Item className="entry" key={p.id}>
+            <div className="rowText">
               {p.planCode}
               <small>
                 {formatDateShort(p.createdAt)} · {p.reference}
@@ -108,10 +115,10 @@ export function Billing() {
             </div>
             {money(p.amountMinor, p.currency)}
             <State value={p.status} />
-          </div>
+          </Item>
         ))}
         {!d.payments.length && <Empty>No payments yet</Empty>}
-      </section>
+      </Card>
     </>
   );
 }
@@ -123,8 +130,8 @@ export function Settings() {
   const [audit, view] = useState(false),
     [url, show] = useState("");
   const events = useResource<{ entries: AuditEntry[] }>("/workspace/audit?limit=50", audit && admin);
-  function remove(path: string, title: string) {
-    if (confirm(title + "?"))
+  async function remove(path: string, title: string) {
+    if (await a.confirm(title + "?"))
       void a.run(() => api("/workspace/" + path, { method: "DELETE" }), "Access updated.");
   }
   const { workspace: w } = me;
@@ -133,39 +140,39 @@ export function Settings() {
       <Heading title="Settings" sub="Workspace preferences and team access." />
       {a.feedback}
       <div className="split">
-        <form
-          className="panel stack pad"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const body = Object.fromEntries(new FormData(e.currentTarget));
-            void a.run(() => api("/workspace", { method: "PATCH", body }), "Workspace saved.");
-          }}
-        >
-          <h2>Workspace</h2>
-          <Field title="Workspace name">
-            <input
-              name="name"
-              defaultValue={w.name}
-              minLength={2}
-              maxLength={80}
-              required
-              disabled={!admin}
-            />
-          </Field>
-          <Field title="Time zone">
-            <select name="timezone" defaultValue={w.timezone} disabled={!admin}>
-              {[...new Set([w.timezone, ...allTimezones()])].map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </Field>
-          {admin && (
-            <button className="primary" disabled={a.busy}>
-              Save changes
-            </button>
-          )}
-        </form>
-        <div className="panel pad stack">
+        <Card className="gap-0 py-0">
+          <form
+            className="stack pad"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const body = Object.fromEntries(new FormData(e.currentTarget));
+              void a.run(() => api("/workspace", { method: "PATCH", body }), "Workspace saved.");
+            }}
+          >
+            <h2>Workspace</h2>
+            <Field title="Workspace name">
+              <Input
+                name="name"
+                defaultValue={w.name}
+                minLength={2}
+                maxLength={80}
+                required
+                disabled={!admin}
+              />
+            </Field>
+            <Field title="Time zone">
+              <Choice name="timezone" defaultValue={w.timezone} disabled={!admin}>
+                {[...new Set([w.timezone, ...allTimezones()])].map((t) => (
+                  <SelectItem value={t} key={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </Choice>
+            </Field>
+            {admin && <Button disabled={a.busy}>Save changes</Button>}
+          </form>
+        </Card>
+        <Card className="pad stack">
           <h2>Profile</h2>
           <strong>{me.user.name}</strong>
           <p>{me.user.email}</p>
@@ -173,42 +180,42 @@ export function Settings() {
           <a className="textlink" href="/forgot-password">
             Reset password →
           </a>
-        </div>
+        </Card>
       </div>
-      <section className="panel">
+      <Card className="panel">
         <h2 className="pad">Members</h2>
         <Problem error={team.error} retry={team.refetch} />
         {team.data?.members.map((m) => (
-          <div className="entry" key={m.id}>
-            <div className="grow">
+          <Item className="entry" key={m.id}>
+            <div className="rowText">
               <strong>{m.name}</strong>
               <small>{m.email}</small>
             </div>
             {admin && m.role !== "owner" && m.userId !== me.user.id ? (
               <>
-                <select
+                <Choice
                   aria-label={"Role for " + m.name}
                   value={m.role}
                   disabled={a.busy}
-                  onChange={(e) => {
-                    const role = e.target.value;
+                  onValueChange={(v) => {
+                    const role = v;
                     void a.run(
                       () => api("/workspace/members/" + m.id, { method: "PATCH", body: { role } }),
                       "Role updated.",
                     );
                   }}
                 >
-                  <option value="admin">Admin</option>
-                  <option value="member">Member</option>
-                </select>
-                <button className="danger" onClick={() => remove("members/" + m.id, "Remove " + m.name)}>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="member">Member</SelectItem>
+                </Choice>
+                <Button variant="destructive" onClick={() => remove("members/" + m.id, "Remove " + m.name)}>
                   Remove
-                </button>
+                </Button>
               </>
             ) : (
               <State value={m.role} />
             )}
-          </div>
+          </Item>
         ))}
         {admin && (
           <>
@@ -225,21 +232,23 @@ export function Settings() {
                 }, "Invitation created.");
               }}
             >
-              <input
+              <Input
                 name="email"
                 type="email"
                 aria-label="Invite email"
                 placeholder="teammate@company.com"
                 required
               />
-              <select name="role" aria-label="Invite role">
-                <option value="member">Member</option>
-                <option value="admin">Admin</option>
-              </select>
-              <button disabled={a.busy}>Invite teammate</button>
+              <Choice name="role" defaultValue="member" aria-label="Invite role">
+                <SelectItem value="member">Member</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+              </Choice>
+              <Button variant="outline" disabled={a.busy}>
+                Invite teammate
+              </Button>
             </form>
             {url && (
-              <input
+              <Input
                 className="invite"
                 readOnly
                 aria-label="Invitation link"
@@ -248,44 +257,47 @@ export function Settings() {
               />
             )}
             {team.data?.invites.map((i) => (
-              <div className="entry" key={i.id}>
-                <div className="grow">
+              <Item className="entry" key={i.id}>
+                <div className="rowText">
                   {i.email}
                   <small>Pending · {i.role}</small>
                 </div>
-                <button
+                <Button
+                  variant="outline"
                   onClick={() => a.run(() => navigator.clipboard.writeText(i.inviteUrl), "Link copied.")}
                 >
                   Copy link
-                </button>
-                <button onClick={() => remove("invites/" + i.id, "Revoke invitation")}>Revoke</button>
-              </div>
+                </Button>
+                <Button variant="outline" onClick={() => remove("invites/" + i.id, "Revoke invitation")}>
+                  Revoke
+                </Button>
+              </Item>
             ))}
           </>
         )}
-      </section>
+      </Card>
       {admin && (
-        <section className="panel">
-          <button className="entry" aria-expanded={audit} onClick={() => view(!audit)}>
+        <Card className="panel">
+          <Button variant="ghost" className="entry" aria-expanded={audit} onClick={() => view(!audit)}>
             {audit ? "Hide" : "View"} audit log
-          </button>
+          </Button>
           {audit && (
             <>
               <Problem error={events.error} />
               {events.isPending && <Loading />}
               {events.data?.entries.map((x) => (
-                <div key={x.id} className="entry">
-                  <div className="grow">
+                <Item key={x.id} className="entry">
+                  <div className="rowText">
                     {x.action}
                     <small>{x.actorName || x.actorEmail}</small>
                   </div>
                   {formatDateShort(x.createdAt)}
-                </div>
+                </Item>
               ))}
               {!events.data?.entries.length && !events.isPending && <Empty>No events</Empty>}
             </>
           )}
-        </section>
+        </Card>
       )}
     </>
   );

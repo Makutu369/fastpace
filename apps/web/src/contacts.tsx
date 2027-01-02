@@ -1,5 +1,15 @@
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Item } from "@/components/ui/item";
+import { SelectItem } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Choice, Segments } from "./controls";
 import { useEffect, useState } from "react";
-import { Pencil, MessageCircle, Plus, RefreshCw, Trash2, Check } from "lucide-react";
+import { Pencil, MessageCircle, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Avatar } from "./avatar";
@@ -36,13 +46,13 @@ export function Numbers({
   change: (id: string) => void;
 }) {
   return (
-    <select aria-label="WhatsApp number" value={id || ""} onChange={(e) => change(e.target.value)}>
+    <Choice aria-label="WhatsApp number" value={id || ""} onValueChange={(v) => change(v)}>
       {accounts.map((a) => (
-        <option key={a.id} value={a.id}>
+        <SelectItem key={a.id} value={a.id}>
           {a.label} · {a.status}
-        </option>
+        </SelectItem>
       ))}
-    </select>
+    </Choice>
   );
 }
 export function Contacts() {
@@ -52,25 +62,28 @@ export function Contacts() {
   return (
     <>
       <Heading title="Contacts" sub="Saved recipients and your WhatsApp directory.">
-        <button className="primary" onClick={() => add(true)}>
+        <Button onClick={() => add(true)}>
           <Plus />
           Add contact
-        </button>
+        </Button>
       </Heading>
       <div className="tools">
-        <div className="tabs">
-          {(["Saved", "WhatsApp", "Groups"] as const).map((t) => (
-            <button key={t} aria-pressed={tab === t} onClick={() => set(t)}>
-              {t}
-            </button>
-          ))}
-        </div>
+        <Segments
+          label="Contact source"
+          value={tab}
+          change={set}
+          options={[
+            ["Saved", "Saved"],
+            ["WhatsApp", "WhatsApp"],
+            ["Groups", "Groups"],
+          ]}
+        />
         {accounts.length > 0 && <Numbers accounts={accounts} id={account?.id} change={change} />}
       </div>
       <Problem error={q.error} retry={q.refetch} />
-      <section className="panel">
+      <Card className="panel">
         <Directory key={tab + account?.id} account={account} source={tab} />
-      </section>
+      </Card>
       {adding && <ContactForm close={() => add(false)} />}
     </>
   );
@@ -139,7 +152,7 @@ export function Directory({
   return (
     <div className="directory">
       <div className="tools pad">
-        <input
+        <Input
           type="search"
           aria-label="Search directory"
           placeholder={group ? "Search groups" : "Search name or number"}
@@ -150,20 +163,21 @@ export function Directory({
           }}
         />
         {saved ? (
-          <select
+          <Choice
             aria-label="Subscription"
             value={filter}
-            onChange={(e) => {
-              choose(e.target.value);
+            onValueChange={(v) => {
+              choose(v);
               set(0);
             }}
           >
-            <option value="all">All contacts</option>
-            <option value="subscribed">Subscribed</option>
-            <option value="opted_out">Opted out</option>
-          </select>
+            <SelectItem value="all">All contacts</SelectItem>
+            <SelectItem value="subscribed">Subscribed</SelectItem>
+            <SelectItem value="opted_out">Opted out</SelectItem>
+          </Choice>
         ) : (
-          <button
+          <Button
+            variant="outline"
             disabled={sync.busy}
             onClick={() =>
               sync.run(async () => {
@@ -174,9 +188,9 @@ export function Directory({
               })
             }
           >
-            <RefreshCw className={sync.busy ? "spin" : ""} />
+            <RefreshCw className={sync.busy ? "animate-spin" : ""} />
             Sync
-          </button>
+          </Button>
         )}
       </div>
       {sync.feedback}
@@ -188,7 +202,7 @@ export function Directory({
           {term ? "No matches" : saved ? "No saved contacts yet" : "Sync to load your WhatsApp directory"}
         </Empty>
       ) : null}
-      <div className="directoryRows">
+      <ScrollArea className="directoryRows">
         {(saved ? list : list.slice(page * 20, page * 20 + 20)).map((p) => {
           const off = p.contact?.optedOut,
             active = selected.includes(p.to);
@@ -199,7 +213,7 @@ export function Directory({
                 to={p.to}
                 name={p.name}
               />
-              <div className="grow">
+              <div className="rowText">
                 <strong>{p.name}</strong>
                 <small>
                   {p.caption}
@@ -209,38 +223,39 @@ export function Directory({
             </>
           );
           return onPick ? (
-            <button
-              className="entry"
-              key={p.to}
-              onClick={() => onPick(p)}
-              disabled={off}
-              aria-pressed={active}
-            >
+            <Label className="entry cursor-pointer has-disabled:opacity-50" key={p.to}>
               {info}
-              <span className="tick">{active && <Check />}</span>
-            </button>
+              <Checkbox checked={active} disabled={off} onCheckedChange={() => onPick(p)} />
+            </Label>
           ) : (
-            <div className="entry" key={p.to}>
+            <Item className="entry" key={p.to}>
               {info}
               {p.contact && (
-                <button className="icon" aria-label={"Edit " + p.name} onClick={() => open(p.contact)}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={"Edit " + p.name}
+                  onClick={() => open(p.contact)}
+                >
                   <Pencil />
-                </button>
+                </Button>
               )}
               {!off && !p.to.endsWith("@lid") && (
-                <a
-                  className="btn"
-                  aria-label={"Message " + p.name}
-                  href={"/app/schedule" + buildQuery({ accountId: account?.id, to: p.to, name: p.name })}
-                >
-                  <MessageCircle />
-                  Message
-                </a>
+                <Button asChild variant="outline">
+                  <a
+                    className="btn"
+                    aria-label={"Message " + p.name}
+                    href={"/app/schedule" + buildQuery({ accountId: account?.id, to: p.to, name: p.name })}
+                  >
+                    <MessageCircle />
+                    Message
+                  </a>
+                </Button>
               )}
-            </div>
+            </Item>
           );
         })}
-      </div>
+      </ScrollArea>
       <Pager total={total} page={page} set={set} />
       {edit && <ContactForm contact={edit} close={() => open(undefined)} />}
     </div>
@@ -263,7 +278,7 @@ function ContactForm({ contact: c, close }: { contact?: Contact; close: () => vo
         }}
       >
         <Field title="Phone number">
-          <input
+          <Input
             type="tel"
             name="phone"
             required
@@ -273,29 +288,28 @@ function ContactForm({ contact: c, close }: { contact?: Contact; close: () => vo
           />
         </Field>
         <Field title="Name">
-          <input name="name" maxLength={120} defaultValue={c?.name || ""} />
+          <Input name="name" maxLength={120} defaultValue={c?.name || ""} />
         </Field>
         <Field title="Email">
-          <input type="email" name="email" defaultValue={c?.email || ""} />
+          <Input type="email" name="email" defaultValue={c?.email || ""} />
         </Field>
         <Field title="Consent source">
-          <input name="consentSource" maxLength={200} defaultValue={c?.consentSource || ""} />
+          <Input name="consentSource" maxLength={200} defaultValue={c?.consentSource || ""} />
         </Field>
         <Field title="Notes">
-          <textarea name="notes" maxLength={1000} defaultValue={c?.notes || ""} />
+          <Textarea name="notes" maxLength={1000} defaultValue={c?.notes || ""} />
         </Field>
         {a.feedback}
-        <button className="primary" disabled={a.busy}>
-          Save contact
-        </button>
+        <Button disabled={a.busy}>Save contact</Button>
       </form>
       {c && (
         <div className="row">
-          <button
+          <Button
+            variant="outline"
             disabled={a.busy}
-            onClick={() => {
+            onClick={async () => {
               if (
-                confirm(
+                await a.confirm(
                   c.optedOut
                     ? "Has this contact asked to resubscribe?"
                     : "Opt out and cancel pending messages?",
@@ -308,12 +322,12 @@ function ContactForm({ contact: c, close }: { contact?: Contact; close: () => vo
             }}
           >
             {c.optedOut ? "Resubscribe" : "Opt out"}
-          </button>
-          <button
-            className="danger"
+          </Button>
+          <Button
+            variant="destructive"
             disabled={a.busy}
-            onClick={() => {
-              if (confirm("Delete this contact?"))
+            onClick={async () => {
+              if (await a.confirm("Delete this contact?"))
                 void a.run(async () => {
                   await api(path, { method: "DELETE" });
                   close();
@@ -322,7 +336,7 @@ function ContactForm({ contact: c, close }: { contact?: Contact; close: () => vo
           >
             <Trash2 />
             Delete
-          </button>
+          </Button>
         </div>
       )}
     </Modal>

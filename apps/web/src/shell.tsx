@@ -1,4 +1,28 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { SelectItem } from "@/components/ui/select";
+import { Choice, Usage } from "./controls";
+import {
+  SidebarProvider,
+  Sidebar,
+  SidebarHeader,
+  SidebarContent,
+  SidebarInset,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarFooter,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+
+import { createContext, useContext, useEffect } from "react";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import {
   LayoutGrid,
@@ -11,7 +35,6 @@ import {
   Settings,
   Plus,
   LogOut,
-  Menu,
   X,
   ChevronRight,
   Globe2,
@@ -33,18 +56,10 @@ const links = [
   ["/app/settings", "Settings", Settings],
 ] as const;
 export function Shell() {
-  const [open, set] = useState(false);
   const locationState = useLocation();
-  const a = useAction();
+
   const { data: me, error, refetch } = useResource<MeResponse>("/me", true, 60000);
-  const alerts = useResource<{ alerts: { kind: string; count: number }[] }>(
-    "/overview/alerts",
-    !!me,
-    60000,
-  );
-  useEffect(() => {
-    set(false);
-  }, [locationState.href]);
+  const alerts = useResource<{ alerts: { kind: string; count: number }[] }>("/overview/alerts", !!me, 60000);
   useEffect(() => {
     if (error instanceof ApiError && error.status === 401)
       location.replace("/login?redirect=" + encodeURIComponent(location.pathname + location.search));
@@ -69,53 +84,149 @@ export function Shell() {
   );
   return (
     <Context.Provider value={me}>
-      <div className="workspace">
-        {open && <button aria-label="Dismiss navigation" className="scrim" onClick={() => set(false)} />}
-        <aside className={open ? "open" : ""}>
-          <div className="row">
-            <Brand />
-            <button className="menu icon" aria-label="Close menu" onClick={() => set(false)}>
-              <X />
-            </button>
+      <SidebarProvider className="workspace">
+        <Navigation />
+        <SidebarInset className="desk min-w-0">
+          <header className="bar">
+            <SidebarTrigger aria-label="Toggle navigation" />
+            <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
+            {me.workspaces.length > 1 ? (
+              <Choice
+                aria-label="Workspace"
+                value={me.activeWorkspaceId}
+                onValueChange={(v) => {
+                  storeWorkspaceId(v);
+                  location.assign("/app");
+                }}
+              >
+                {me.workspaces.map((w) => (
+                  <SelectItem key={w.id} value={w.id}>
+                    {w.name}
+                  </SelectItem>
+                ))}
+              </Choice>
+            ) : (
+              <strong>{me.workspace.name}</strong>
+            )}
+            <ChevronRight />
+            {active?.[1] || "New post"}
+            <small className="inlineItems">
+              <Globe2 />
+              {me.workspace.timezone}
+            </small>
+          </header>
+          <div className="stack content" key={me.activeWorkspaceId}>
+            {alerts.data?.alerts.map((x) => (
+              <Alert key={x.kind} variant="destructive">
+                <AlertDescription>
+                  {x.kind === "gateway"
+                    ? "WhatsApp connection check failed"
+                    : x.count + " delayed " + x.kind + " updates"}
+                  . Check WhatsApp before resending.
+                </AlertDescription>
+              </Alert>
+            ))}
+            <Outlet />
           </div>
-          <Link to="/app/schedule" className="btn primary">
+        </SidebarInset>
+      </SidebarProvider>
+    </Context.Provider>
+  );
+}
+
+function Navigation() {
+  const me = useMe(),
+    a = useAction(),
+    locationState = useLocation();
+  const { setOpenMobile } = useSidebar();
+  useEffect(() => {
+    setOpenMobile(false);
+  }, [locationState.href, setOpenMobile]);
+  return (
+    <Sidebar>
+      <SidebarHeader className="gap-5 p-4">
+        <div className="row">
+          <Brand />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Close menu"
+            className="md:hidden"
+            onClick={() => setOpenMobile(false)}
+          >
+            <X />
+          </Button>
+        </div>
+        <Button asChild>
+          <Link to="/app/schedule">
             <Plus />
             New post
           </Link>
-          <nav>
-            {links.map(([url, name, I], i) => (
-              <div key={url}>
-                {(i === 0 || i === 5) && <small className="navLabel">{i ? "Manage" : "Workspace"}</small>}
-                <Link to={url} activeOptions={{ exact: i === 0 }}>
-                  <I />
-                  {name}
-                </Link>
-              </div>
+        </Button>
+      </SidebarHeader>
+      <SidebarContent className="overflow-hidden">
+        <ScrollArea className="min-h-0 flex-1" type="hover">
+          <nav aria-label="Workspace navigation">
+            {[links.slice(0, 5), links.slice(5)].map((group, i) => (
+              <SidebarGroup key={i} className="px-3 py-1">
+                <SidebarGroupLabel>{i ? "Manage" : "Workspace"}</SidebarGroupLabel>
+                <SidebarMenu>
+                  {group.map(([url, name, Icon]) => (
+                    <SidebarMenuItem key={url}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={
+                          locationState.pathname === url ||
+                          (url !== "/app" && locationState.pathname.startsWith(url + "/"))
+                        }
+                        className="h-9 gap-3 px-3"
+                      >
+                        <Link
+                          to={url}
+                          activeOptions={{ exact: url === "/app" }}
+                          onClick={() => setOpenMobile(false)}
+                        >
+                          <Icon />
+                          <span>{name}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroup>
             ))}
           </nav>
-          <div className="asideFoot">
-            <Link to="/app/billing" className="usage">
-              <div className="row">
-                {me.plan.name} plan
-                <ChevronRight />
-              </div>
-              <progress
-                max={me.plan.limits.maxMessagesPerMonth || 1}
-                value={me.plan.limits.maxMessagesPerMonth ? me.usage.messagesSent : 0}
-              />
-              <small>
-                {me.usage.messagesSent} of {me.plan.limits.maxMessagesPerMonth ?? "unlimited"} messages
-              </small>
-            </Link>
-            <div className="row">
-              <span className="avatar">{me.user.name.slice(0, 1)}</span>
-              <div className="grow">
-                <strong>{me.user.name}</strong>
-                <small>{me.user.email}</small>
-              </div>
-              <button
+        </ScrollArea>
+      </SidebarContent>
+      <SidebarFooter className="gap-4 p-4">
+        <Link to="/app/billing" className="usage rounded-lg border p-3 text-[13px] hover:bg-sidebar-accent">
+          <div className="row">
+            {me.plan.name} plan <ChevronRight />
+          </div>
+          <Usage
+            label="Monthly messages"
+            used={me.usage.messagesSent}
+            limit={me.plan.limits.maxMessagesPerMonth}
+          />
+          <small>
+            {me.usage.messagesSent} of {me.plan.limits.maxMessagesPerMonth ?? "unlimited"} messages
+          </small>
+        </Link>
+        <div className="row">
+          <Avatar>
+            <AvatarFallback>{me.user.name.slice(0, 1)}</AvatarFallback>
+          </Avatar>
+          <div className="rowText">
+            <strong>{me.user.name}</strong>
+            <small>{me.user.email}</small>
+          </div>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 aria-label="Log out"
-                className="icon"
+                disabled={a.busy}
                 onClick={() =>
                   a.run(
                     async () => {
@@ -130,54 +241,13 @@ export function Shell() {
                 }
               >
                 <LogOut />
-              </button>
-            </div>
-            {a.feedback}
-          </div>
-        </aside>
-        <div className="desk">
-          <header className="bar">
-            <button className="menu icon" aria-label="Open menu" onClick={() => set(true)}>
-              <Menu />
-            </button>
-            {me.workspaces.length > 1 ? (
-              <select
-                aria-label="Workspace"
-                value={me.activeWorkspaceId}
-                onChange={(e) => {
-                  storeWorkspaceId(e.target.value);
-                  location.assign("/app");
-                }}
-              >
-                {me.workspaces.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <strong>{me.workspace.name}</strong>
-            )}
-            <ChevronRight />
-            {active?.[1] || "New post"}
-            <small className="flex">
-              <Globe2 />
-              {me.workspace.timezone}
-            </small>
-          </header>
-          <main className="stack" key={me.activeWorkspaceId}>
-            {alerts.data?.alerts.map((x) => (
-              <div key={x.kind} className="notice warn">
-                {x.kind === "gateway"
-                  ? "WhatsApp connection check failed"
-                  : x.count + " delayed " + x.kind + " updates"}
-                . Check WhatsApp before resending.
-              </div>
-            ))}
-            <Outlet />
-          </main>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Log out</TooltipContent>
+          </Tooltip>
         </div>
-      </div>
-    </Context.Provider>
+        {a.feedback}
+      </SidebarFooter>
+    </Sidebar>
   );
 }

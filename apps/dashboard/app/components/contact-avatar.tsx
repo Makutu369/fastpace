@@ -29,12 +29,7 @@ function enqueue(accountId: string, request: PhotoRequest) {
   return () => { queue.delete(request); };
 }
 
-export function ContactAvatar({ accountId, recipient, name, className }: {
-  accountId?: string;
-  recipient: string;
-  name: string;
-  className?: string;
-}) {
+export function useContactPhoto(accountId: string | undefined, recipient: string) {
   const ref = React.useRef<HTMLSpanElement>(null);
   const jid = /^\+?\d+$/.test(recipient) ? recipient.replace(/^\+/, "") + "@s.whatsapp.net" : recipient;
   const [photo, setPhoto] = React.useState<{ accountId: string; jid: string; url: string }>();
@@ -57,6 +52,16 @@ export function ContactAvatar({ accountId, recipient, name, className }: {
     };
   }, [accountId, jid]);
 
+  return { ref, url, clear: () => setPhoto(undefined) };
+}
+
+export function ContactAvatar({ accountId, recipient, name, className }: {
+  accountId?: string;
+  recipient: string;
+  name: string;
+  className?: string;
+}) {
+  const { ref, url, clear } = useContactPhoto(accountId, recipient);
   return (
     <span ref={ref} aria-hidden className={cn(
       "relative inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 text-xs font-bold text-ink-soft",
@@ -66,7 +71,7 @@ export function ContactAvatar({ accountId, recipient, name, className }: {
       {url && <img key={url} src={url} alt="" referrerPolicy="no-referrer"
         className="absolute inset-0 size-full object-cover opacity-0"
         onLoad={e => e.currentTarget.classList.remove("opacity-0")}
-        onError={() => setPhoto(undefined)} />}
+        onError={clear} />}
     </span>
   );
 }

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { HeadContent, Scripts, createRootRoute, Outlet } from "@tanstack/react-router";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -20,7 +21,7 @@ export const Route = createRootRoute({
     links: [{ rel: "icon", href: "/icon.svg" }],
   }),
   shellComponent: ({ children }) => (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
@@ -35,16 +36,20 @@ export const Route = createRootRoute({
     <main className="center">
       <Brand />
       <h1>Page not found</h1>
-      <a href="/" className="btn primary">
-        Back to home
-      </a>
+      <Button asChild>
+        <a href="/" className="btn primary">
+          Back to home
+        </a>
+      </Button>
     </main>
   ),
   errorComponent: ({ reset }) => (
     <main className="center">
       <Brand />
       <h2>This page couldn’t load.</h2>
-      <button onClick={reset}>Try again</button>
+      <Button variant="outline" onClick={reset}>
+        Try again
+      </Button>
       <a href="/">Home</a>
     </main>
   ),

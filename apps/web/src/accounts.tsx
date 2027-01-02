@@ -1,3 +1,8 @@
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Item } from "@/components/ui/item";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronRight, Plus, Smartphone, RefreshCw, ScanLine } from "lucide-react";
@@ -18,13 +23,13 @@ export function Accounts() {
         sub={accounts.length + " of " + me.plan.limits.maxAccounts + " numbers linked."}
       >
         {me.role !== "member" && (
-          <button className="primary" onClick={() => add(true)}>
+          <Button onClick={() => add(true)}>
             <Plus />
             Add number
-          </button>
+          </Button>
         )}
       </Heading>
-      <section className="panel">
+      <Card className="panel">
         <Problem error={q.error} retry={q.refetch} />
         {q.isPending ? (
           <Loading />
@@ -32,27 +37,34 @@ export function Accounts() {
           <Empty>Add a number and scan its QR code to connect.</Empty>
         ) : (
           accounts.map((n) => (
-            <Link className="entry" to="/app/accounts/$id" params={{ id: n.id }} key={n.id}>
-              <Smartphone />
-              <div className="grow">
-                <strong>{n.label}</strong>
-                <small>{displayPhone(n.phone) || "Awaiting pairing"}</small>
-              </div>
-              <State value={n.status} />
-              <ChevronRight />
-            </Link>
+            <Item asChild key={n.id}>
+              <Link className="entry" to="/app/accounts/$id" params={{ id: n.id }}>
+                <Smartphone />
+                <div className="rowText">
+                  <strong>{n.label}</strong>
+                  <small>{displayPhone(n.phone) || "Awaiting pairing"}</small>
+                </div>
+                <State value={n.status} />
+                <ChevronRight />
+              </Link>
+            </Item>
           ))
         )}
-      </section>
+      </Card>
       {adding && (
         <Modal title="Add a WhatsApp number" close={() => add(false)}>
           {import.meta.env.DEV && (
-            <div className="notice">
-              This is a development preview. To link a real phone,{" "}
-              <a href="https://pacesend-web.brightdreamfuture6.workers.dev/app/accounts">
-                open Numbers in your live workspace
-              </a>.
-            </div>
+            <Alert>
+              <AlertDescription>
+                <div>
+                  This is a development preview. To link a real phone,{" "}
+                  <a href="https://pacesend-web.brightdreamfuture6.workers.dev/app/accounts">
+                    open Numbers in your live workspace
+                  </a>
+                  .
+                </div>
+              </AlertDescription>
+            </Alert>
           )}
           <form
             className="stack"
@@ -66,15 +78,13 @@ export function Accounts() {
             }}
           >
             <Field title="Label">
-              <input name="label" placeholder="Studio phone" minLength={2} maxLength={80} required />
+              <Input name="label" placeholder="Studio phone" minLength={2} maxLength={80} required />
             </Field>
             <Field title="Phone number (optional)">
-              <input type="tel" name="phone" placeholder="+233…" />
+              <Input type="tel" name="phone" placeholder="+233…" />
             </Field>
             {a.feedback}
-            <button className="primary" disabled={a.busy}>
-              Add number
-            </button>
+            <Button disabled={a.busy}>Add number</Button>
           </form>
         </Modal>
       )}
@@ -133,14 +143,14 @@ export function NumberDetail() {
   const n = q.data?.account;
   if (!n) return q.error ? <Problem error={q.error} retry={q.refetch} /> : <Loading />;
   const manager = me.role !== "member";
-  function act(action: string) {
+  async function act(action: string) {
     if (
       ["disconnect", "pause", "archive"].includes(action) &&
-      !confirm(
+      !(await a.confirm(
         action === "archive"
           ? "Archive " + n?.label + " and cancel all its pending deliveries?"
           : action + " " + n?.label + "? This affects pending deliveries.",
-      )
+      ))
     )
       return;
     void a.run(async () => {
@@ -157,23 +167,22 @@ export function NumberDetail() {
       </Heading>
       {a.feedback}
       <div className="split">
-        <section className="panel pad stack">
+        <Card className="pad stack">
           <div className="row">
             <h2>Connection</h2>
             <State value={n.status} />
           </div>
           {n.lastError && <p>{n.lastError}</p>}
-          <div className="flex wrapline">
-            <button disabled={a.busy} onClick={() => act("refresh")}>
+          <div className="inlineItems wrapline">
+            <Button variant="outline" disabled={a.busy} onClick={() => act("refresh")}>
               <RefreshCw />
               Refresh
-            </button>
+            </Button>
             {manager && (
               <>
                 {n.status !== "connected" && n.status !== "paused" && (
                   <>
-                    <button
-                      className="primary"
+                    <Button
                       onClick={() => {
                         show("");
                         fail(null);
@@ -182,57 +191,60 @@ export function NumberDetail() {
                     >
                       <ScanLine />
                       Link by QR
-                    </button>
-                    <button disabled={a.busy} onClick={() => act("reconnect")}>
+                    </Button>
+                    <Button variant="outline" disabled={a.busy} onClick={() => act("reconnect")}>
                       Reconnect
-                    </button>
+                    </Button>
                   </>
                 )}
                 {["connected", "paused"].includes(n.status) && (
-                  <button disabled={a.busy} onClick={() => act(n.status === "paused" ? "resume" : "pause")}>
+                  <Button
+                    variant="outline"
+                    disabled={a.busy}
+                    onClick={() => act(n.status === "paused" ? "resume" : "pause")}
+                  >
                     {n.status === "paused" ? "Resume" : "Pause"}
-                  </button>
+                  </Button>
                 )}
-                <button disabled={a.busy} onClick={() => act("disconnect")}>
+                <Button variant="outline" disabled={a.busy} onClick={() => act("disconnect")}>
                   Disconnect
-                </button>
+                </Button>
               </>
             )}
           </div>
-        </section>
+        </Card>
         {manager && (
-          <form
-            key={n.updatedAt}
-            className="panel pad stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              void a.run(
-                () =>
-                  api(base, {
-                    method: "PATCH",
-                    body: { label: f.get("label"), pacingSeconds: Number(f.get("pace")) },
-                  }),
-                "Settings saved.",
-              );
-            }}
-          >
-            <h2>Number settings</h2>
-            <Field title="Label">
-              <input name="label" required minLength={2} maxLength={80} defaultValue={n.label} />
-            </Field>
-            <Field title="Seconds between messages">
-              <input type="number" required min={0} max={300} name="pace" defaultValue={n.pacingSeconds} />
-            </Field>
-            <div className="row">
-              <button className="primary" disabled={a.busy}>
-                Save
-              </button>
-              <button type="button" className="danger" disabled={a.busy} onClick={() => act("archive")}>
-                Archive number
-              </button>
-            </div>
-          </form>
+          <Card className="gap-0 py-0" key={n.updatedAt}>
+            <form
+              className="pad stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                void a.run(
+                  () =>
+                    api(base, {
+                      method: "PATCH",
+                      body: { label: f.get("label"), pacingSeconds: Number(f.get("pace")) },
+                    }),
+                  "Settings saved.",
+                );
+              }}
+            >
+              <h2>Number settings</h2>
+              <Field title="Label">
+                <Input name="label" required minLength={2} maxLength={80} defaultValue={n.label} />
+              </Field>
+              <Field title="Seconds between messages">
+                <Input type="number" required min={0} max={300} name="pace" defaultValue={n.pacingSeconds} />
+              </Field>
+              <div className="row">
+                <Button disabled={a.busy}>Save</Button>
+                <Button variant="destructive" type="button" disabled={a.busy} onClick={() => act("archive")}>
+                  Archive number
+                </Button>
+              </div>
+            </form>
+          </Card>
         )}
       </div>
       {pairing && (

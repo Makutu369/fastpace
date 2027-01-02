@@ -1,15 +1,10 @@
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import {
-  api,
-  authClient,
-  storeWorkspaceId,
-  param,
-  useResource,
-  type InviteDetails,
-  ApiError,
-} from "./data";
+import { api, authClient, storeWorkspaceId, param, useResource, type InviteDetails, ApiError } from "./data";
 import { Brand, Field, Problem, Loading, useAction } from "./ui";
 
 function Invite({ path }: { path: string }) {
@@ -19,9 +14,11 @@ function Invite({ path }: { path: string }) {
     return (
       <>
         <p>Sign in to view this invitation.</p>
-        <a className="btn primary" href={"/login?redirect=" + encodeURIComponent(path)}>
-          Log in
-        </a>
+        <Button asChild>
+          <a className="btn primary" href={"/login?redirect=" + encodeURIComponent(path)}>
+            Log in
+          </a>
+        </Button>
         <a href={"/signup?redirect=" + encodeURIComponent(path)}>Create an account</a>
       </>
     );
@@ -35,7 +32,8 @@ function Invite({ path }: { path: string }) {
       {i.expired || i.accepted ? (
         <p>This link is no longer active.</p>
       ) : !i.emailMatches ? (
-        <button
+        <Button
+          variant="outline"
           onClick={() =>
             action.run(async () => {
               await authClient.signOut();
@@ -45,9 +43,9 @@ function Invite({ path }: { path: string }) {
           }
         >
           Switch account
-        </button>
+        </Button>
       ) : (
-        <button
+        <Button
           className="primary"
           disabled={action.busy}
           onClick={() =>
@@ -62,7 +60,7 @@ function Invite({ path }: { path: string }) {
           }
         >
           Accept invitation
-        </button>
+        </Button>
       )}
       {action.feedback}
     </>
@@ -125,7 +123,7 @@ export function Auth() {
         <Brand />
       </header>
       <section>
-        <div className="stack">
+        <Card className="stack border-none bg-transparent shadow-none">
           <h1>{title}</h1>
           {invite ? (
             <Invite path={path} />
@@ -142,12 +140,12 @@ export function Auth() {
             >
               {signup && (
                 <Field title="Full name">
-                  <input name="name" autoComplete="name" minLength={2} required />
+                  <Input name="name" autoComplete="name" minLength={2} required />
                 </Field>
               )}
               {!reset && (
                 <Field title="Email address">
-                  <input
+                  <Input
                     name="email"
                     type="email"
                     placeholder="you@company.com"
@@ -159,7 +157,7 @@ export function Auth() {
               {!forgot && (
                 <Field title="Password">
                   <span className="password">
-                    <input
+                    <Input
                       name="password"
                       type={visible ? "text" : "password"}
                       autoComplete={signup || reset ? "new-password" : "current-password"}
@@ -167,19 +165,20 @@ export function Auth() {
                       minLength={8}
                       placeholder={signup || reset ? "At least 8 characters" : ""}
                     />
-                    <button
-                      className="icon"
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
                       type="button"
                       aria-label={visible ? "Hide password" : "Show password"}
                       onClick={() => set(!visible)}
                     >
                       {visible ? <EyeOff /> : <Eye />}
-                    </button>
+                    </Button>
                   </span>
                 </Field>
               )}
               {path === "/login" && <Link to="/forgot-password">Forgot password?</Link>}
-              <button disabled={a.busy} className="primary">
+              <Button disabled={a.busy} className="primary">
                 {a.busy
                   ? "Please wait…"
                   : signup
@@ -190,12 +189,13 @@ export function Auth() {
                         ? "Update password"
                         : "Log in"}
                 <ArrowRight />
-              </button>
+              </Button>
             </form>
           )}
           {a.feedback}
           {verification && (
-            <button
+            <Button
+              variant="outline"
               disabled={a.busy}
               onClick={() =>
                 a.run(async () => {
@@ -208,14 +208,12 @@ export function Auth() {
               }
             >
               Resend verification
-            </button>
+            </Button>
           )}
           {!invite && (
             <p>
               {path === "/login" ? "New to PaceSend? " : signup ? "Already have an account? " : ""}
-              <a
-                href={(path === "/login" ? "/signup" : "/login") + "?redirect=" + encodeURIComponent(next)}
-              >
+              <a href={(path === "/login" ? "/signup" : "/login") + "?redirect=" + encodeURIComponent(next)}>
                 {path === "/login" ? "Sign up free" : "Log in"}
               </a>
             </p>
@@ -225,7 +223,7 @@ export function Auth() {
               Request another link
             </Link>
           )}
-        </div>
+        </Card>
       </section>
     </main>
   );

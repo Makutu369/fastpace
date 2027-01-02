@@ -1,67 +1,81 @@
 export { Brand } from "./brand";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X, ChevronLeft, ChevronRight, Inbox, LoaderCircle } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
+import { Empty as EmptyState, EmptyMedia } from "@/components/ui/empty";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogTitle,
+  AlertDialogContent,
+  AlertDialogCancel,
+  AlertDialogAction,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogFooter,
+} from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Field as FormField, FieldLabel } from "@/components/ui/field";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "./data";
 export function Loading() {
   return (
-    <div className="loading" role="status">
-      <LoaderCircle className="spin" /> Loading…
+    <div className="flex min-h-40 flex-col items-center justify-center gap-3 text-muted-foreground">
+      <Spinner className="size-5" /> Loading...
     </div>
   );
 }
 export function Problem({ error, retry }: { error: unknown; retry?: () => void }) {
   return error ? (
-    <div role="alert" className="notice warn">
-      {errorMessage(error)} {retry && <button onClick={retry}>Try again</button>}
-    </div>
+    <Alert variant="destructive">
+      <AlertDescription>
+        {errorMessage(error)}{" "}
+        {retry && (
+          <Button type="button" variant="outline" size="sm" onClick={retry}>
+            Try again
+          </Button>
+        )}
+      </AlertDescription>
+    </Alert>
   ) : null;
 }
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="empty">
-      <Inbox />
+    <EmptyState className="min-h-44 text-muted-foreground">
+      <EmptyMedia variant="icon">
+        <Inbox />
+      </EmptyMedia>
       {children}
-    </div>
+    </EmptyState>
   );
 }
 export function State({ value }: { value: string }) {
-  return <span className={"state " + value}>{value.replaceAll("_", " ")}</span>;
-}
-export function Modal({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current!;
-    d.showModal();
-    return () => d.close();
-  }, []);
   return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
+    <Badge variant="outline" className={"state " + value}>
+      {value.replaceAll("_", " ")}
+    </Badge>
+  );
+}
+export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
     >
-      <div className="stack">
-        <div className="row">
-          <h2>{title}</h2>
-          <button className="icon" aria-label="Close" onClick={close}>
-            <X />
-          </button>
-        </div>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[90dvh] overflow-y-auto bg-card sm:max-w-[460px]"
+      >
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
         {children}
-      </div>
-    </dialog>
+      </DialogContent>
+    </Dialog>
   );
 }
 export function Pager({
@@ -80,13 +94,25 @@ export function Pager({
       <small>
         {page * size + 1}–{Math.min(total, (page + 1) * size)} of {total}
       </small>
-      <div className="flex">
-        <button aria-label="Previous" disabled={!page} onClick={() => set(page - 1)}>
+      <div className="inlineItems">
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Previous"
+          disabled={!page}
+          onClick={() => set(page - 1)}
+        >
           <ChevronLeft />
-        </button>
-        <button aria-label="Next" disabled={(page + 1) * size >= total} onClick={() => set(page + 1)}>
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Next"
+          disabled={(page + 1) * size >= total}
+          onClick={() => set(page + 1)}
+        >
           <ChevronRight />
-        </button>
+        </Button>
       </div>
     </div>
   ) : null;
@@ -96,6 +122,14 @@ export function useAction() {
   const [busy, set] = useState(false),
     [error, fail] = useState<unknown>(),
     [note, tell] = useState("");
+  const [question, ask] = useState<{ message: string; resolve: (answer: boolean) => void }>();
+  function confirm(message: string) {
+    return new Promise<boolean>((resolve) => ask({ message, resolve }));
+  }
+  function answer(confirmed: boolean) {
+    question?.resolve(confirmed);
+    ask(undefined);
+  }
   const lock = useRef(false);
   async function run(fn: () => Promise<unknown>, msg = "", refresh = true) {
     if (lock.current) return;
@@ -118,6 +152,7 @@ export function useAction() {
   }
   return {
     run,
+    confirm,
     busy,
     clear: () => {
       fail(undefined);
@@ -127,9 +162,28 @@ export function useAction() {
       <>
         <Problem error={error} />
         {note && (
-          <div role="status" className="notice">
-            {note}
-          </div>
+          <Alert role="status">
+            <AlertDescription>{note}</AlertDescription>
+          </Alert>
+        )}
+        {question && (
+          <AlertDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) answer(false);
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Confirm action</AlertDialogTitle>
+                <AlertDialogDescription>{question.message}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => answer(true)}>Continue</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
       </>
     ),
@@ -137,10 +191,12 @@ export function useAction() {
 }
 export function Field({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <label className="field">
-      {title}
-      {children}
-    </label>
+    <FormField className="min-w-0 gap-2">
+      <FieldLabel className="flex-col items-stretch gap-2 text-[13px]">
+        {title}
+        {children}
+      </FieldLabel>
+    </FormField>
   );
 }
 export function Heading({ title, sub, children }: { title: string; sub: string; children?: ReactNode }) {

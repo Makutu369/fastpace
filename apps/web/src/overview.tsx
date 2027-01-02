@@ -1,3 +1,10 @@
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Item } from "@/components/ui/item";
+import { SelectItem } from "@/components/ui/select";
+import { Choice } from "./controls";
+import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Plus, CheckCheck, Send, Clock3, TriangleAlert, Smartphone } from "lucide-react";
@@ -6,13 +13,10 @@ import { Heading, Loading, Problem, Empty, State } from "./ui";
 import { Avatar } from "./avatar";
 export function Overview() {
   const q = useResource<OverviewResponse>("/overview", true, 30000);
-  const [range, setRange] = useState(14),
-    [hover, setHover] = useState<number>();
+  const [range, setRange] = useState(14);
   if (!q.data) return q.error ? <Problem error={q.error} retry={q.refetch} /> : <Loading />;
   const { counts: c, workspace, upcoming, activity = [], accounts } = q.data;
   const days = activity.slice(-range);
-  const max = Math.max(1, ...days.map((d) => Math.max(d.sent, d.replies)));
-  const current = hover === undefined ? undefined : days[hover];
   const stats = [
     ["Sent this month", c.sentThisMonth, Send, "/app/history"],
     ["Delivered", c.delivered, CheckCheck, "/app/history?status=delivered,read"],
@@ -22,82 +26,93 @@ export function Overview() {
   return (
     <>
       <Heading title="Overview" sub="Message activity and upcoming deliveries.">
-        <Link className="btn primary mobilePost" to="/app/schedule">
-          <Plus />
-          New post
-        </Link>
+        <Button asChild>
+          <Link className="btn primary mobilePost" to="/app/schedule">
+            <Plus />
+            New post
+          </Link>
+        </Button>
       </Heading>
       {!c.connectedAccounts && (
-        <div className="panel onboard">
+        <Card className="panel onboard">
           <div>
             <span className="eyebrow">Get started</span>
-            <h2>
-              {accounts.length ? "Reconnect your WhatsApp number" : "Link your first WhatsApp number"}
-            </h2>
+            <h2>{accounts.length ? "Reconnect your WhatsApp number" : "Link your first WhatsApp number"}</h2>
             <p>Scan a QR code with your phone to start scheduling.</p>
-            <Link className="btn primary" to="/app/accounts">
-              <Smartphone />
-              Manage numbers
-            </Link>
+            <Button asChild>
+              <Link className="btn primary" to="/app/accounts">
+                <Smartphone />
+                Manage numbers
+              </Link>
+            </Button>
           </div>
-        </div>
+        </Card>
       )}
-      <div className="stats panel">
+      <Card className="stats panel">
         {stats.map(([label, value, I, url]) => (
           <a key={label} href={url}>
-            <span className="flex">
+            <span className="inlineItems">
               <I />
               {label}
             </span>
             <strong>{value.toLocaleString()}</strong>
           </a>
         ))}
-      </div>
-      <section className="panel pad stack">
+      </Card>
+      <Card className="pad stack">
         <div className="row">
           <h2>Message activity</h2>
-          <select
+          <Choice
             aria-label="Date range"
             value={range}
-            onChange={(e) => {
-              setRange(+e.target.value);
-              setHover(undefined);
+            onValueChange={(v) => {
+              setRange(+v);
             }}
           >
             {[7, 14, 30].map((n) => (
-              <option key={n} value={n}>
+              <SelectItem key={n} value={String(n)}>
                 Last {n} days
-              </option>
+              </SelectItem>
             ))}
-          </select>
+          </Choice>
         </div>
-        <div className="flex legend">
+        <div className="inlineItems legend">
           <i />
-          Sent <strong>{current?.sent ?? days.reduce((n, d) => n + d.sent, 0)}</strong>
+          Sent <strong>{days.reduce((n, d) => n + d.sent, 0)}</strong>
           <i />
-          Replies <strong>{current?.replies ?? days.reduce((n, d) => n + d.replies, 0)}</strong>
-          <small>{current?.date}</small>
+          Replies <strong>{days.reduce((n, d) => n + d.replies, 0)}</strong>
         </div>
-        <div className="bars" onMouseLeave={() => setHover(undefined)}>
-          {days.map((d, i) => (
-            <div
-              key={d.date}
-              onMouseEnter={() => setHover(i)}
-              onFocus={() => setHover(i)}
-              onBlur={() => setHover(undefined)}
-              tabIndex={0}
-              aria-label={d.date + ", " + d.sent + " sent, " + d.replies + " replies"}
-            >
-              <b style={{ height: (d.sent / max) * 95 + "%" }} />
-              <b style={{ height: (d.replies / max) * 95 + "%" }} />
-              {i % Math.ceil(days.length / 6) === 0 && <small>{d.date.slice(5).replace("-", "/")}</small>}
-            </div>
-          ))}
-          {!days.some((d) => d.sent || d.replies) && <p>No activity in this period</p>}
+        <div className="relative">
+          <ChartContainer
+            className="aspect-auto h-52 w-full"
+            config={{
+              sent: { label: "Sent", color: "#ededed" },
+              replies: { label: "Replies", color: "#747474" },
+            }}
+          >
+            <BarChart data={days} accessibilityLayer>
+              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <XAxis
+                dataKey="date"
+                tickLine={false}
+                axisLine={false}
+                minTickGap={22}
+                tickFormatter={(v) => String(v).slice(5).replace("-", "/")}
+              />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Bar dataKey="sent" fill="var(--color-sent)" radius={[3, 3, 0, 0]} maxBarSize={32} />
+              <Bar dataKey="replies" fill="var(--color-replies)" radius={[3, 3, 0, 0]} maxBarSize={32} />
+            </BarChart>
+          </ChartContainer>
+          {!days.some((d) => d.sent || d.replies) && (
+            <p className="pointer-events-none absolute inset-x-0 top-[40%] text-center">
+              No activity in this period
+            </p>
+          )}
         </div>
-      </section>
+      </Card>
       <div className="split">
-        <section className="panel">
+        <Card className="panel">
           <div className="row pad">
             <h2>Up next</h2>
             <Link to="/app/queue">
@@ -105,25 +120,29 @@ export function Overview() {
             </Link>
           </div>
           {upcoming.items.map((x) => (
-            <a key={x.id} className="entry" href={"/app/queue?highlight=" + x.id}>
-              <Avatar account={x.accountId} to={x.toPhone} name={x.contactName || x.toPhone} />
-              <div className="grow">
-                <strong>{x.contactName || displayPhone(x.toPhone)}</strong>
-                <small>{x.body || x.mediaFilename}</small>
-              </div>
-              <small>{formatScheduleTime(x.scheduledFor, workspace.timezone)}</small>
-            </a>
+            <Item asChild key={x.id}>
+              <a className="entry" href={"/app/queue?highlight=" + x.id}>
+                <Avatar account={x.accountId} to={x.toPhone} name={x.contactName || x.toPhone} />
+                <div className="rowText">
+                  <strong>{x.contactName || displayPhone(x.toPhone)}</strong>
+                  <small>{x.body || x.mediaFilename}</small>
+                </div>
+                <small>{formatScheduleTime(x.scheduledFor, workspace.timezone)}</small>
+              </a>
+            </Item>
           ))}
           {!upcoming.total && (
             <Empty>
               No messages in the queue.
-              <Link className="btn" to="/app/schedule">
-                Schedule a message
-              </Link>
+              <Button asChild variant="outline">
+                <Link className="btn" to="/app/schedule">
+                  Schedule a message
+                </Link>
+              </Button>
             </Empty>
           )}
-        </section>
-        <section className="panel">
+        </Card>
+        <Card className="panel">
           <div className="row pad">
             <h2>Numbers</h2>
             <Link to="/app/accounts">
@@ -131,17 +150,19 @@ export function Overview() {
             </Link>
           </div>
           {accounts.map((x) => (
-            <Link to="/app/accounts/$id" params={{ id: x.id }} key={x.id} className="entry">
-              <Smartphone />
-              <div className="grow">
-                <strong>{x.label}</strong>
-                <small>{displayPhone(x.phone)}</small>
-              </div>
-              <State value={x.status} />
-            </Link>
+            <Item asChild key={x.id}>
+              <Link to="/app/accounts/$id" params={{ id: x.id }} className="entry">
+                <Smartphone />
+                <div className="rowText">
+                  <strong>{x.label}</strong>
+                  <small>{displayPhone(x.phone)}</small>
+                </div>
+                <State value={x.status} />
+              </Link>
+            </Item>
           ))}
           {!accounts.length && <Empty>No numbers linked</Empty>}
-        </section>
+        </Card>
       </div>
     </>
   );

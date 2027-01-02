@@ -1,10 +1,13 @@
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig(({ command, isPreview }) => ({
+  resolve: { tsconfigPaths: true },
   plugins: [
+    tailwindcss(),
     (command === "build" || isPreview) && cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart(),
     react(),
