@@ -20,3 +20,25 @@ test("public pricing API", async () => {
   const {plans} = await response.json();
   assert.ok(plans.some(plan => plan.code === "free"));
 });
+
+test("Better Auth accepts the Numbers callback on this host", async () => {
+  // Omit credentials so validation stops the request before any login attempt.
+  const response = await fetch(new URL("/api/auth/sign-in/email", origin), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: new URL(origin).origin },
+    body: JSON.stringify({ callbackURL: new URL("/app/accounts", origin).href }),
+  });
+  const { code } = await response.json();
+  assert.equal(code, "VALIDATION_ERROR");
+  assert.equal(response.status, 400);
+});
+
+test("adding a number requires a signed-in workspace", async () => {
+  const response = await fetch(new URL("/api/v1/accounts", origin), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).code, "unauthorized");
+});

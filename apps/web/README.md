@@ -10,4 +10,8 @@ Use `pnpm --filter @fastpace/web smoke` with the local frontend and API running 
 
 ## Hosting
 
-The production build targets the separate `pacesend-web` Cloudflare Worker. It forwards requests under `/api/` to the existing `fastpace-api` service binding. The API's trusted origins, app URL, and email and payment callbacks must match the public domain before cutover. A new workers.dev address does not automatically become an accepted login origin.
+For real WhatsApp pairing, open [Numbers](https://pacesend-web.brightdreamfuture6.workers.dev/app/accounts) and sign in with your production account. Local preview logins and data stay local.
+
+The `pacesend-web` Cloudflare Worker forwards `/api/` requests to the existing `fastpace-api` service binding. Only the API needs WhatsApp gateway credentials. Better Auth trusts the exact HTTPS origin via `PREVIOUS_APP_URLS` in the API configuration. The original dashboard remains the primary domain for email and billing callbacks.
+
+Run `pnpm deploy:dashboard` to publish this frontend. Set `WEB_ORIGIN` to the deployed HTTPS origin and run `pnpm --filter @fastpace/web smoke` to verify page rendering, API routing and login callback configuration without creating a user or pairing a device.

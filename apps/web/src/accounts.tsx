@@ -46,6 +46,14 @@ export function Accounts() {
       </section>
       {adding && (
         <Modal title="Add a WhatsApp number" close={() => add(false)}>
+          {import.meta.env.DEV && (
+            <div className="notice">
+              This is a development preview. To link a real phone,{" "}
+              <a href="https://pacesend-web.brightdreamfuture6.workers.dev/app/accounts">
+                open Numbers in your live workspace
+              </a>.
+            </div>
+          )}
           <form
             className="stack"
             onSubmit={(e) => {
